@@ -3,9 +3,9 @@
 Atualizado em 2026-11-29. Progresso incremental: Build 23/100 aprovada; Builds 24 e 25/100 aprovadas; Builds 26, 27 e 28/100 aprovadas; Builds 29 e 30/100 aprovadas; Build 31/100 aprovada; Build 32/100 em validação.
 
 ## Em validação
+- Build 44/100: adicionados `sendmsg` e `recvmsg` com tradução segura de descritores guest e estrutura de mensagem compatível com ARM32; testes de dois vetores, transferência stream, `MSG_DONTWAIT`, FD inválido e mensagem nula. CI pendente.
 - Build 43/100: adicionado `ioctl` limitado a `FIONREAD` e `FIONBIO`, com tradução segura do FD guest; testes de bytes disponíveis em pipe, modo não bloqueante, request não suportado, argumento nulo e FD inválido. CI pendente.
 - Build 42/100: adicionado `flock` para bloqueios compartilhados/exclusivos em FDs guest; valida operação não bloqueante, liberação de lock, conflito entre duas aberturas do mesmo arquivo, flags inválidas e FD inválido. CI pendente.
-- Build 41/100: adicionado `getrandom` com validação de buffer nulo, tamanho zero e flags aceitas (`GRND_NONBLOCK`/`GRND_RANDOM`); testes de preenchimento aleatório e argumentos inválidos. CI pendente.
 
 - Build 38/100: adicionados `inet_pton` e `inet_ntop` para conversão textual IPv4/IPv6; testes de loopback, endereços inválidos e conversão reversa; CI #46319855875, #46319872509 e #46319889091 aprovados.
 - Build 37/100: adicionados `getaddrinfo`, `freeaddrinfo`, `getnameinfo` e `gai_strerror`, encaminhando resolução de nomes ao resolver do host; teste de resolução `localhost` e conversão numérica sem depender de DNS externo; CI #46319804260, #46319821286 e #46319833779 aprovados.
