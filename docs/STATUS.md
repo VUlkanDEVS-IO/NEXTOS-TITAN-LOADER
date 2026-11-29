@@ -1,9 +1,9 @@
 # Estado do projeto
 
-Atualizado em 2026-11-29. Progresso incremental: Builds 1–56/100 aprovadas; Build 57/100 em validação. As Builds 49–51 passaram na suíte host/JNI, cross-compile ARMHF, testes ARMHF/QEMU e empacotamento DarkLauncher. A execução no R36S físico continua pendente.
+Atualizado em 2026-11-29. Progresso incremental: Builds 1–57/100 aprovadas; Build 58/100 em validação. As Builds 49–51 passaram na suíte host/JNI, cross-compile ARMHF, testes ARMHF/QEMU e empacotamento DarkLauncher. A execução no R36S físico continua pendente.
 
 ## Em validação
-- Build 57/100: adicionadas APIs guest `pthread_rwlock_*` para init/destroy, read/write, try/timed lock e unlock; os objetos Bionic são mapeados para uma tabela host separada. Operações potencialmente bloqueantes soltam o registry lock antes de esperar, evitando deadlock entre leitor e escritor. Testes de concorrência leitor/escritor, try/timed locks, atributos não suportados e argumentos inválidos. CI pendente.
+- Build 58/100: adicionada tabela guest de `pthread_mutexattr_t`; `pthread_mutex_init` aceita atributos traduzidos. Expostos init/destroy, get/set type e pshared; `PTHREAD_PROCESS_SHARED` será rejeitado explicitamente porque o runtime ainda não compartilha a tabela de sincronização entre processos. Testes de mutex recursivo e error-checking, defaults e entradas inválidas. CI pendente.
 
 
 
@@ -25,6 +25,7 @@ Atualizado em 2026-11-29. Progresso incremental: Builds 1–56/100 aprovadas; Bu
 - Build 24/100: ampliado `fcntl` para aceitar stdin/stdout/stderr diretamente, preservando duplicação para o espaço de FDs virtuais; testes de `F_GETFL`, `F_GETFD` e `F_DUPFD` no stdout. CI #46318867932, #46318887664 e #46318896756 aprovados.
 
 ## Concluído nesta etapa
+- Build 57/100: adicionadas APIs guest `pthread_rwlock_*` para init/destroy, read/write, try/timed lock e unlock; estado em tabela host separada. Operações bloqueantes liberam o registry lock antes de esperar; teste concorrente com leitor e escritor verifica que `unlock` não fica bloqueado; CI de código #46322921744 e suíte host/ARMHF/QEMU #46322969667 aprovados.
 - Build 56/100: ampliadas APIs guest de `pthread_attr_t` com stack size, guard size, scheduling policy/parameters e inherit-sched; testes de defaults, set/get, limites e parâmetros inválidos; CI de código #46322684206 e suíte host/ARMHF/QEMU #46322709748 aprovados.
 - Build 55/100: adicionada tabela guest de `pthread_attr_t` com init/destroy e get/set detach state; `pthread_create` aceita atributos inicializados, incluindo threads detached; testes de estado padrão, estado detached, criação e entradas inválidas; CI de código #46322481220 e suíte host/ARMHF/QEMU #46322549516 aprovados.
 - Build 54/100: adicionados `pthread_setname_np` e `pthread_getname_np`; IDs guest traduzidos para threads host, incluindo thread atual e workers gerenciados; testes de nome principal, nome de worker, buffer curto, nome longo e ID inexistente; CI de código #46322309171 e suíte host/ARMHF/QEMU #46322329649 aprovados.
