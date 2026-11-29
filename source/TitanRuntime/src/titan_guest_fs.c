@@ -322,30 +322,6 @@ static int TITAN_GUEST_ABI guest_fchmod(int fd, mode_t mode) {
 
 /* Android Bionic LP32 ARM stat ABI (from bionic/libc/include/sys/stat.h).
  * Do not pass the host libc struct stat across the guest boundary. */
-typedef struct TitanAndroidTimespec32 {
-    int32_t tv_sec;
-    int32_t tv_nsec;
-} TitanAndroidTimespec32;
-
-typedef struct TitanAndroidStat32 {
-    uint64_t st_dev;
-    uint8_t __pad0[4];
-    uint32_t __st_ino;
-    uint32_t st_mode;
-    uint32_t st_nlink;
-    uint32_t st_uid;
-    uint32_t st_gid;
-    uint64_t st_rdev;
-    uint8_t __pad3[4];
-    int64_t st_size;
-    uint32_t st_blksize;
-    uint64_t st_blocks;
-    TitanAndroidTimespec32 st_atim;
-    TitanAndroidTimespec32 st_mtim;
-    TitanAndroidTimespec32 st_ctim;
-    uint64_t st_ino;
-} TitanAndroidStat32;
-
 static void copy_android_stat32(TitanAndroidStat32 *out, const struct stat *in) {
     memset(out, 0, sizeof(*out));
     out->st_dev = (uint64_t)in->st_dev;
