@@ -94,6 +94,19 @@ int main(void) {
     if (fcntl_guest(-1, F_GETFL) != -1 || errno != EBADF) return 71;
     errno = 0;
     if (fcntl_guest(fd, -12345) != -1 || errno != EINVAL) return 72;
+    int descriptor_flags = fcntl_guest(fd, F_GETFD);
+    if (descriptor_flags < 0 || !(descriptor_flags & FD_CLOEXEC)) return 73;
+    if (fcntl_guest(fd, F_SETFD, 0) != 0) return 74;
+    if (fcntl_guest(fd, F_GETFD) != 0) return 75;
+    if (fcntl_guest(fd, F_SETFD, FD_CLOEXEC) != 0) return 76;
+    errno = 0;
+    if (fcntl_guest(fd, F_SETFD, ~FD_CLOEXEC) != -1 || errno != EINVAL) return 77;
+#ifdef F_DUPFD_CLOEXEC
+    int cloexec_copy = fcntl_guest(fd, F_DUPFD_CLOEXEC, fd + 7);
+    if (cloexec_copy < fd + 7 || titan_guest_fs_virtual_fd_count() != 3) return 78;
+    if (!(fcntl_guest(cloexec_copy, F_GETFD) & FD_CLOEXEC)) return 79;
+    if (cl(cloexec_copy) != 0 || titan_guest_fs_virtual_fd_count() != 2) return 80;
+#endif
     TitanAndroidStat32 guest_st;
     memset(&guest_st,0xA5,sizeof(guest_st));
     if(fstat_guest(fd,&guest_st)!=0 || guest_st.st_size!=0 || (guest_st.st_mode & 0777)!=0600) return 35;
