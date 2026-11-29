@@ -371,10 +371,31 @@
         "rmdir",
         "mkdir",
         "rename"
+      ],
+      "pthreads": [
+        "pthread_mutex_init",
+        "pthread_mutex_destroy",
+        "pthread_mutex_lock",
+        "pthread_mutex_trylock",
+        "pthread_mutex_unlock",
+        "pthread_cond_init",
+        "pthread_cond_destroy",
+        "pthread_cond_wait",
+        "pthread_cond_signal",
+        "pthread_cond_broadcast",
+        "pthread_create",
+        "pthread_join",
+        "pthread_detach",
+        "pthread_self",
+        "pthread_equal",
+        "pthread_once",
+        "pthread_key_create",
+        "pthread_key_delete",
+        "pthread_setspecific",
+        "pthread_getspecific"
       ]
     },
     "intentionally_unresolved": [
-      "pthread",
       "AAsset*",
       "ANativeWindow_*",
       "Bionic fortify/system properties/TLS",
@@ -399,7 +420,8 @@
       "socket",
       "connect",
       "poll",
-      "select"
+      "select",
+      "advanced pthread features: non-NULL attrs, timed waits, cancellation/cleanup, robust/priority protocols and complete TLS key deletion lifecycle"
     ],
     "rule": "Unimplemented imports remain unresolved; loader stops before ELF constructors and JNI_OnLoad. No host dlopen or guessed Android-success stubs.",
     "backend_extension": {
@@ -408,7 +430,7 @@
       "duplicate_symbols": "rejected",
       "purpose": "Accept only explicitly supplied guest-PCS symbols from future Android Native, EGL and GLES backends; no such backend is bundled yet."
     },
-    "base_symbol_entries": 123,
+    "base_symbol_entries": 143,
     "security_policy": "No direct host filesystem or descriptor forwarding; those imports remain unresolved until sandboxed guest path/FD virtualization exists. No predictable stack canary is exported.",
     "libdl_scope": "Limited: only already-mapped Titan modules and built-in libc/libm/libdl/liblog namespaces; dlsym uses process-global symbol table; dlclose does not unmap.",
     "validation": {
@@ -439,6 +461,36 @@
         "armhf_qemu_test": "pass",
         "armhf_cross_compile": "pass",
         "runtime_integration": "not_yet_called_by_launcher_or_android_runtime"
+      }
+    },
+    "pthreads": {
+      "status": "first_opaque_object_host_bridge_implemented_pending_ci",
+      "source": "source/TitanRuntime/src/titan_guest_pthread.c",
+      "header": "source/TitanRuntime/include/titan_guest_pthread.h",
+      "test": "source/TitanRuntime/src/titan_guest_pthread_test.c",
+      "guest_object_policy": "opaque guest object addresses map to private host pthread objects; host pthread layouts are never overlaid on guest memory",
+      "callback_abi": "guest AAPCS callbacks for thread start, pthread_once and TLS destructors",
+      "thread_id": "32-bit virtual IDs; host pthread_t never exposed",
+      "limits": {
+        "mutexes": 64,
+        "conditions": 64,
+        "once_objects": 64,
+        "tracked_threads": 32,
+        "tls_keys": 64
+      },
+      "unsupported": [
+        "non-NULL pthread/mutex/condition attributes",
+        "timed condition waits",
+        "cancellation and cleanup handlers",
+        "robust and priority protocols",
+        "fork semantics",
+        "complete TLS key deletion lifecycle",
+        "automatic launcher/runtime initialization"
+      ],
+      "validation": {
+        "host_test": "added_pending_ci",
+        "armhf_qemu_test": "added_pending_ci",
+        "device_test": "not_tested"
       }
     }
   }
