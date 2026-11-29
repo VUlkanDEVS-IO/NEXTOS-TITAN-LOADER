@@ -2,6 +2,7 @@
 #define _FILE_OFFSET_BITS 64
 #include "titan_platform_imports.h"
 #include "titan_abi_bridge.h"
+#include "titan_guest_fs.h"
 
 #include <errno.h>
 #include <dlfcn.h>
@@ -370,12 +371,28 @@ static DynLibFunction k_base_symbols[] = {
     { (char *)"__errno", (uintptr_t)&guest_android_errno }
 };
 
+#define TITAN_PLATFORM_MAX_SYMBOLS 192
+static DynLibFunction k_all_symbols[TITAN_PLATFORM_MAX_SYMBOLS];
+static size_t g_all_symbol_count;
+static atomic_flag g_symbol_table_lock = ATOMIC_FLAG_INIT;
 DynLibFunction *titan_platform_base_symbols(size_t *count) {
-    if (count) *count = sizeof(k_base_symbols) / sizeof(k_base_symbols[0]);
-    return k_base_symbols;
+    while (atomic_flag_test_and_set_explicit(&g_symbol_table_lock, memory_order_acquire)) {}
+    if (g_all_symbol_count == 0) {
+        size_t base_count = sizeof(k_base_symbols) / sizeof(k_base_symbols[0]);
+        memcpy(k_all_symbols, k_base_symbols, sizeof(k_base_symbols));
+        g_all_symbol_count = base_count;
+        size_t added = titan_guest_fs_append_symbols(k_all_symbols,
+            TITAN_PLATFORM_MAX_SYMBOLS, g_all_symbol_count);
+        g_all_symbol_count += added;
+    }
+    if (count) *count = g_all_symbol_count;
+    atomic_flag_clear_explicit(&g_symbol_table_lock, memory_order_release);
+    return k_all_symbols;
 }
 size_t titan_platform_base_symbol_count(void) {
-    return sizeof(k_base_symbols) / sizeof(k_base_symbols[0]);
+    size_t count = 0;
+    (void)titan_platform_base_symbols(&count);
+    return count;
 }
 int titan_platform_compose_symbols(const DynLibFunction *additional,
                                    size_t additional_count,
