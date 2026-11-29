@@ -24,6 +24,7 @@
 #include <sys/ioctl.h>
 #include <sys/socket.h>
 #include <sys/eventfd.h>
+#include <sys/epoll.h>
 #include <sys/random.h>
 #include <sys/un.h>
 #include <sys/syscall.h>
@@ -231,6 +232,59 @@ static int TITAN_GUEST_ABI guest_pipe(int guest_fds[2]) {
 static int TITAN_GUEST_ABI guest_pipe2_export(int guest_fds[2], int flags) {
     return guest_pipe2(guest_fds, flags);
 }
+static int TITAN_GUEST_ABI guest_epoll_create(int size) {
+    int host_fd;
+    if (size <= 0) { errno = EINVAL; return -1; }
+    host_fd = epoll_create(size);
+    if (host_fd < 0) return -1;
+    return allocate_guest_fd(host_fd);
+}
+static int TITAN_GUEST_ABI guest_epoll_create1(int flags) {
+    int host_fd;
+    if (flags & ~EPOLL_CLOEXEC) { errno = EINVAL; return -1; }
+    host_fd = epoll_create1(flags);
+    if (host_fd < 0) return -1;
+    return allocate_guest_fd(host_fd);
+}
+
+static int TITAN_GUEST_ABI guest_epoll_ctl(int epfd, int operation, int fd,
+                                            struct epoll_event *event) {
+    int host_epfd, host_fd = -1, result;
+    if (operation != EPOLL_CTL_ADD && operation != EPOLL_CTL_MOD &&
+        operation != EPOLL_CTL_DEL) { errno = EINVAL; return -1; }
+    if (operation != EPOLL_CTL_DEL && !event) { errno = EFAULT; return -1; }
+    fd_lock();
+    host_epfd = guest_host_fd_locked(epfd);
+    if (host_epfd < 0) {
+        fd_unlock();
+        errno = EBADF;
+        return -1;
+    }
+    host_fd = (fd >= 0 && fd <= 2) ? fd : guest_host_fd_locked(fd);
+    if (host_fd < 0) {
+        fd_unlock();
+        errno = EBADF;
+        return -1;
+    }
+    result = epoll_ctl(host_epfd, operation, host_fd, event);
+    fd_unlock();
+    return result;
+}
+
+static int TITAN_GUEST_ABI guest_epoll_wait(int epfd,
+        struct epoll_event *events, int maxevents, int timeout) {
+    int host_epfd, result, saved_errno;
+    if (!events) { errno = EFAULT; return -1; }
+    if (maxevents <= 0 || timeout < -1) { errno = EINVAL; return -1; }
+    host_epfd = duplicate_guest_fd(epfd);
+    if (host_epfd < 0) return -1;
+    result = epoll_wait(host_epfd, events, maxevents, timeout);
+    saved_errno = errno;
+    close(host_epfd);
+    errno = saved_errno;
+    return result;
+}
+
 static int TITAN_GUEST_ABI guest_eventfd(unsigned int initial_value,
                                                int flags) {
     int host_fd;
@@ -1524,6 +1578,10 @@ size_t titan_guest_fs_append_symbols(DynLibFunction *symbols, size_t capacity,
         { (char *)"poll", (uintptr_t)&guest_poll },
         { (char *)"pipe", (uintptr_t)&guest_pipe },
         { (char *)"pipe2", (uintptr_t)&guest_pipe2_export },
+        { (char *)"epoll_create", (uintptr_t)&guest_epoll_create },
+        { (char *)"epoll_create1", (uintptr_t)&guest_epoll_create1 },
+        { (char *)"epoll_ctl", (uintptr_t)&guest_epoll_ctl },
+        { (char *)"epoll_wait", (uintptr_t)&guest_epoll_wait },
         { (char *)"eventfd", (uintptr_t)&guest_eventfd },
         { (char *)"eventfd2", (uintptr_t)&guest_eventfd },
         { (char *)"socket", (uintptr_t)&guest_socket },
