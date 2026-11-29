@@ -27,6 +27,9 @@ Atualizado em 2026-11-29.
 - Arquivo binário auxiliar antigo `vendor/armhf-stage1-support.zip.b64`: intencionalmente não migrado; estava excluído pelo .gitignore original e contém objetos pré-compilados opacos.
 - Execução no R36S: não testada.
 - Controles por toque nos jogos: não implementados.
+- APK oficial Clash Royale 160402017: análise estática ARM32 concluída; 14 bibliotecas mapeadas, dependências ELF e exports JNI iniciais documentados.
+- ABI das bibliotecas Android ARM32: EABI5 com flag soft-float (0x05000200), diferente do launcher ArkOS ARMHF hard-float; exige fronteira de ABI antes de chamadas diretas.
+- Loader Titan legado: ainda está configurado para o protótipo offline (libfmod.so, libg.so, liboffline.so); não carrega o conjunto oficial do Clash Royale.
 - APKs oficiais online: não executáveis ainda; falta runtime Android compatível.
 - Runtime Titan anterior: loader ELF/JNI parcial, não é Android ART e não executa os APKs oficiais.
 
