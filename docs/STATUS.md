@@ -3,6 +3,7 @@
 Atualizado em 2026-11-29. Progresso incremental: Builds 1–53/100 aprovadas; Build 54/100 em validação. As Builds 49–51 passaram na suíte host/JNI, cross-compile ARMHF, testes ARMHF/QEMU e empacotamento DarkLauncher. A execução no R36S físico continua pendente.
 
 ## Em validação
+- Build 54/100: adicionados `pthread_setname_np` e `pthread_getname_np`; convertem o ID guest para a thread host, suportam a thread atual e threads criadas pelo runtime, validam nomes acima de 15 bytes e argumentos/IDs inválidos. Testes para thread principal e worker gerenciado. CI pendente.
 
 
 
