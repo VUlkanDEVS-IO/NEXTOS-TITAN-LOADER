@@ -222,7 +222,7 @@ int main(void) {
     poll_entry.revents = 0;
     if (poll_guest(&poll_entry, 1, 100) != 1 || !(poll_entry.revents & POLLIN)) return 194;
     struct pollfd invalid_poll_entry = {0x7fffffff, POLLIN, 0};
-    if (poll_guest(&invalid_poll_entry, 1, 0) != 1 ||
+    if (poll_guest(&invalid_poll_entry, 1, -1) != 1 ||
         !(invalid_poll_entry.revents & POLLNVAL)) return 195;
     struct pollfd ignored_poll_entry = {-1, POLLIN, 0};
     if (poll_guest(&ignored_poll_entry, 1, 0) != 0 ||
