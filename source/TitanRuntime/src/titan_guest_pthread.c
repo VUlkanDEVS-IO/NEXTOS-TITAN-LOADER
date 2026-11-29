@@ -186,11 +186,6 @@ static int TITAN_GUEST_ABI guest_pthread_once(void *obj,void (TITAN_GUEST_ABI *i
     pthread_mutex_lock(&e->lock);e->state=2;pthread_cond_broadcast(&e->changed);pthread_mutex_unlock(&e->lock);
     return 0;
 }
-static void host_tls_destructor(void *value) {
-    (void)value;
-    /* POSIX passes only the value; the key-specific trampoline is installed
-       per key below via a small heap token so the guest callback is preserved. */
-}
 typedef struct { GuestTlsDestructor fn; void *value; } TlsValue;
 static void host_tls_value_destructor(void *opaque) {
     TlsValue *v=(TlsValue *)opaque;if(!v)return;
@@ -220,7 +215,10 @@ static int TITAN_GUEST_ABI guest_tls_setspecific(uint32_t key,const void *value)
     registry_lock();TlsEntry *e=tls_lookup(key);pthread_key_t host;GuestTlsDestructor dtor;
     if(!e){registry_unlock();return EINVAL;}host=e->host;dtor=e->destructor;registry_unlock();
     TlsValue *v=NULL;if(value){v=(TlsValue *)malloc(sizeof(*v));if(!v)return ENOMEM;v->fn=dtor;v->value=(void *)value;}
-    int rc=pthread_setspecific(host,v);if(rc!=0)free(v);return rc;
+    TlsValue *old=(TlsValue *)pthread_getspecific(host);
+    int rc=pthread_setspecific(host,v);
+    if(rc!=0)free(v);else if(old)free(old);
+    return rc;
 }
 static void *TITAN_GUEST_ABI guest_tls_getspecific(uint32_t key) {
     registry_lock();TlsEntry *e=tls_lookup(key);pthread_key_t host;
