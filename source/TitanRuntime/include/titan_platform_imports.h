@@ -12,6 +12,13 @@ extern "C" {
  * The table is static and remains valid for the process lifetime. */
 DynLibFunction *titan_platform_base_symbols(size_t *count);
 size_t titan_platform_base_symbol_count(void);
+/* Compose built-ins with an optional verified Android/EGL/GLES backend table.
+ * Duplicate names are rejected. Function implementations must use guest PCS. */
+int titan_platform_compose_symbols(const DynLibFunction *additional,
+                                   size_t additional_count,
+                                   DynLibFunction **out_symbols,
+                                   size_t *out_count);
+void titan_platform_free_symbols(DynLibFunction *symbols);
 
 /* Explicitly report what this layer does NOT emulate yet. */
 const char *titan_platform_imports_status(void);
