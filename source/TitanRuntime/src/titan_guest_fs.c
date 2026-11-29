@@ -1,0 +1,307 @@
+#define _GNU_SOURCE
+#define _FILE_OFFSET_BITS 64
+#include "titan_guest_fs.h"
+#include "titan_platform_imports.h"
+
+#include <errno.h>
+#include <fcntl.h>
+#include <stdarg.h>
+#include <stdatomic.h>
+#include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/stat.h>
+#include <sys/types.h>
+#include <unistd.h>
+
+#ifndef O_CLOEXEC
+#define O_CLOEXEC 0
+#endif
+#ifndef O_NOFOLLOW
+#define O_NOFOLLOW 0
+#endif
+#ifndef PATH_MAX
+#define PATH_MAX 4096
+#endif
+
+#define TITAN_GUEST_FD_BASE 3
+#define TITAN_GUEST_FD_CAPACITY 256
+
+static int g_root_fd = -1;
+static int g_guest_fds[TITAN_GUEST_FD_CAPACITY];
+static atomic_flag g_fd_lock = ATOMIC_FLAG_INIT;
+
+static void fd_lock(void) {
+    while (atomic_flag_test_and_set_explicit(&g_fd_lock, memory_order_acquire)) {}
+}
+static void fd_unlock(void) {
+    atomic_flag_clear_explicit(&g_fd_lock, memory_order_release);
+}
+
+int titan_guest_fs_init(const char *root_directory) {
+    struct stat st;
+    int fd;
+    if (!root_directory || !root_directory[0]) { errno = EINVAL; return -1; }
+    fd = open(root_directory, O_RDONLY | O_DIRECTORY | O_CLOEXEC);
+    if (fd < 0) return -1;
+    if (fstat(fd, &st) != 0 || !S_ISDIR(st.st_mode)) {
+        int saved = errno ? errno : ENOTDIR;
+        close(fd);
+        errno = saved;
+        return -1;
+    }
+    fd_lock();
+    if (g_root_fd >= 0) {
+        fd_unlock();
+        close(fd);
+        errno = EBUSY;
+        return -1;
+    }
+    for (size_t i = 0; i < TITAN_GUEST_FD_CAPACITY; ++i) g_guest_fds[i] = -1;
+    g_root_fd = fd;
+    fd_unlock();
+    return 0;
+}
+
+void titan_guest_fs_shutdown(void) {
+    fd_lock();
+    for (size_t i = 0; i < TITAN_GUEST_FD_CAPACITY; ++i) {
+        if (g_guest_fds[i] >= 0) close(g_guest_fds[i]);
+        g_guest_fds[i] = -1;
+    }
+    if (g_root_fd >= 0) close(g_root_fd);
+    g_root_fd = -1;
+    fd_unlock();
+}
+
+int titan_guest_fs_is_ready(void) {
+    int ready;
+    fd_lock(); ready = g_root_fd >= 0; fd_unlock();
+    return ready;
+}
+
+size_t titan_guest_fs_virtual_fd_count(void) {
+    size_t count = 0;
+    fd_lock();
+    for (size_t i = 0; i < TITAN_GUEST_FD_CAPACITY; ++i)
+        if (g_guest_fds[i] >= 0) ++count;
+    fd_unlock();
+    return count;
+}
+
+/* Resolve only the parent directory. Every traversed component is opened as
+ * a directory with O_NOFOLLOW, so symlinks cannot redirect outside the root.
+ * Absolute Android paths are treated as root-relative paths. Dot components
+ * and parent traversal are rejected instead of normalized. */
+static int resolve_parent(const char *path, int *parent_out,
+                          char leaf[PATH_MAX]) {
+    char copy[PATH_MAX];
+    char *save = NULL, *part, *next;
+    int current = -1;
+    size_t length;
+    if (!path || !parent_out || !leaf) { errno = EINVAL; return -1; }
+    length = strnlen(path, sizeof(copy));
+    if (length == 0 || length >= sizeof(copy)) { errno = length ? ENAMETOOLONG : EINVAL; return -1; }
+    memcpy(copy, path, length + 1);
+    fd_lock();
+    if (g_root_fd < 0) { fd_unlock(); errno = ENODEV; return -1; }
+    current = dup(g_root_fd);
+    fd_unlock();
+    if (current < 0) return -1;
+
+    part = strtok_r(copy, "/", &save);
+    if (!part) { close(current); errno = EINVAL; return -1; }
+    for (;;) {
+        next = strtok_r(NULL, "/", &save);
+        if (!strcmp(part, ".") || !strcmp(part, "..")) {
+            close(current); errno = EACCES; return -1;
+        }
+        if (!next) {
+            size_t n = strlen(part);
+            if (n == 0 || n >= PATH_MAX) { close(current); errno = ENAMETOOLONG; return -1; }
+            memcpy(leaf, part, n + 1);
+            *parent_out = current;
+            return 0;
+        }
+        int child = openat(current, part,
+                           O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC);
+        if (child < 0) { int saved_errno = errno; close(current); errno = saved_errno; return -1; }
+        close(current);
+        current = child;
+        part = next;
+    }
+}
+
+static int allocate_guest_fd(int host_fd) {
+    int result = -1;
+    fd_lock();
+    if (g_root_fd < 0) {
+        errno = ENODEV;
+    } else {
+        for (size_t i = 0; i < TITAN_GUEST_FD_CAPACITY; ++i) {
+            if (g_guest_fds[i] < 0) {
+                g_guest_fds[i] = host_fd;
+                result = TITAN_GUEST_FD_BASE + (int)i;
+                break;
+            }
+        }
+        if (result < 0) errno = EMFILE;
+    }
+    fd_unlock();
+    if (result < 0) close(host_fd);
+    return result;
+}
+
+static int guest_host_fd_locked(int guest_fd) {
+    int index = guest_fd - TITAN_GUEST_FD_BASE;
+    if (index < 0 || index >= TITAN_GUEST_FD_CAPACITY ||
+        g_guest_fds[index] < 0) return -1;
+    return g_guest_fds[index];
+}
+
+static int TITAN_GUEST_ABI guest_open_impl(const char *path, int flags,
+                                           mode_t mode) {
+    char leaf[PATH_MAX];
+    int parent = -1, host_fd, saved_errno;
+    if (resolve_parent(path, &parent, leaf) != 0) return -1;
+    /* Never follow a final symlink. The host descriptor never escapes. */
+    host_fd = openat(parent, leaf, flags | O_NOFOLLOW | O_CLOEXEC, mode);
+    saved_errno = errno;
+    close(parent);
+    errno = saved_errno;
+    if (host_fd < 0) return -1;
+    return allocate_guest_fd(host_fd);
+}
+static int TITAN_GUEST_ABI guest_open(const char *path, int flags, ...) {
+    mode_t mode = 0;
+    if (flags & O_CREAT) {
+        va_list ap; va_start(ap, flags); mode = (mode_t)va_arg(ap, int); va_end(ap);
+    }
+    return guest_open_impl(path, flags, mode);
+}
+static int TITAN_GUEST_ABI guest_open64(const char *path, int flags, ...) {
+    mode_t mode = 0;
+    if (flags & O_CREAT) {
+        va_list ap; va_start(ap, flags); mode = (mode_t)va_arg(ap, int); va_end(ap);
+    }
+    return guest_open_impl(path, flags, mode);
+}
+static int TITAN_GUEST_ABI guest_open_2(const char *path, int flags) {
+    if (flags & O_CREAT) { errno = EINVAL; return -1; }
+    return guest_open_impl(path, flags, 0);
+}
+static ssize_t TITAN_GUEST_ABI guest_read(int fd, void *buffer, size_t count) {
+    ssize_t result;
+    if (fd >= 0 && fd <= 2) return read(fd, buffer, count);
+    fd_lock();
+    int host_fd = guest_host_fd_locked(fd);
+    if (host_fd < 0) { fd_unlock(); errno = EBADF; return -1; }
+    result = read(host_fd, buffer, count);
+    fd_unlock();
+    return result;
+}
+static ssize_t TITAN_GUEST_ABI guest_write(int fd, const void *buffer, size_t count) {
+    ssize_t result;
+    if (fd >= 0 && fd <= 2) return write(fd, buffer, count);
+    fd_lock();
+    int host_fd = guest_host_fd_locked(fd);
+    if (host_fd < 0) { fd_unlock(); errno = EBADF; return -1; }
+    result = write(host_fd, buffer, count);
+    fd_unlock();
+    return result;
+}
+static int TITAN_GUEST_ABI guest_close(int fd) {
+    int host_fd, result;
+    if (fd >= 0 && fd <= 2) { errno = EBADF; return -1; }
+    fd_lock();
+    int index = fd - TITAN_GUEST_FD_BASE;
+    if (index < 0 || index >= TITAN_GUEST_FD_CAPACITY ||
+        g_guest_fds[index] < 0) { fd_unlock(); errno = EBADF; return -1; }
+    host_fd = g_guest_fds[index];
+    g_guest_fds[index] = -1;
+    result = close(host_fd);
+    fd_unlock();
+    return result;
+}
+static off_t TITAN_GUEST_ABI guest_lseek(int fd, off_t offset, int whence) {
+    off_t result;
+    fd_lock();
+    int host_fd = guest_host_fd_locked(fd);
+    if (host_fd < 0) { fd_unlock(); errno = EBADF; return (off_t)-1; }
+    result = lseek(host_fd, offset, whence);
+    fd_unlock();
+    return result;
+}
+static int TITAN_GUEST_ABI guest_fsync(int fd) {
+    int result;
+    fd_lock();
+    int host_fd = guest_host_fd_locked(fd);
+    if (host_fd < 0) { fd_unlock(); errno = EBADF; return -1; }
+    result = fsync(host_fd);
+    fd_unlock();
+    return result;
+}
+static int TITAN_GUEST_ABI guest_ftruncate(int fd, off_t length) {
+    int result;
+    fd_lock();
+    int host_fd = guest_host_fd_locked(fd);
+    if (host_fd < 0) { fd_unlock(); errno = EBADF; return -1; }
+    result = ftruncate(host_fd, length);
+    fd_unlock();
+    return result;
+}
+
+static int TITAN_GUEST_ABI guest_unlink(const char *path) {
+    char leaf[PATH_MAX]; int parent, result, saved_errno;
+    if (resolve_parent(path, &parent, leaf) != 0) return -1;
+    result = unlinkat(parent, leaf, 0); saved_errno = errno; close(parent); errno = saved_errno;
+    return result;
+}
+static int TITAN_GUEST_ABI guest_rmdir(const char *path) {
+    char leaf[PATH_MAX]; int parent, result, saved_errno;
+    if (resolve_parent(path, &parent, leaf) != 0) return -1;
+    result = unlinkat(parent, leaf, AT_REMOVEDIR); saved_errno = errno; close(parent); errno = saved_errno;
+    return result;
+}
+static int TITAN_GUEST_ABI guest_mkdir(const char *path, mode_t mode) {
+    char leaf[PATH_MAX]; int parent, result, saved_errno;
+    if (resolve_parent(path, &parent, leaf) != 0) return -1;
+    result = mkdirat(parent, leaf, mode & 0777); saved_errno = errno; close(parent); errno = saved_errno;
+    return result;
+}
+static int TITAN_GUEST_ABI guest_rename(const char *old_path, const char *new_path) {
+    char old_leaf[PATH_MAX], new_leaf[PATH_MAX];
+    int old_parent, new_parent, result, saved_errno;
+    if (resolve_parent(old_path, &old_parent, old_leaf) != 0) return -1;
+    if (resolve_parent(new_path, &new_parent, new_leaf) != 0) {
+        saved_errno = errno; close(old_parent); errno = saved_errno; return -1;
+    }
+    result = renameat(old_parent, old_leaf, new_parent, new_leaf);
+    saved_errno = errno; close(old_parent); close(new_parent); errno = saved_errno;
+    return result;
+}
+
+size_t titan_guest_fs_append_symbols(DynLibFunction *symbols, size_t capacity,
+                                     size_t offset) {
+    static DynLibFunction entries[] = {
+        { (char *)"open", (uintptr_t)&guest_open },
+        { (char *)"open64", (uintptr_t)&guest_open64 },
+        { (char *)"__open_2", (uintptr_t)&guest_open_2 },
+        { (char *)"read", (uintptr_t)&guest_read },
+        { (char *)"write", (uintptr_t)&guest_write },
+        { (char *)"close", (uintptr_t)&guest_close },
+        { (char *)"lseek", (uintptr_t)&guest_lseek },
+        { (char *)"lseek64", (uintptr_t)&guest_lseek },
+        { (char *)"fsync", (uintptr_t)&guest_fsync },
+        { (char *)"ftruncate", (uintptr_t)&guest_ftruncate },
+        { (char *)"unlink", (uintptr_t)&guest_unlink },
+        { (char *)"rmdir", (uintptr_t)&guest_rmdir },
+        { (char *)"mkdir", (uintptr_t)&guest_mkdir },
+        { (char *)"rename", (uintptr_t)&guest_rename }
+    };
+    size_t count = sizeof(entries) / sizeof(entries[0]);
+    if (!symbols || offset > capacity || count > capacity - offset) return 0;
+    memcpy(symbols + offset, entries, sizeof(entries));
+    return count;
+}
