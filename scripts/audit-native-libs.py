@@ -108,7 +108,7 @@ def parse_elf32(data, name="<memory>"):
                     raise ValueError(f"{name}: unreasonable GNU hash chain")
         sym_count = max_symbol + 1
 
-    undefined, jni = [], []
+    undefined, defined, jni = [], [], []
     if sym_count is not None and DT_SYMTAB in tag_map and tag_map.get(DT_SYMENT, 16) == 16:
         symoff = vaddr_to_offset(tag_map[DT_SYMTAB])
         for i in range(min(sym_count, 2_000_000)):
@@ -116,14 +116,18 @@ def parse_elf32(data, name="<memory>"):
             if pos + 16 > len(data):
                 raise ValueError(f"{name}: dynamic symbol table outside file")
             st_name = struct.unpack_from("<I", data, pos)[0]
+            st_info = data[pos + 12]
             st_shndx = struct.unpack_from("<H", data, pos + 14)[0]
             symbol = cstr(st_name)
             if not symbol or symbol.startswith("<bad-"):
                 continue
             if st_shndx == 0:
                 undefined.append(symbol)
-            elif symbol.startswith("Java_") or symbol in ("JNI_OnLoad", "JNI_OnUnload"):
-                jni.append(symbol)
+            else:
+                if (st_info >> 4) in (1, 2):  # STB_GLOBAL or STB_WEAK
+                    defined.append(symbol)
+                if symbol.startswith("Java_") or symbol in ("JNI_OnLoad", "JNI_OnUnload"):
+                    jni.append(symbol)
 
     float_abi = "hard" if e_flags & EF_ARM_ABI_FLOAT_HARD else (
         "soft" if e_flags & EF_ARM_ABI_FLOAT_SOFT else "unspecified"
@@ -141,6 +145,8 @@ def parse_elf32(data, name="<memory>"):
         "dynsym_count": sym_count,
         "undefined_symbol_count": len(undefined),
         "undefined_symbols": sorted(set(undefined)),
+        "defined_symbol_count": len(set(defined)),
+        "defined_symbols": sorted(set(defined)),
         "jni_exports": sorted(set(jni)),
     }
 
