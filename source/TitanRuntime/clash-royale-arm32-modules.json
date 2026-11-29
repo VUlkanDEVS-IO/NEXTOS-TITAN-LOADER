@@ -349,6 +349,18 @@
       "cxx_abi": [
         "__cxa_atexit",
         "__cxa_finalize"
+      ],
+      "bionic_fortify": [
+        "__memcpy_chk",
+        "__memmove_chk",
+        "__memset_chk",
+        "__strcpy_chk",
+        "__strncpy_chk",
+        "__strcat_chk",
+        "__strlen_chk",
+        "__read_chk",
+        "__open_2",
+        "__stack_chk_fail"
       ]
     },
     "intentionally_unresolved": [
@@ -363,7 +375,10 @@
       "GLES",
       "struct-layout-sensitive APIs",
       "__cxa_thread_atexit_impl",
-      "dl_unwind_find_exidx"
+      "dl_unwind_find_exidx",
+      "__stack_chk_guard",
+      "__register_atfork",
+      "__system_property_get"
     ],
     "rule": "Unimplemented imports remain unresolved; loader stops before ELF constructors and JNI_OnLoad. No host dlopen or guessed Android-success stubs."
   }
