@@ -12,5 +12,3 @@ for p in /dev/dri /dev/input; do
 done
 echo
 echo "This script only collects diagnostics; it changes no device files."
-
-[executed on device: SnyX-PC (cde0589c-0418-41c7-a0c5-371e66fb4eb6)]
