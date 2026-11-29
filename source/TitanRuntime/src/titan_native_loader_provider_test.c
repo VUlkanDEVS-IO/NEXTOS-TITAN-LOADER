@@ -15,8 +15,11 @@ typedef int (TITAN_GUEST_ABI *GuestDlclose)(void *);
 typedef char *(TITAN_GUEST_ABI *GuestDlerror)(void);
 static int g_constructor_calls;
 static int g_so_load_calls;
+static void *g_last_base;
+static DynLibFunction g_snapshot_symbol;
+static char g_snapshot_name[] = "test_export";
 int so_load(const char *filename, void *base, size_t max_size) {
-    (void)filename; (void)base; (void)max_size; ++g_so_load_calls; return 0;
+    (void)max_size; ++g_so_load_calls; g_last_base=base; (void)filename; return 0;
 }
 int so_relocate(void) { return 0; }
 int so_resolve(DynLibFunction *funcs, int num_funcs, int taint_missing_imports) {
@@ -24,8 +27,10 @@ int so_resolve(DynLibFunction *funcs, int num_funcs, int taint_missing_imports) 
 }
 int so_unresolved_import_count(void) { return 0; }
 DynLibFunction *so_snapshot_symbols(int *out_count) {
-    if (out_count) *out_count = 0;
-    return NULL;
+    g_snapshot_symbol.symbol=g_snapshot_name;
+    g_snapshot_symbol.func=(uintptr_t)g_last_base+0x1100u;
+    if (out_count) *out_count = 1;
+    return &g_snapshot_symbol;
 }
 void so_make_text_writable(void) {}
 void so_make_text_executable(void) {}
@@ -36,7 +41,7 @@ void so_finalize(void) {}
 
 static int write_minimal_elf(const char *path, uint32_t flags) {
     Elf32_Ehdr eh;
-    Elf32_Phdr ph[2];
+    Elf32_Phdr ph[3];
     FILE *fp = fopen(path, "wb");
     if (!fp) return -1;
     memset(&eh, 0, sizeof(eh));
@@ -50,13 +55,15 @@ static int write_minimal_elf(const char *path, uint32_t flags) {
     eh.e_phoff = sizeof(eh);
     eh.e_ehsize = sizeof(eh);
     eh.e_phentsize = sizeof(Elf32_Phdr);
-    eh.e_phnum = 2;
+    eh.e_phnum = 3;
     eh.e_flags = flags;
     memset(ph, 0, sizeof(ph));
     ph[0].p_type = PT_LOAD; ph[0].p_flags = PF_R | PF_X;
     ph[0].p_vaddr = 0x1000; ph[0].p_memsz = 0x1000; ph[0].p_align = 0x1000;
     ph[1].p_type = PT_LOAD; ph[1].p_flags = PF_R | PF_W;
     ph[1].p_vaddr = 0x2000; ph[1].p_memsz = 0x1000; ph[1].p_align = 0x1000;
+    ph[2].p_type = 0x70000001; ph[2].p_flags = PF_R;
+    ph[2].p_vaddr = 0x2100; ph[2].p_memsz = 16; ph[2].p_filesz = 16; ph[2].p_align = 4;
     int ok = fwrite(&eh, sizeof(eh), 1, fp) == 1 &&
              fwrite(ph, sizeof(ph), 1, fp) == 1;
     fclose(fp);
@@ -87,6 +94,21 @@ int main(void) {
             strcmp(loader.modules[i].soname, expected[i]) != 0) return 5;
     }
     if (g_constructor_calls != 0) return 6;
+    if (loader.modules[0].arm_exidx_count != 2 ||
+        loader.modules[0].arm_exidx != (const uint32_t *)((uintptr_t)loader.modules[0].mapping + 0x2100u)) return 19;
+    {
+        int count = 0;
+        const uint32_t *exidx = titan_native_loader_dl_unwind_find_exidx(
+            &loader, (const void *)((uintptr_t)loader.modules[0].mapping + 0x1100u), &count);
+        if (exidx != loader.modules[0].arm_exidx || count != 2) return 20;
+        TitanGuestDlInfo info;
+        if (!titan_native_loader_dladdr(&loader,
+            (const void *)((uintptr_t)loader.modules[0].mapping + 0x1100u), &info) ||
+            strcmp(info.dli_fname, "libc++_shared.so") != 0 ||
+            info.dli_fbase != loader.modules[0].mapping ||
+            !info.dli_sname || strcmp(info.dli_sname, "test_export") != 0 ||
+            info.dli_saddr != (void *)((uintptr_t)loader.modules[0].mapping + 0x1100u)) return 21;
+    }
     {
         size_t count = 0;
         DynLibFunction *symbols = titan_platform_base_symbols(&count);
