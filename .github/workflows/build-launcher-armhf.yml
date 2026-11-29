@@ -24,6 +24,7 @@ jobs:
           python3 scripts/analyze-apks.py --self-test
           python3 scripts/probe-android-runtime.py --self-test
           python3 scripts/audit-native-libs.py --self-test
+          python3 scripts/classify-native-imports.py --self-test
       - name: Host JNI ABI self-test
         run: |
           set -euo pipefail
@@ -41,11 +42,14 @@ jobs:
             dpkg --add-architecture armhf
             sed -i "s|deb.debian.org|archive.debian.org|g; s|security.debian.org|archive.debian.org|g" /etc/apt/sources.list
             apt-get -o Acquire::Check-Valid-Until=false update
-            DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends gcc-arm-linux-gnueabihf binutils-arm-linux-gnueabihf libc6-dev-armhf-cross libsdl2-dev:armhf file
+            DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends gcc-arm-linux-gnueabihf binutils-arm-linux-gnueabihf libc6-dev-armhf-cross libsdl2-dev:armhf file qemu-user
             export PKG_CONFIG_LIBDIR=/usr/lib/arm-linux-gnueabihf/pkgconfig:/usr/share/pkgconfig
             export PKG_CONFIG_SYSROOT_DIR=/
             CFLAGS="-std=c11 -O2 -Wall -Wextra -Werror -march=armv7-a -mfpu=vfpv3-d16 -mfloat-abi=hard -fPIC"
             arm-linux-gnueabihf-gcc $CFLAGS $(pkg-config --cflags sdl2) launcher/main.c launcher/runtime_adapter.c -o builds/nextos-titan-loader $(pkg-config --libs sdl2)
+            arm-linux-gnueabihf-gcc $CFLAGS -Isource/TitanRuntime/include source/TitanRuntime/src/titan_abi_bridge.c source/TitanRuntime/src/titan_abi_bridge_test.c -lm -o /tmp/titan_abi_bridge_test
+            qemu-arm -L /usr/arm-linux-gnueabihf /tmp/titan_abi_bridge_test
+            arm-linux-gnueabihf-objdump -d /tmp/titan_abi_bridge_test > /tmp/titan_abi_bridge_test.disasm
             arm-linux-gnueabihf-gcc $CFLAGS -Isource/TitanRuntime/include -c source/TitanRuntime/src/titan_jni_runtime.c -o /tmp/titan_jni_runtime.o
             arm-linux-gnueabihf-gcc $CFLAGS -Isource/TitanRuntime/include -c source/TitanRuntime/src/titan_jni_abi_probe.c -o /tmp/titan_jni_abi_probe.o
             arm-linux-gnueabihf-gcc $CFLAGS -Isource/TitanRuntime/include -c source/TitanRuntime/src/titan_native_loader.c -o /tmp/titan_native_loader.o
