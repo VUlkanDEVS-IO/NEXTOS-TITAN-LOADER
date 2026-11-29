@@ -187,5 +187,3 @@ void titan_native_loader_dispose(TitanNativeLoader *loader) {
     free(loader->symbols);
     memset(loader, 0, sizeof(*loader));
 }
-
-[executed on device: SnyX-PC (cde0589c-0418-41c7-a0c5-371e66fb4eb6)]
