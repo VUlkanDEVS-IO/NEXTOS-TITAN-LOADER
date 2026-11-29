@@ -72,6 +72,7 @@ int main(void){
     uint32_t ignored=0;if(create_fn(&ignored,(void *)1,worker,NULL)==0)return 4;
     if(key_create_fn(&tls_key,tls_destructor))return 5;
     uint32_t tid=0;if(create_fn(&tid,NULL,worker,NULL)||!tid)return 6;
+    if(mlock_fn(guest_mutex))return 19;
     while(!atomic_load(&ready))if(cwait_fn(guest_cond,guest_mutex))return 7;
     if(munlock_fn(guest_mutex))return 8;
     void *result=NULL;if(join_fn(tid,&result)||result!=(void *)(uintptr_t)0x55)return 9;
