@@ -43,3 +43,18 @@ CI compiles and runs the provider self-test on the host and as ARMHF under QEMU.
 3. Implement pthread only after defining guest thread/TLS and callback trampolines.
 4. Connect Android assets and native window calls to a real JNI/surface bridge.
 5. Add EGL/GLES only after the R36S GPU driver and surface path are measured on device.
+
+## Additional official-XAPK import classification
+
+A second static classification was run against the same official ARM32 split for every internal provider library. These are unique undefined-symbol counts by library, not runtime-resolved counts:
+
+| Library | Undefined symbols | Largest groups |
+|---|---:|---|
+| `libc++_shared.so` | 161 | 66 other review, 31 libc/string, 21 pthread, 10 filesystem, 8 ARM EABI |
+| `libfmod.so` | 115 | 20 math, 20 other review, 18 pthread, 12 network |
+| `libfmodstudio.so` | 208 | 125 C++ ABI, 25 ARM EABI, 17 pthread |
+| `libscid_sdk.so` | 138 | 101 C++ ABI, 9 Android fortify, 13 libc/string |
+| `libsentry-android.so` | 62 | 53 Sentry SDK, 4 Android fortify |
+| `libsentry.so` | 129 | 39 other review, 22 pthread, 22 libc/string, 11 Android fortify |
+
+This confirms that libc++/FMOD cannot be made loadable by adding only a handful of `libc` names. The next substantial blockers are C++ ABI completeness, pthread/TLS, stdio/filesystem layout, ARM unwind support, and network semantics. The current provider table is a deliberately small verified subset; the synthetic loader test does not load any of these official ELF files.
