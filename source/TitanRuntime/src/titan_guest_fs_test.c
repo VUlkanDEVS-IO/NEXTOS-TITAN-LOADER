@@ -21,13 +21,15 @@ int main(void) {
     char root[]="/tmp/titan-fs-root-XXXXXX";
     char outside[]="/tmp/titan-fs-out-XXXXXX";
     if(!mkdtemp(root)||!mkdtemp(outside)) return 1;
-    char path[512], outside_file[512], linkpath[512];
+    char path[512], outside_file[512], linkpath[512], final_link[512];
     snprintf(path,sizeof(path),"%s/data",root);
     if(mkdir(path,0700)!=0) return 2;
     snprintf(outside_file,sizeof(outside_file),"%s/secret",outside);
     int raw=open(outside_file,O_CREAT|O_WRONLY,0600);
     if(raw<0||write(raw,"secret",6)!=6) return 3;
     close(raw);
+    snprintf(final_link,sizeof(final_link),"%s/final-escape",root);
+    if(symlink(outside_file,final_link)!=0) return 19;
     snprintf(linkpath,sizeof(linkpath),"%s/escape",root);
     if(symlink(outside,linkpath)!=0) return 4;
     if(titan_guest_fs_init(root)!=0) return 5;
@@ -56,6 +58,11 @@ int main(void) {
     if(cl(fd)!=0||cl(fd)==0) return 11;
     if(ac("/data/save.bin",F_OK)!=0 || ac("/data/save.bin",R_OK)!=0) return 15;
     errno=0;
+    if(ac("/final-escape",F_OK)==0 || errno!=ELOOP) {
+        fprintf(stderr,"final symlink access was not rejected: errno=%d\\n",errno);
+        return 20;
+    }
+    errno=0;
     if(ac("/data/not-present",F_OK)==0 || errno!=ENOENT) return 16;
     errno=0;
     if(ac("../secret",F_OK)==0 || errno!=EACCES) return 17;
@@ -65,9 +72,11 @@ int main(void) {
     if(op("../secret",O_RDONLY)>=0||errno!=EACCES) return 12;
     errno=0;
     if(op("/escape/secret",O_RDONLY)>=0||!(errno==ELOOP||errno==ENOTDIR)) return 13;
+    errno=0;
+    if(op("/final-escape",O_RDONLY)>=0||errno!=ELOOP) return 21;
     if(titan_guest_fs_virtual_fd_count()!=0) return 14;
     titan_guest_fs_shutdown();
-    unlink(outside_file); rmdir(outside); unlink(linkpath);
+    unlink(outside_file); rmdir(outside); unlink(linkpath); unlink(final_link);
     snprintf(path,sizeof(path),"%s/data/save.bin",root); unlink(path);
     snprintf(path,sizeof(path),"%s/data",root); rmdir(path); rmdir(root);
     puts("Titan guest filesystem sandbox/virtual-FD test: PASS");
