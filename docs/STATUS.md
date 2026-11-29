@@ -3,6 +3,7 @@
 Atualizado em 2026-11-29. Progresso incremental: Build 23/100 aprovada; Builds 24 e 25/100 aprovadas; Builds 26, 27 e 28/100 aprovadas; Builds 29 e 30/100 aprovadas; Build 31/100 aprovada; Build 32/100 em validação.
 
 ## Em validação
+- Build 47/100: adicionados `timerfd_create`, `timerfd_settime` e `timerfd_gettime` com FDs virtuais; testes de flags, timer one-shot, leitura de expirações e argumentos inválidos. CI pendente.
 - Build 46/100: adicionados `epoll_create`, `epoll_create1`, `epoll_ctl` e `epoll_wait` para FDs guest; testes de prontidão de pipe, transporte do campo `data`, `EPOLL_CLOEXEC`, remoção do registro e entradas inválidas. CI pendente.
 - Build 45/100: adicionados `eventfd` e `eventfd2` com descritores virtuais; testes de contador, `EFD_NONBLOCK`, `EFD_CLOEXEC`, semântica `EFD_SEMAPHORE` e flags inválidas. CI pendente.
 - Build 44/100: adicionados `sendmsg` e `recvmsg` com tradução segura de descritores guest e estrutura de mensagem compatível com ARM32; testes de dois vetores, transferência stream, `MSG_DONTWAIT`, FD inválido e mensagem nula. CI pendente.
