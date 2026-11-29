@@ -136,6 +136,24 @@ static int TITAN_GUEST_ABI guest_mutexattr_gettype(const void *object, int *type
     registry_unlock();
     return result;
 }
+
+static int TITAN_GUEST_ABI guest_mutexattr_setrobust(void *object, int robust) {
+    if (!object) return EINVAL;
+    registry_lock();
+    MutexAttrEntry *entry = mutex_attr_entry(object, 0);
+    int result = entry ? pthread_mutexattr_setrobust(&entry->host, robust) : EINVAL;
+    registry_unlock();
+    return result;
+}
+static int TITAN_GUEST_ABI guest_mutexattr_getrobust(const void *object,
+        int *robust) {
+    if (!object || !robust) return EINVAL;
+    registry_lock();
+    MutexAttrEntry *entry = mutex_attr_entry(object, 0);
+    int result = entry ? pthread_mutexattr_getrobust(&entry->host, robust) : EINVAL;
+    registry_unlock();
+    return result;
+}
 static int TITAN_GUEST_ABI guest_mutexattr_setpshared(void *object, int process_shared) {
     if (!object) return EINVAL;
     if (process_shared == PTHREAD_PROCESS_SHARED) return ENOTSUP;
@@ -839,6 +857,15 @@ static int TITAN_GUEST_ABI guest_mutex_unlock(void *obj) {
     registry_lock(); MutexEntry *e=mutex_entry(obj,0); registry_unlock();
     return e?pthread_mutex_unlock(&e->host):EINVAL;
 }
+static int TITAN_GUEST_ABI guest_mutex_consistent(void *obj) {
+    if (!obj) return EINVAL;
+    registry_lock();
+    MutexEntry *entry = mutex_entry(obj, 0);
+    pthread_mutex_t *host_mutex = entry ? &entry->host : NULL;
+    registry_unlock();
+    return host_mutex ? pthread_mutex_consistent(host_mutex) : EINVAL;
+}
+
 static int TITAN_GUEST_ABI guest_mutex_timedlock(void *obj,const struct timespec *deadline) {
     if(!obj||!deadline)return EINVAL;
     registry_lock(); MutexEntry *e=mutex_entry(obj,1); registry_unlock();
@@ -1101,6 +1128,8 @@ static DynLibFunction g_symbols[] = {
     PENTRY("pthread_mutexattr_destroy",guest_mutexattr_destroy),
     PENTRY("pthread_mutexattr_settype",guest_mutexattr_settype),
     PENTRY("pthread_mutexattr_gettype",guest_mutexattr_gettype),
+    PENTRY("pthread_mutexattr_setrobust",guest_mutexattr_setrobust),
+    PENTRY("pthread_mutexattr_getrobust",guest_mutexattr_getrobust),
     PENTRY("pthread_mutexattr_setpshared",guest_mutexattr_setpshared),
     PENTRY("pthread_mutexattr_getpshared",guest_mutexattr_getpshared),
     PENTRY("pthread_mutex_init",guest_mutex_init),
@@ -1109,6 +1138,7 @@ static DynLibFunction g_symbols[] = {
     PENTRY("pthread_mutex_trylock",guest_mutex_trylock),
     PENTRY("pthread_mutex_unlock",guest_mutex_unlock),
     PENTRY("pthread_mutex_timedlock",guest_mutex_timedlock),
+    PENTRY("pthread_mutex_consistent",guest_mutex_consistent),
     PENTRY("pthread_condattr_init",guest_condattr_init),
     PENTRY("pthread_condattr_destroy",guest_condattr_destroy),
     PENTRY("pthread_condattr_setclock",guest_condattr_setclock),

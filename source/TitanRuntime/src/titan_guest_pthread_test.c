@@ -47,6 +47,9 @@ typedef int (TITAN_GUEST_ABI *MutexAttrInitFn)(void *);
 typedef int (TITAN_GUEST_ABI *MutexAttrDestroyFn)(void *);
 typedef int (TITAN_GUEST_ABI *MutexAttrSetTypeFn)(void *, int);
 typedef int (TITAN_GUEST_ABI *MutexAttrGetTypeFn)(const void *, int *);
+typedef int (TITAN_GUEST_ABI *MutexAttrSetRobustFn)(void *, int);
+typedef int (TITAN_GUEST_ABI *MutexAttrGetRobustFn)(const void *, int *);
+typedef int (TITAN_GUEST_ABI *MutexConsistentFn)(void *);
 typedef int (TITAN_GUEST_ABI *MutexAttrSetPsharedFn)(void *, int);
 typedef int (TITAN_GUEST_ABI *MutexAttrGetPsharedFn)(const void *, int *);
 typedef int (TITAN_GUEST_ABI *CondAttrInitFn)(void *);
@@ -103,6 +106,9 @@ static MutexAttrInitFn mutexattr_init_fn;
 static MutexAttrDestroyFn mutexattr_destroy_fn;
 static MutexAttrSetTypeFn mutexattr_settype_fn;
 static MutexAttrGetTypeFn mutexattr_gettype_fn;
+static MutexAttrSetRobustFn mutexattr_setrobust_fn;
+static MutexAttrGetRobustFn mutexattr_getrobust_fn;
+static MutexConsistentFn mutex_consistent_fn;
 static MutexAttrSetPsharedFn mutexattr_setpshared_fn;
 static MutexAttrGetPsharedFn mutexattr_getpshared_fn;
 static CondAttrInitFn condattr_init_fn;
@@ -124,7 +130,7 @@ static RwlockOpFn rwlock_destroy_fn, rwlock_rdlock_fn, rwlock_wrlock_fn;
 static RwlockOpFn rwlock_tryrdlock_fn, rwlock_trywrlock_fn, rwlock_unlock_fn;
 static RwlockTimedFn rwlock_timedrdlock_fn, rwlock_timedwrlock_fn;
 static unsigned char guest_mutex[64],guest_cond[64],guest_once[64],guest_rwlock[128],guest_monotonic_cond[64],guest_cond_bad_attr[64];
-static unsigned char guest_recursive_mutex[64], guest_errorcheck_mutex[64], guest_invalid_attr_mutex[64];
+static unsigned char guest_recursive_mutex[64], guest_errorcheck_mutex[64], guest_invalid_attr_mutex[64], guest_robust_mutex[64];
 static unsigned char guest_spinlock[64], guest_barrier[64];
 static atomic_int ready,once_count,destructor_count;
 static atomic_int name_ready,name_release;
@@ -158,6 +164,12 @@ static void *TITAN_GUEST_ABI barrier_worker(void *unused) {
         return (void *)1;
     atomic_store(&barrier_worker_passed, 1);
     return (void *)(uintptr_t)0xAA;
+}
+static void *TITAN_GUEST_ABI robust_owner_worker(void *unused) {
+    (void)unused;
+    if (mlock_fn(guest_robust_mutex) != 0) return (void *)1;
+    /* Deliberately return while still owning the robust mutex. */
+    return (void *)(uintptr_t)0xBB;
 }
 static void *TITAN_GUEST_ABI spinlock_worker(void *unused) {
     (void)unused;
@@ -219,6 +231,9 @@ int main(void){
     FIND("pthread_mutexattr_destroy",mutexattr_destroy_fn,MutexAttrDestroyFn);
     FIND("pthread_mutexattr_settype",mutexattr_settype_fn,MutexAttrSetTypeFn);
     FIND("pthread_mutexattr_gettype",mutexattr_gettype_fn,MutexAttrGetTypeFn);
+    FIND("pthread_mutexattr_setrobust",mutexattr_setrobust_fn,MutexAttrSetRobustFn);
+    FIND("pthread_mutexattr_getrobust",mutexattr_getrobust_fn,MutexAttrGetRobustFn);
+    FIND("pthread_mutex_consistent",mutex_consistent_fn,MutexConsistentFn);
     FIND("pthread_mutexattr_setpshared",mutexattr_setpshared_fn,MutexAttrSetPsharedFn);
     FIND("pthread_mutexattr_getpshared",mutexattr_getpshared_fn,MutexAttrGetPsharedFn);
     FIND("pthread_condattr_init",condattr_init_fn,CondAttrInitFn);
@@ -248,7 +263,7 @@ int main(void){
     FIND("pthread_rwlock_timedrdlock",rwlock_timedrdlock_fn,RwlockTimedFn);
     FIND("pthread_rwlock_timedwrlock",rwlock_timedwrlock_fn,RwlockTimedFn);
     FIND("pthread_rwlock_unlock",rwlock_unlock_fn,RwlockOpFn);
-    if(!minit_fn||!mdestroy_fn||!mlock_fn||!munlock_fn||!mtimedlock_fn||!cinit_fn||!csignal_fn||!cdestroy_fn||!cwait_fn||!ctimedwait_fn||!create_fn||!join_fn||!once_fn||!key_create_fn||!setspecific_fn||!getspecific_fn||!key_delete_fn||!self_fn||!setname_fn||!getname_fn||!getschedparam_fn||!setschedparam_fn||!setschedprio_fn||!sched_yield_fn||!spin_init_fn||!spin_destroy_fn||!spin_lock_fn||!spin_trylock_fn||!spin_unlock_fn||!barrierattr_init_fn||!barrierattr_destroy_fn||!barrierattr_setpshared_fn||!barrierattr_getpshared_fn||!barrier_init_fn||!barrier_destroy_fn||!barrier_wait_fn||!attr_init_fn||!attr_destroy_fn||!attr_setdetachstate_fn||!attr_getdetachstate_fn||!attr_setstacksize_fn||!attr_getstacksize_fn||!attr_setguardsize_fn||!attr_getguardsize_fn||!attr_setschedpolicy_fn||!attr_getschedpolicy_fn||!attr_setschedparam_fn||!attr_getschedparam_fn||!attr_setinheritsched_fn||!attr_getinheritsched_fn||!mutexattr_init_fn||!mutexattr_destroy_fn||!mutexattr_settype_fn||!mutexattr_gettype_fn||!mutexattr_setpshared_fn||!mutexattr_getpshared_fn||!condattr_init_fn||!condattr_destroy_fn||!condattr_setclock_fn||!condattr_getclock_fn||!condattr_setpshared_fn||!condattr_getpshared_fn||!rwlock_init_fn||!rwlock_destroy_fn||!rwlock_rdlock_fn||!rwlock_wrlock_fn||!rwlock_tryrdlock_fn||!rwlock_trywrlock_fn||!rwlock_timedrdlock_fn||!rwlock_timedwrlock_fn||!rwlock_unlock_fn)return 1;
+    if(!minit_fn||!mdestroy_fn||!mlock_fn||!munlock_fn||!mtimedlock_fn||!cinit_fn||!csignal_fn||!cdestroy_fn||!cwait_fn||!ctimedwait_fn||!create_fn||!join_fn||!once_fn||!key_create_fn||!setspecific_fn||!getspecific_fn||!key_delete_fn||!self_fn||!setname_fn||!getname_fn||!getschedparam_fn||!setschedparam_fn||!setschedprio_fn||!sched_yield_fn||!spin_init_fn||!spin_destroy_fn||!spin_lock_fn||!spin_trylock_fn||!spin_unlock_fn||!barrierattr_init_fn||!barrierattr_destroy_fn||!barrierattr_setpshared_fn||!barrierattr_getpshared_fn||!barrier_init_fn||!barrier_destroy_fn||!barrier_wait_fn||!attr_init_fn||!attr_destroy_fn||!attr_setdetachstate_fn||!attr_getdetachstate_fn||!attr_setstacksize_fn||!attr_getstacksize_fn||!attr_setguardsize_fn||!attr_getguardsize_fn||!attr_setschedpolicy_fn||!attr_getschedpolicy_fn||!attr_setschedparam_fn||!attr_getschedparam_fn||!attr_setinheritsched_fn||!attr_getinheritsched_fn||!mutexattr_init_fn||!mutexattr_destroy_fn||!mutexattr_settype_fn||!mutexattr_gettype_fn||!mutexattr_setrobust_fn||!mutexattr_getrobust_fn||!mutex_consistent_fn||!mutexattr_setpshared_fn||!mutexattr_getpshared_fn||!condattr_init_fn||!condattr_destroy_fn||!condattr_setclock_fn||!condattr_getclock_fn||!condattr_setpshared_fn||!condattr_getpshared_fn||!rwlock_init_fn||!rwlock_destroy_fn||!rwlock_rdlock_fn||!rwlock_wrlock_fn||!rwlock_tryrdlock_fn||!rwlock_trywrlock_fn||!rwlock_timedrdlock_fn||!rwlock_timedwrlock_fn||!rwlock_unlock_fn)return 1;
     if(minit_fn(guest_mutex,NULL)||cinit_fn(guest_cond,NULL))return 2;
     if(mlock_fn(guest_mutex))return 3;
     struct timespec deadline; if(clock_gettime(CLOCK_REALTIME,&deadline)!=0)return 14;
@@ -459,6 +474,30 @@ int main(void){
     if (minit_fn(guest_invalid_attr_mutex, (const void *)0x1234) != EINVAL)
         return 102;
     if (mdestroy_fn(guest_errorcheck_mutex) != 0) return 103;
+    int robust_state = -1;
+    if (mutexattr_getrobust_fn(guest_mutex_attr, &robust_state) != 0 ||
+        robust_state != PTHREAD_MUTEX_STALLED) return 157;
+    if (mutexattr_setrobust_fn(guest_mutex_attr, PTHREAD_MUTEX_ROBUST) != 0 ||
+        mutexattr_getrobust_fn(guest_mutex_attr, &robust_state) != 0 ||
+        robust_state != PTHREAD_MUTEX_ROBUST) return 158;
+    if (mutexattr_setrobust_fn(guest_mutex_attr, -1) != EINVAL ||
+        mutexattr_getrobust_fn(guest_mutex_attr, NULL) != EINVAL) return 159;
+    if (minit_fn(guest_robust_mutex, guest_mutex_attr) != 0) return 160;
+    uint32_t robust_tid = 0;
+    if (create_fn(&robust_tid, NULL, robust_owner_worker, NULL) != 0 ||
+        !robust_tid) return 161;
+    void *robust_worker_result = NULL;
+    if (join_fn(robust_tid, &robust_worker_result) != 0 ||
+        robust_worker_result != (void *)(uintptr_t)0xBB) return 162;
+    if (mlock_fn(guest_robust_mutex) != EOWNERDEAD) return 163;
+    if (mutex_consistent_fn(guest_robust_mutex) != 0) return 164;
+    if (munlock_fn(guest_robust_mutex) != 0) return 165;
+    if (mlock_fn(guest_robust_mutex) != 0 ||
+        munlock_fn(guest_robust_mutex) != 0) return 166;
+    if (mdestroy_fn(guest_robust_mutex) != 0) return 167;
+    if (mutex_consistent_fn(guest_mutex) != EINVAL ||
+        mutex_consistent_fn(NULL) != EINVAL) return 168;
+
     if (mutexattr_destroy_fn(guest_mutex_attr) != 0 ||
         mutexattr_destroy_fn(guest_mutex_attr) != EINVAL) return 104;
 
