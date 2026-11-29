@@ -11,7 +11,8 @@
 
 enum TitanJNIObjectKind {
     TITAN_JNI_OBJECT_CLASS = 1,
-    TITAN_JNI_OBJECT_BYTE_ARRAY = 2
+    TITAN_JNI_OBJECT_BYTE_ARRAY = 2,
+    TITAN_JNI_OBJECT_STRING = 3
 };
 
 struct TitanJObjectRef {
@@ -25,6 +26,7 @@ struct TitanJObjectRef {
             int8_t *data;
             int32_t length;
         } bytes;
+        struct { char *modified_utf8; int32_t length; } string;
     } value;
 };
 
@@ -109,6 +111,8 @@ static void release_ref(TitanJObject object) {
             if (previous == 1u) {
                 if (ref->kind == TITAN_JNI_OBJECT_BYTE_ARRAY)
                     free(ref->value.bytes.data);
+                else if (ref->kind == TITAN_JNI_OBJECT_STRING)
+                    free(ref->value.string.modified_utf8);
                 ref->magic = 0;
                 free(ref);
             }
@@ -137,6 +141,28 @@ static TitanJBoolean TITAN_GUEST_ABI jni_is_same_object(TitanJNIEnv *env,
                                          TitanJObject second) {
     if (!valid_env(env)) return 0;
     return (TitanJBoolean)(first == second);
+}
+
+
+static TitanJString TITAN_GUEST_ABI jni_new_string_utf(TitanJNIEnv *env, const char *text) {
+    if (!valid_env(env) || !text) return NULL;
+    return titan_jni_runtime_new_string_utf(text);
+}
+static int32_t TITAN_GUEST_ABI jni_get_string_utf_length(TitanJNIEnv *env, TitanJString string) {
+    struct TitanJObjectRef *ref;
+    if (!valid_env(env) || !(ref = as_object((TitanJObject)string)) || ref->kind != TITAN_JNI_OBJECT_STRING) return -1;
+    return ref->value.string.length;
+}
+static const char *TITAN_GUEST_ABI jni_get_string_utf_chars(TitanJNIEnv *env, TitanJString string, TitanJBoolean *is_copy) {
+    struct TitanJObjectRef *ref;
+    if (is_copy) *is_copy = 0;
+    if (!valid_env(env) || !(ref = as_object((TitanJObject)string)) || ref->kind != TITAN_JNI_OBJECT_STRING) return NULL;
+    return ref->value.string.modified_utf8;
+}
+static void TITAN_GUEST_ABI jni_release_string_utf_chars(TitanJNIEnv *env, TitanJString string, const char *chars) {
+    struct TitanJObjectRef *ref;
+    if (!valid_env(env) || !(ref = as_object((TitanJObject)string)) || ref->kind != TITAN_JNI_OBJECT_STRING || chars != ref->value.string.modified_utf8)
+        fprintf(stderr, "[TitanJNI] invalid ReleaseStringUTFChars handle\n");
 }
 
 static int32_t TITAN_GUEST_ABI jni_get_array_length(TitanJNIEnv *env, TitanJObject array) {
@@ -218,6 +244,10 @@ int titan_jni_runtime_init(void) {
     SET_JNI_SLOT(TITAN_JNI_SLOT_DELETE_LOCAL_REF, jni_delete_local_ref);
     SET_JNI_SLOT(TITAN_JNI_SLOT_IS_SAME_OBJECT, jni_is_same_object);
     SET_JNI_SLOT(TITAN_JNI_SLOT_NEW_LOCAL_REF, jni_new_local_ref);
+    SET_JNI_SLOT(TITAN_JNI_SLOT_NEW_STRING_UTF, jni_new_string_utf);
+    SET_JNI_SLOT(TITAN_JNI_SLOT_GET_STRING_UTF_LENGTH, jni_get_string_utf_length);
+    SET_JNI_SLOT(TITAN_JNI_SLOT_GET_STRING_UTF_CHARS, jni_get_string_utf_chars);
+    SET_JNI_SLOT(TITAN_JNI_SLOT_RELEASE_STRING_UTF_CHARS, jni_release_string_utf_chars);
     SET_JNI_SLOT(TITAN_JNI_SLOT_GET_ARRAY_LENGTH, jni_get_array_length);
     SET_JNI_SLOT(TITAN_JNI_SLOT_GET_BYTE_ARRAY_ELEMENTS,
                  jni_get_byte_array_elements);
@@ -247,6 +277,24 @@ TitanJavaVM *titan_jni_runtime_vm(void) {
 TitanJNIEnv *titan_jni_runtime_env(void) {
     return g_initialized && g_thread_attached && g_env_handle == &g_jni_table
         ? &g_env_handle : NULL;
+}
+
+TitanJString titan_jni_runtime_new_string_utf(const char *modified_utf8) {
+    struct TitanJObjectRef *ref;
+    size_t length;
+    if (!g_initialized || !modified_utf8) return NULL;
+    length = strlen(modified_utf8);
+    if (length > INT32_MAX) return NULL;
+    ref = (struct TitanJObjectRef *)calloc(1, sizeof(*ref));
+    if (!ref) return NULL;
+    ref->value.string.modified_utf8 = (char *)malloc(length + 1u);
+    if (!ref->value.string.modified_utf8) { free(ref); return NULL; }
+    memcpy(ref->value.string.modified_utf8, modified_utf8, length + 1u);
+    ref->magic = TITAN_JNI_OBJECT_MAGIC;
+    ref->kind = TITAN_JNI_OBJECT_STRING;
+    ref->refs = 1;
+    ref->value.string.length = (int32_t)length;
+    return (TitanJString)ref;
 }
 
 TitanJByteArray titan_jni_runtime_new_byte_array(int32_t length) {
