@@ -175,6 +175,13 @@ int main(void) {
     standard_position = sk(standard_dup2_target, 0, SEEK_CUR);
     if (standard_position == (off_t)-1 && errno == EBADF) return 174;
     if (cl(standard_dup2_target) != 0) return 175;
+    char standard_probe = 0;
+    errno = 0;
+    ssize_t standard_pread_result = pr(1, &standard_probe, 0, 0);
+    if (standard_pread_result == -1 && errno == EBADF) return 176;
+    errno = 0;
+    ssize_t standard_pwrite_result = pw(1, "", 0, 0);
+    if (standard_pwrite_result == -1 && errno == EBADF) return 177;
     if (fcntl_guest(fd, F_SETFL, O_APPEND) != 0) return 66;
     status_flags = fcntl_guest(fd, F_GETFL);
     if (status_flags < 0 || !(status_flags & O_APPEND)) return 67;
