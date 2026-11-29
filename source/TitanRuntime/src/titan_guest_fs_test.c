@@ -1,4 +1,5 @@
 #define _GNU_SOURCE
+#define _FILE_OFFSET_BITS 64
 #include "titan_guest_fs.h"
 #include "titan_platform_imports.h"
 #include <errno.h>
