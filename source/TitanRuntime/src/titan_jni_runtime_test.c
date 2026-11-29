@@ -21,7 +21,7 @@ static void *jni_worker(void *unused) {
     if (attach(g_vm, &env, NULL) != TITAN_JNI_OK || !env || env == g_main_env) { g_thread_result = 2; return NULL; }
     if (get_env(g_vm, &env, TITAN_JNI_VERSION_1_6) != TITAN_JNI_OK) { g_thread_result = 3; return NULL; }
     if (detach(g_vm) != TITAN_JNI_OK) { g_thread_result = 4; return NULL; }
-    if (get_env(g_vm, &env, TITAN_JNI_VERSION_1_6) != -2) { g_thread_result = 5; return NULL; }
+    if (get_env(g_vm, &env, TITAN_JNI_VERSION_1_6) != TITAN_JNI_EDETACHED) { g_thread_result = 5; return NULL; }
     return NULL;
 }
 
@@ -60,11 +60,11 @@ int main(void) {
         }
         release(env, value, chars);
         {
-            const char modified_nul[] = "\\xc0\\x80";
-            const char malformed[] = "\\xc1\\x81";
+            const char modified_nul[] = "\xc0\x80";
+            const char malformed[] = "\xc1\x81";
             TitanJString nul_string = make(env, modified_nul);
             if (!nul_string || length(env, nul_string) != 2 || make(env, malformed) != NULL) {
-                fputs("JNI modified UTF-8 validation test failed\\n", stderr);
+                fputs("JNI modified UTF-8 validation test failed\n", stderr);
                 return 1;
             }
             {
