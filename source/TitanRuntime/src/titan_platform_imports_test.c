@@ -12,7 +12,8 @@ typedef double (TITAN_GUEST_ABI *GuestPow)(double, double);
 typedef float (TITAN_GUEST_ABI *GuestSinf)(float);
 typedef int (TITAN_GUEST_ABI *GuestLogWrite)(int, const char *, const char *);
 typedef void (TITAN_GUEST_ABI *GuestAeabiMemset)(void *, size_t, int);
-typedef int (TITAN_GUEST_ABI *GuestCxaAtexit)(void (*)(void *), void *, void *);
+typedef void (TITAN_GUEST_ABI *GuestDestructor)(void *);
+typedef int (TITAN_GUEST_ABI *GuestCxaAtexit)(GuestDestructor, void *, void *);
 typedef void (TITAN_GUEST_ABI *GuestCxaFinalize)(void *);
 static int destructor_sum;
 static void TITAN_GUEST_ABI test_destructor(void *value) {
@@ -22,7 +23,8 @@ static void TITAN_GUEST_ABI test_destructor(void *value) {
 int main(void) {
     size_t n=0; DynLibFunction *t=titan_platform_base_symbols(&n);
     GuestMemcpy cp=NULL; GuestStrlen sl=NULL; GuestPow pw=NULL;
-    GuestSinf sf=NULL; GuestLogWrite lw=NULL;\n    GuestAeabiMemset ams=NULL; GuestCxaAtexit ca=NULL; GuestCxaFinalize cf=NULL;
+    GuestSinf sf=NULL; GuestLogWrite lw=NULL;
+    GuestAeabiMemset ams=NULL; GuestCxaAtexit ca=NULL; GuestCxaFinalize cf=NULL;
     for(size_t i=0;i<n;i++){
         if(!strcmp(t[i].symbol,"memcpy")) cp=(GuestMemcpy)t[i].func;
         if(!strcmp(t[i].symbol,"strlen")) sl=(GuestStrlen)t[i].func;
