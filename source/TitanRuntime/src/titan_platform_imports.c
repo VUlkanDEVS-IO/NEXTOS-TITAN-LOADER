@@ -14,6 +14,7 @@
 #include <strings.h>
 #include <time.h>
 #include <unistd.h>
+#include <wchar.h>
 
 /* Every exported function is a guest AAPCS entrypoint. Calls made from these
  * wrappers into the ARMHF host libc/libm use the compiler's normal host PCS. */
