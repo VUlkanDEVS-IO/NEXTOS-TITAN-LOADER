@@ -556,7 +556,8 @@ static int TITAN_GUEST_ABI guest_fstat(int fd, TitanAndroidStat32 *out) {
     struct stat host_stat;
     if (!out) { errno = EFAULT; return -1; }
     fd_lock();
-    int host_fd = guest_host_fd_locked(fd);
+    /* Guest stdin/stdout/stderr are valid process descriptors too. */
+    int host_fd = (fd >= 0 && fd <= 2) ? fd : guest_host_fd_locked(fd);
     if (host_fd < 0) { fd_unlock(); errno = EBADF; return -1; }
     result = fstat(host_fd, &host_stat);
     fd_unlock();
