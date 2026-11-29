@@ -16,7 +16,7 @@ static void *jni_worker(void *unused) {
     GetEnvFn get_env = (GetEnvFn)(uintptr_t)(*g_vm)->slots[TITAN_JNI_INVOKE_GET_ENV];
     AttachFn attach = (AttachFn)(uintptr_t)(*g_vm)->slots[TITAN_JNI_INVOKE_ATTACH_THREAD];
     DetachFn detach = (DetachFn)(uintptr_t)(*g_vm)->slots[TITAN_JNI_INVOKE_DETACH_THREAD];
-    if (get_env(g_vm, &env, TITAN_JNI_VERSION_1_6) != -2) { g_thread_result = 1; return NULL; }
+    if (get_env(g_vm, &env, TITAN_JNI_VERSION_1_6) != TITAN_JNI_EDETACHED) { g_thread_result = 1; return NULL; }
     if (attach(g_vm, &env, NULL) != TITAN_JNI_OK || !env || env == g_main_env) { g_thread_result = 2; return NULL; }
     if (get_env(g_vm, &env, TITAN_JNI_VERSION_1_6) != TITAN_JNI_OK) { g_thread_result = 3; return NULL; }
     if (detach(g_vm) != TITAN_JNI_OK) { g_thread_result = 4; return NULL; }
