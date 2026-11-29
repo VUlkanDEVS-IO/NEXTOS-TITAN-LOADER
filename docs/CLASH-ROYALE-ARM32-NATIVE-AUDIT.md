@@ -25,20 +25,20 @@ Tamanhos e dependências DT_NEEDED observados:
 
 | Biblioteca | Tamanho aproximado | Dependências |
 |---|---:|---|
-| libQuagoTool.so | 4 KB | libandroid, liblog, libm, libdl, libc |
-| libandroidx.graphics.path.so | 7 KB | libm, libdl, libc |
-| libapp.so | 11,5 MB | sem DT_NEEDED declarado |
-| libc++_shared.so | 852 KB | libc, libm, libdl |
-| libdatastore_shared_counter.so | 4 KB | libm, libdl, libc |
-| libflutter.so | 7,6 MB | libc, libdl, libm, libandroid, libEGL, libGLESv2, liblog, libjnigraphics |
-| libfmod.so | 971 KB | liblog, libstdc++, libm, libdl, libc |
-| libfmodstudio.so | 718 KB | liblog, libfmod, libstdc++, libm, libdl, libc |
-| libg.so | 22,5 MB | libscid_sdk, liblog, libandroid, libEGL, libfmod, libfmodstudio, libdl, libsentry-android, libsentry, libm, libc++_shared, libc |
-| libimage_processing_util_jni.so | 20 KB | liblog, libandroid, libjnigraphics, libm, libdl, libc |
-| libscid_sdk.so | 1,4 MB | libandroid, liblog, libm, libc++_shared, libdl, libc |
-| libsentry-android.so | 13 KB | libsentry, libm, libdl, libc |
-| libsentry.so | 493 KB | libdl, liblog, libm, libc |
-| libsupercell_clashroyale.so | 4,8 MB | liblog, libz, libm, libdl, libc |
+| libQuagoTool.so | 4 KB | 7 imports indefinidos; libandroid, liblog, libm, libdl, libc |
+| libandroidx.graphics.path.so | 7 KB | 8 imports indefinidos; libm, libdl, libc |
+| libapp.so | 11,5 MB | 0 imports dinâmicos indefinidos; sem DT_NEEDED declarado |
+| libc++_shared.so | 852 KB | 161 imports indefinidos; libc, libm, libdl |
+| libdatastore_shared_counter.so | 4 KB | 8 imports indefinidos; libm, libdl, libc |
+| libflutter.so | 7,6 MB | 492 imports indefinidos; libc, libdl, libm, libandroid, libEGL, libGLESv2, liblog, libjnigraphics |
+| libfmod.so | 971 KB | 115 imports indefinidos; liblog, libstdc++, libm, libdl, libc |
+| libfmodstudio.so | 718 KB | 208 imports indefinidos; liblog, libfmod, libstdc++, libm, libdl, libc |
+| libg.so | 22,5 MB | 499 imports indefinidos; libscid_sdk, liblog, libandroid, libEGL, libfmod, libfmodstudio, libdl, libsentry-android, libsentry, libm, libc++_shared, libc |
+| libimage_processing_util_jni.so | 20 KB | 23 imports indefinidos; liblog, libandroid, libjnigraphics, libm, libdl, libc |
+| libscid_sdk.so | 1,4 MB | 138 imports indefinidos; libandroid, liblog, libm, libc++_shared, libdl, libc |
+| libsentry-android.so | 13 KB | 62 imports indefinidos; libsentry, libm, libdl, libc |
+| libsentry.so | 493 KB | 129 imports indefinidos; libdl, liblog, libm, libc |
+| libsupercell_clashroyale.so | 4,8 MB | 172 imports indefinidos; liblog, libz, libm, libdl, libc |
 
 As dependências como libc.so, libm.so, libdl.so, liblog.so, libandroid.so, libEGL.so, libGLESv2.so e libjnigraphics.so são bibliotecas de plataforma Android; não são APKs ausentes. Elas precisam ser fornecidas pelo ambiente Android/Bionic e pela camada gráfica.
 
@@ -56,6 +56,8 @@ A inspeção da tabela dinâmica encontrou exports JNI em bibliotecas como:
 - libimage_processing_util_jni.so: operações de imagem/bitmap.
 - libsentry-android.so: integração de telemetria.
 - libflutter.so e libsupercell_clashroyale.so: exportam JNI_OnLoad.
+
+A tabela dinâmica também revelou 499 imports indefinidos em libg.so e 492 em libflutter.so, além dos demais imports listados acima. O núcleo Titan em libg.so exporta métodos JNI para o ciclo de vida GameApp: criação, start/resume/pause/stop/destroy, eventos de superfície, toque, teclado, mouse, notificações, billing, HTTP e serviços Titan. Isso confirma que o JNI Titan real é muito maior que um pequeno conjunto de stubs.
 
 A lista de símbolos não é uma especificação de implementação JNI; cada assinatura precisa ser associada às classes e métodos do DEX e às APIs Android correspondentes.
 
