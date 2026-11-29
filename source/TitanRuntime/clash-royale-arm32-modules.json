@@ -419,7 +419,6 @@
       "__register_atfork",
       "__system_property_get",
       "__read_chk",
-      "access",
       "getcwd",
       "stat",
       "fstat",
@@ -472,7 +471,7 @@
       ]
     },
     "filesystem_sandbox": {
-      "status": "implemented_host_and_qemu_armhf_ci_passed",
+      "status": "first_sandboxed_file_metadata_access_import_added_host_armhf_qemu_ci_pending",
       "virtual_fd_range": "3..258",
       "root_directory": "configured_by_host_runtime_before guest execution",
       "path_policy": "absolute Android paths become root-relative; dot and parent traversal rejected; intermediate and final symlinks are not followed",
@@ -480,11 +479,29 @@
       "unsupported": "stat/fstat, directory enumeration, cwd/chdir, mmap, poll/select, sockets, openat and Android-specific app-data mount mapping",
       "validation": {
         "ci_run": 159,
-        "host_test": "pass",
-        "armhf_qemu_test": "pass",
+        "host_test": "pending",
+        "armhf_qemu_test": "pending",
         "armhf_cross_compile": "pass",
-        "runtime_integration": "not_yet_called_by_launcher_or_android_runtime"
-      }
+        "runtime_integration": "not_yet_called_by_launcher_or_android_runtime",
+        "device_test": "not_tested"
+      },
+      "imports": [
+        "access",
+        "open",
+        "open64",
+        "__open_2",
+        "read",
+        "write",
+        "close",
+        "lseek",
+        "lseek64",
+        "fsync",
+        "ftruncate",
+        "unlink",
+        "rmdir",
+        "mkdir",
+        "rename"
+      ]
     },
     "pthreads": {
       "status": "first_opaque_object_host_bridge_host_and_armhf_qemu_ci_passed_not_device_integrated",
