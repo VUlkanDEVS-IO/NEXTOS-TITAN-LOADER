@@ -29,6 +29,7 @@ typedef int (TITAN_GUEST_ABI *GuestDup2)(int, int);
 typedef int (TITAN_GUEST_ABI *GuestFdOp)(int);
 typedef int (TITAN_GUEST_ABI *GuestFchmod)(int, mode_t);
 typedef int (TITAN_GUEST_ABI *GuestChmod)(const char *, mode_t);
+typedef int (TITAN_GUEST_ABI *GuestFchmodat)(int, const char *, mode_t, int);
 typedef int (TITAN_GUEST_ABI *GuestStat)(const char *, TitanAndroidStat32 *);
 typedef int (TITAN_GUEST_ABI *GuestFstat)(int, TitanAndroidStat32 *);
 typedef int (TITAN_GUEST_ABI *GuestTruncate)(const char *, off_t);
@@ -66,7 +67,7 @@ int main(void) {
     if(n < 18) return 6;
     GuestOpen op=NULL; GuestRead rd=NULL; GuestWrite wr=NULL;
     GuestClose cl=NULL; GuestFaccessat faccessat_guest=NULL; GuestReadlink readlink_guest=NULL; GuestReadlinkat readlinkat_guest=NULL; GuestSymlink symlink_guest=NULL; GuestSymlinkat symlinkat_guest=NULL; GuestFcntl fcntl_guest=NULL; GuestSeek sk=NULL; GuestAccess ac=NULL;
-    GuestPread pr=NULL; GuestPwrite pw=NULL; GuestDup du=NULL; GuestDup2 du2=NULL; GuestFdOp fdsync=NULL; GuestFchmod fchmod_guest=NULL; GuestChmod chmod_guest=NULL; GuestStat stat_guest=NULL; GuestFstat fstat_guest=NULL; GuestTruncate truncate_guest=NULL; GuestTruncate64 truncate64_guest=NULL; GuestFtruncate ftruncate_guest=NULL; GuestFtruncate64 ftruncate64_guest=NULL; GuestPathOp unlink_guest=NULL; GuestPathOp rmdir_guest=NULL; GuestMkdir mkdir_guest=NULL; GuestRename rename_guest=NULL; GuestOpendir dir_open=NULL; GuestReaddir dir_read=NULL; GuestClosedir dir_close=NULL; GuestTelldir dir_tell=NULL; GuestSeekdir dir_seek=NULL; GuestRewinddir dir_rewind=NULL;
+    GuestPread pr=NULL; GuestPwrite pw=NULL; GuestDup du=NULL; GuestDup2 du2=NULL; GuestFdOp fdsync=NULL; GuestFchmod fchmod_guest=NULL; GuestChmod chmod_guest=NULL; GuestFchmodat fchmodat_guest=NULL; GuestStat stat_guest=NULL; GuestFstat fstat_guest=NULL; GuestTruncate truncate_guest=NULL; GuestTruncate64 truncate64_guest=NULL; GuestFtruncate ftruncate_guest=NULL; GuestFtruncate64 ftruncate64_guest=NULL; GuestPathOp unlink_guest=NULL; GuestPathOp rmdir_guest=NULL; GuestMkdir mkdir_guest=NULL; GuestRename rename_guest=NULL; GuestOpendir dir_open=NULL; GuestReaddir dir_read=NULL; GuestClosedir dir_close=NULL; GuestTelldir dir_tell=NULL; GuestSeekdir dir_seek=NULL; GuestRewinddir dir_rewind=NULL;
     for(size_t i=0;i<n;i++){
         if(!strcmp(symbols[i].symbol,"open")) op=(GuestOpen)symbols[i].func;
         if(!strcmp(symbols[i].symbol,"read")) rd=(GuestRead)symbols[i].func;
@@ -87,6 +88,7 @@ int main(void) {
         if(!strcmp(symbols[i].symbol,"fdatasync")) fdsync=(GuestFdOp)symbols[i].func;
         if(!strcmp(symbols[i].symbol,"fchmod")) fchmod_guest=(GuestFchmod)symbols[i].func;
         if(!strcmp(symbols[i].symbol,"chmod")) chmod_guest=(GuestChmod)symbols[i].func;
+        if(!strcmp(symbols[i].symbol,"fchmodat")) fchmodat_guest=(GuestFchmodat)symbols[i].func;
         if(!strcmp(symbols[i].symbol,"stat")) stat_guest=(GuestStat)symbols[i].func;
         if(!strcmp(symbols[i].symbol,"fstat")) fstat_guest=(GuestFstat)symbols[i].func;
         if(!strcmp(symbols[i].symbol,"truncate")) truncate_guest=(GuestTruncate)symbols[i].func;
@@ -104,7 +106,7 @@ int main(void) {
         if(!strcmp(symbols[i].symbol,"seekdir")) dir_seek=(GuestSeekdir)symbols[i].func;
         if(!strcmp(symbols[i].symbol,"rewinddir")) dir_rewind=(GuestRewinddir)symbols[i].func;
     }
-    if(!op||!rd||!wr||!cl||!faccessat_guest||!readlink_guest||!readlinkat_guest||!symlink_guest||!symlinkat_guest||!fcntl_guest||!sk||!ac||!pr||!pw||!du||!du2||!fdsync||!fchmod_guest||!chmod_guest||!stat_guest||!fstat_guest||!truncate_guest||!truncate64_guest||!ftruncate_guest||!ftruncate64_guest||!unlink_guest||!rmdir_guest||!mkdir_guest||!rename_guest||!dir_open||!dir_read||!dir_close||!dir_tell||!dir_seek||!dir_rewind) return 7;
+    if(!op||!rd||!wr||!cl||!faccessat_guest||!readlink_guest||!readlinkat_guest||!symlink_guest||!symlinkat_guest||!fcntl_guest||!sk||!ac||!pr||!pw||!du||!du2||!fdsync||!fchmod_guest||!chmod_guest||!fchmodat_guest||!stat_guest||!fstat_guest||!truncate_guest||!truncate64_guest||!ftruncate_guest||!ftruncate64_guest||!unlink_guest||!rmdir_guest||!mkdir_guest||!rename_guest||!dir_open||!dir_read||!dir_close||!dir_tell||!dir_seek||!dir_rewind) return 7;
     TitanAndroidStat32 guest_st;
     int fd=op("/data/save.bin",O_CREAT|O_RDWR|O_TRUNC,(mode_t)0600);
     if(fd<3||titan_guest_fs_virtual_fd_count()!=1) return 8;
@@ -112,6 +114,17 @@ int main(void) {
     if (chmod_guest("/data/save.bin", 0640) != 0) return 104;
     if (stat_guest("/data/save.bin", &guest_st) != 0 || (guest_st.st_mode & 0777) != 0640) return 105;
     if (chmod_guest("/data/save.bin", 0600) != 0) return 106;
+    if (fchmodat_guest(AT_FDCWD, "/data/save.bin", 0640, 0) != 0) return 121;
+    if (stat_guest("/data/save.bin", &guest_st) != 0 || (guest_st.st_mode & 0777) != 0640) return 122;
+    if (fchmodat_guest(AT_FDCWD, "/data/save.bin", 0600, 0) != 0) return 123;
+    errno = 0;
+    if (fchmodat_guest(0, "/data/save.bin", 0600, 0) != -1 || errno != EBADF) return 124;
+    errno = 0;
+    if (fchmodat_guest(AT_FDCWD, "/data/save.bin", 0600, AT_SYMLINK_NOFOLLOW) != -1 || errno != EINVAL) return 125;
+    errno = 0;
+    if (fchmodat_guest(AT_FDCWD, "../outside", 0600, 0) != -1 || errno != EACCES) return 126;
+    errno = 0;
+    if (fchmodat_guest(AT_FDCWD, "/final-escape", 0600, 0) != -1 || errno != ELOOP) return 127;
     errno = 0;
     if (chmod_guest("/final-escape", 0600) == 0 || errno != ELOOP) return 107;
     errno = 0;
