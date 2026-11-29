@@ -25,6 +25,10 @@ typedef int (TITAN_GUEST_ABI *KeyDeleteFn)(uint32_t);
 typedef uint32_t (TITAN_GUEST_ABI *SelfFn)(void);
 typedef int (TITAN_GUEST_ABI *SetNameFn)(uint32_t, const char *);
 typedef int (TITAN_GUEST_ABI *GetNameFn)(uint32_t, char *, size_t);
+typedef int (TITAN_GUEST_ABI *AttrInitFn)(void *);
+typedef int (TITAN_GUEST_ABI *AttrDestroyFn)(void *);
+typedef int (TITAN_GUEST_ABI *AttrSetDetachStateFn)(void *, int);
+typedef int (TITAN_GUEST_ABI *AttrGetDetachStateFn)(const void *, int *);
 static MutexFn mlock_fn,munlock_fn,mdestroy_fn;
 static MutexTimedLockFn mtimedlock_fn;
 static InitFn minit_fn;
@@ -42,15 +46,27 @@ static KeyDeleteFn key_delete_fn;
 static SelfFn self_fn;
 static SetNameFn setname_fn;
 static GetNameFn getname_fn;
+static AttrInitFn attr_init_fn;
+static AttrDestroyFn attr_destroy_fn;
+static AttrSetDetachStateFn attr_setdetachstate_fn;
+static AttrGetDetachStateFn attr_getdetachstate_fn;
 static unsigned char guest_mutex[64],guest_cond[64],guest_once[64];
 static atomic_int ready,once_count,destructor_count;
 static atomic_int name_ready,name_release;
+static atomic_int detached_started,detached_release,detached_completed;
 static uint32_t tls_key, tls_delete_key;
 static void TITAN_GUEST_ABI tls_destructor(void *p){if(p==(void *)(uintptr_t)0x1234)atomic_fetch_add(&destructor_count,1);}
 static void TITAN_GUEST_ABI once_callback(void){atomic_fetch_add(&once_count,1);}
 static void *TITAN_GUEST_ABI timed_mutex_worker(void *opaque){
     int rc=mtimedlock_fn(guest_mutex,(const struct timespec *)opaque);
     return (void *)(uintptr_t)rc;
+}
+static void *TITAN_GUEST_ABI detached_worker(void *unused) {
+    (void)unused;
+    atomic_store(&detached_started, 1);
+    while (!atomic_load(&detached_release)) sched_yield();
+    atomic_store(&detached_completed, 1);
+    return (void *)(uintptr_t)0x77;
 }
 static void *TITAN_GUEST_ABI named_worker(void *unused) {
     (void)unused;
@@ -83,7 +99,11 @@ int main(void){
     FIND("pthread_setspecific",setspecific_fn,SetSpecificFn); FIND("pthread_getspecific",getspecific_fn,GetSpecificFn);
     FIND("pthread_key_delete",key_delete_fn,KeyDeleteFn); FIND("pthread_self",self_fn,SelfFn);
     FIND("pthread_setname_np",setname_fn,SetNameFn); FIND("pthread_getname_np",getname_fn,GetNameFn);
-    if(!minit_fn||!mdestroy_fn||!mlock_fn||!munlock_fn||!mtimedlock_fn||!cinit_fn||!csignal_fn||!cdestroy_fn||!cwait_fn||!ctimedwait_fn||!create_fn||!join_fn||!once_fn||!key_create_fn||!setspecific_fn||!getspecific_fn||!key_delete_fn||!self_fn||!setname_fn||!getname_fn)return 1;
+    FIND("pthread_attr_init",attr_init_fn,AttrInitFn);
+    FIND("pthread_attr_destroy",attr_destroy_fn,AttrDestroyFn);
+    FIND("pthread_attr_setdetachstate",attr_setdetachstate_fn,AttrSetDetachStateFn);
+    FIND("pthread_attr_getdetachstate",attr_getdetachstate_fn,AttrGetDetachStateFn);
+    if(!minit_fn||!mdestroy_fn||!mlock_fn||!munlock_fn||!mtimedlock_fn||!cinit_fn||!csignal_fn||!cdestroy_fn||!cwait_fn||!ctimedwait_fn||!create_fn||!join_fn||!once_fn||!key_create_fn||!setspecific_fn||!getspecific_fn||!key_delete_fn||!self_fn||!setname_fn||!getname_fn||!attr_init_fn||!attr_destroy_fn||!attr_setdetachstate_fn||!attr_getdetachstate_fn)return 1;
     if(minit_fn(guest_mutex,NULL)||cinit_fn(guest_cond,NULL))return 2;
     if(mlock_fn(guest_mutex))return 3;
     struct timespec deadline; if(clock_gettime(CLOCK_REALTIME,&deadline)!=0)return 14;
@@ -132,6 +152,34 @@ int main(void){
     if(setspecific_fn(tls_delete_key,(void *)(uintptr_t)0x1234))return 21;
     if(key_delete_fn(tls_delete_key))return 22;
     if(atomic_load(&destructor_count)!=1)return 23;
+
+    unsigned char guest_attr_storage[64] = {0};
+    if (attr_init_fn(guest_attr_storage) != 0) return 38;
+    if (attr_init_fn(guest_attr_storage) != EBUSY) return 39;
+    int guest_detach_state = -1;
+    if (attr_getdetachstate_fn(guest_attr_storage, &guest_detach_state) != 0 ||
+        guest_detach_state != PTHREAD_CREATE_JOINABLE) return 40;
+    if (attr_setdetachstate_fn(guest_attr_storage,
+                               PTHREAD_CREATE_DETACHED) != 0) return 41;
+    if (attr_getdetachstate_fn(guest_attr_storage, &guest_detach_state) != 0 ||
+        guest_detach_state != PTHREAD_CREATE_DETACHED) return 42;
+    if (attr_setdetachstate_fn(guest_attr_storage, -1) != EINVAL) return 43;
+    if (attr_getdetachstate_fn(guest_attr_storage, NULL) != EINVAL) return 44;
+    uint32_t detached_tid = 0;
+    if (create_fn(&detached_tid, guest_attr_storage,
+                  detached_worker, NULL) != 0 || !detached_tid) return 45;
+    while (!atomic_load(&detached_started)) sched_yield();
+    if (join_fn(detached_tid, NULL) != EINVAL) return 46;
+    if (attr_destroy_fn(guest_attr_storage) != 0) return 47;
+    if (attr_destroy_fn(guest_attr_storage) != EINVAL) return 48;
+    atomic_store(&detached_release, 1);
+    while (!atomic_load(&detached_completed)) sched_yield();
+
+    unsigned char invalid_guest_attr[64] = {0};
+    uint32_t invalid_attr_tid = 0;
+    if (create_fn(&invalid_attr_tid, invalid_guest_attr,
+                  detached_worker, NULL) != EINVAL) return 49;
+    if (attr_init_fn(NULL) != EINVAL) return 50;
     if(mdestroy_fn(guest_mutex))return 17;
     if(cdestroy_fn(guest_cond))return 18;
     titan_guest_pthread_reset();
