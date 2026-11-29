@@ -1,6 +1,7 @@
 #define _GNU_SOURCE
 #define _FILE_OFFSET_BITS 64
 #include "titan_native_loader.h"
+#include "titan_platform_imports.h"
 #include <elf.h>
 #include <errno.h>
 #include <stdio.h>
@@ -204,6 +205,14 @@ int titan_native_loader_init_clash_royale(TitanNativeLoader *loader,
     /* Strictly map/relocate/resolve only. No constructors or JNI_OnLoad. */
     return titan_native_loader_init_list(loader, base_symbols,
         base_symbol_count, native_lib_dir, k_clash_royale_modules, 7, 0, 1);
+}
+int titan_native_loader_init_clash_royale_platform(TitanNativeLoader *loader,
+                                                  const char *native_lib_dir) {
+    size_t count = 0;
+    DynLibFunction *symbols = titan_platform_base_symbols(&count);
+    if (!symbols || count == 0) return -1;
+    return titan_native_loader_init_clash_royale(loader, symbols, count,
+                                                  native_lib_dir);
 }
 uintptr_t titan_native_loader_find(TitanNativeLoader *loader,
                                    const char *symbol_name) {
