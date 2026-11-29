@@ -7,6 +7,7 @@
 #include <string.h>
 #include <time.h>
 #include <errno.h>
+#include <sched.h>
 
 typedef int (TITAN_GUEST_ABI *MutexFn)(void *);
 typedef int (TITAN_GUEST_ABI *MutexTimedLockFn)(void *,const struct timespec *);
@@ -22,6 +23,8 @@ typedef int (TITAN_GUEST_ABI *SetSpecificFn)(uint32_t,const void *);
 typedef void *(TITAN_GUEST_ABI *GetSpecificFn)(uint32_t);
 typedef int (TITAN_GUEST_ABI *KeyDeleteFn)(uint32_t);
 typedef uint32_t (TITAN_GUEST_ABI *SelfFn)(void);
+typedef int (TITAN_GUEST_ABI *SetNameFn)(uint32_t, const char *);
+typedef int (TITAN_GUEST_ABI *GetNameFn)(uint32_t, char *, size_t);
 static MutexFn mlock_fn,munlock_fn,mdestroy_fn;
 static MutexTimedLockFn mtimedlock_fn;
 static InitFn minit_fn;
@@ -37,14 +40,24 @@ static SetSpecificFn setspecific_fn;
 static GetSpecificFn getspecific_fn;
 static KeyDeleteFn key_delete_fn;
 static SelfFn self_fn;
+static SetNameFn setname_fn;
+static GetNameFn getname_fn;
 static unsigned char guest_mutex[64],guest_cond[64],guest_once[64];
 static atomic_int ready,once_count,destructor_count;
+static atomic_int name_ready,name_release;
 static uint32_t tls_key, tls_delete_key;
 static void TITAN_GUEST_ABI tls_destructor(void *p){if(p==(void *)(uintptr_t)0x1234)atomic_fetch_add(&destructor_count,1);}
 static void TITAN_GUEST_ABI once_callback(void){atomic_fetch_add(&once_count,1);}
 static void *TITAN_GUEST_ABI timed_mutex_worker(void *opaque){
     int rc=mtimedlock_fn(guest_mutex,(const struct timespec *)opaque);
     return (void *)(uintptr_t)rc;
+}
+static void *TITAN_GUEST_ABI named_worker(void *unused) {
+    (void)unused;
+    if (!self_fn()) return (void *)1;
+    atomic_store(&name_ready, 1);
+    while (!atomic_load(&name_release)) sched_yield();
+    return (void *)(uintptr_t)0x66;
 }
 static void *TITAN_GUEST_ABI worker(void *unused){
     (void)unused;
@@ -69,7 +82,8 @@ int main(void){
     FIND("pthread_once",once_fn,OnceFn); FIND("pthread_key_create",key_create_fn,KeyCreateFn);
     FIND("pthread_setspecific",setspecific_fn,SetSpecificFn); FIND("pthread_getspecific",getspecific_fn,GetSpecificFn);
     FIND("pthread_key_delete",key_delete_fn,KeyDeleteFn); FIND("pthread_self",self_fn,SelfFn);
-    if(!minit_fn||!mdestroy_fn||!mlock_fn||!munlock_fn||!mtimedlock_fn||!cinit_fn||!csignal_fn||!cdestroy_fn||!cwait_fn||!ctimedwait_fn||!create_fn||!join_fn||!once_fn||!key_create_fn||!setspecific_fn||!getspecific_fn||!key_delete_fn||!self_fn)return 1;
+    FIND("pthread_setname_np",setname_fn,SetNameFn); FIND("pthread_getname_np",getname_fn,GetNameFn);
+    if(!minit_fn||!mdestroy_fn||!mlock_fn||!munlock_fn||!mtimedlock_fn||!cinit_fn||!csignal_fn||!cdestroy_fn||!cwait_fn||!ctimedwait_fn||!create_fn||!join_fn||!once_fn||!key_create_fn||!setspecific_fn||!getspecific_fn||!key_delete_fn||!self_fn||!setname_fn||!getname_fn)return 1;
     if(minit_fn(guest_mutex,NULL)||cinit_fn(guest_cond,NULL))return 2;
     if(mlock_fn(guest_mutex))return 3;
     struct timespec deadline; if(clock_gettime(CLOCK_REALTIME,&deadline)!=0)return 14;
@@ -78,6 +92,32 @@ int main(void){
     uint32_t timed_tid=0; if(create_fn(&timed_tid,NULL,timed_mutex_worker,&deadline)||!timed_tid)return 24;
     void *timed_result=NULL; if(join_fn(timed_tid,&timed_result)||timed_result!=(void *)(uintptr_t)ETIMEDOUT)return 25;
     if(munlock_fn(guest_mutex))return 16;
+    uint32_t main_guest_tid = self_fn();
+    if (!main_guest_tid || setname_fn(main_guest_tid, "titan-main") != 0) return 26;
+    char main_thread_name[16] = {0};
+    if (getname_fn(main_guest_tid, main_thread_name,
+                   sizeof(main_thread_name)) != 0 ||
+        strcmp(main_thread_name, "titan-main") != 0) return 27;
+    if (setname_fn(main_guest_tid, NULL) != EINVAL) return 28;
+    if (setname_fn(main_guest_tid, "thread-name-is-too-long") != ERANGE) return 29;
+    if (getname_fn(main_guest_tid, main_thread_name, 0) != EINVAL) return 30;
+    if (setname_fn(UINT32_MAX, "missing") != ESRCH) return 31;
+    if (getname_fn(UINT32_MAX, main_thread_name,
+                   sizeof(main_thread_name)) != ESRCH) return 32;
+
+    uint32_t named_tid = 0;
+    if (create_fn(&named_tid, NULL, named_worker, NULL) != 0 || !named_tid)
+        return 33;
+    while (!atomic_load(&name_ready)) sched_yield();
+    if (setname_fn(named_tid, "titan-worker") != 0) return 34;
+    char named_thread_name[16] = {0};
+    if (getname_fn(named_tid, named_thread_name, sizeof(named_thread_name)) != 0 ||
+        strcmp(named_thread_name, "titan-worker") != 0) return 35;
+    if (getname_fn(named_tid, named_thread_name, 4) != ERANGE) return 36;
+    atomic_store(&name_release, 1);
+    void *named_result = NULL;
+    if (join_fn(named_tid, &named_result) != 0 ||
+        named_result != (void *)(uintptr_t)0x66) return 37;
     uint32_t ignored=0;if(create_fn(&ignored,(void *)1,worker,NULL)==0)return 4;
     if(key_create_fn(&tls_key,tls_destructor))return 5;
     uint32_t tid=0;if(create_fn(&tid,NULL,worker,NULL)||!tid)return 6;
