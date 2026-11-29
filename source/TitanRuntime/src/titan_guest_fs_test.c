@@ -52,9 +52,9 @@ int main(void) {
     if(rd(fd,buf,5)!=5||strcmp(buf,"hello")!=0) return 10;
     if(cl(fd)!=0||cl(fd)==0) return 11;
     errno=0;
-    if(op("../secret",O_RDONLY)<0||errno!=EACCES) return 12;
+    if(op("../secret",O_RDONLY)>=0||errno!=EACCES) return 12;
     errno=0;
-    if(op("/escape/secret",O_RDONLY)<0||!(errno==ELOOP||errno==ENOTDIR)) return 13;
+    if(op("/escape/secret",O_RDONLY)>=0||!(errno==ELOOP||errno==ENOTDIR)) return 13;
     if(titan_guest_fs_virtual_fd_count()!=0) return 14;
     titan_guest_fs_shutdown();
     unlink(outside_file); rmdir(outside); unlink(linkpath);
