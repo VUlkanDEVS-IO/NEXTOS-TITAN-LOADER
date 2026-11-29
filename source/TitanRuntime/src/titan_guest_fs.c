@@ -36,6 +36,7 @@
 typedef struct TitanGuestDirSlot {
     DIR *host_dir;
     TitanAndroidDirent32 entry;
+    uint16_t generation;
 } TitanGuestDirSlot;
 
 static TitanGuestDirSlot g_guest_dirs[TITAN_GUEST_DIR_CAPACITY];
@@ -77,6 +78,11 @@ int titan_guest_fs_init(const char *root_directory) {
 
 void titan_guest_fs_shutdown(void) {
     fd_lock();
+    for (size_t i = 0; i < TITAN_GUEST_DIR_CAPACITY; ++i) {
+        if (g_guest_dirs[i].host_dir) closedir(g_guest_dirs[i].host_dir);
+        g_guest_dirs[i].host_dir = NULL;
+        memset(&g_guest_dirs[i].entry, 0, sizeof(g_guest_dirs[i].entry));
+    }
     for (size_t i = 0; i < TITAN_GUEST_FD_CAPACITY; ++i) {
         if (g_guest_fds[i] >= 0) close(g_guest_fds[i]);
         g_guest_fds[i] = -1;
@@ -423,9 +429,13 @@ static void *TITAN_GUEST_ABI guest_opendir(const char *path) {
     for (size_t i = 0; i < TITAN_GUEST_DIR_CAPACITY; ++i) {
         if (!g_guest_dirs[i].host_dir) {
             memset(&g_guest_dirs[i].entry, 0, sizeof(g_guest_dirs[i].entry));
+            g_guest_dirs[i].generation = (uint16_t)(g_guest_dirs[i].generation % 2047u + 1u);
             g_guest_dirs[i].host_dir = stream;
+            uintptr_t token = TITAN_GUEST_DIR_TOKEN_BASE |
+                              ((uintptr_t)g_guest_dirs[i].generation << 5) |
+                              (uintptr_t)(i + 1);
             fd_unlock();
-            return (void *)(TITAN_GUEST_DIR_TOKEN_BASE | (uintptr_t)(i + 1));
+            return (void *)token;
         }
     }
     fd_unlock();
@@ -434,23 +444,27 @@ static void *TITAN_GUEST_ABI guest_opendir(const char *path) {
     return NULL;
 }
 
-static int guest_dir_index(void *guest_dir) {
+static int guest_dir_index(void *guest_dir, uint16_t *generation) {
     uintptr_t token = (uintptr_t)guest_dir;
     uintptr_t low = token & 0xffffu;
+    uintptr_t index = low & 0x1fu;
+    uintptr_t gen = low >> 5;
     if ((token & ~(uintptr_t)0xffffu) != TITAN_GUEST_DIR_TOKEN_BASE ||
-        low == 0 || low > TITAN_GUEST_DIR_CAPACITY) return -1;
-    return (int)low - 1;
+        index == 0 || index > TITAN_GUEST_DIR_CAPACITY || gen == 0) return -1;
+    if (generation) *generation = (uint16_t)gen;
+    return (int)index - 1;
 }
 
 static TitanAndroidDirent32 *TITAN_GUEST_ABI guest_readdir(void *guest_dir) {
-    int index = guest_dir_index(guest_dir);
+    uint16_t generation = 0;
+    int index = guest_dir_index(guest_dir, &generation);
     struct dirent *host_entry;
     TitanGuestDirSlot *slot;
     int saved_errno;
     if (index < 0) { errno = EBADF; return NULL; }
     fd_lock();
     slot = &g_guest_dirs[index];
-    if (!slot->host_dir) { fd_unlock(); errno = EBADF; return NULL; }
+    if (!slot->host_dir || slot->generation != generation) { fd_unlock(); errno = EBADF; return NULL; }
     errno = 0;
     host_entry = readdir(slot->host_dir);
     saved_errno = errno;
@@ -471,12 +485,13 @@ static TitanAndroidDirent32 *TITAN_GUEST_ABI guest_readdir(void *guest_dir) {
 }
 
 static int TITAN_GUEST_ABI guest_closedir(void *guest_dir) {
-    int index = guest_dir_index(guest_dir);
+    uint16_t generation = 0;
+    int index = guest_dir_index(guest_dir, &generation);
     DIR *stream;
     int result;
     if (index < 0) { errno = EBADF; return -1; }
     fd_lock();
-    if (!g_guest_dirs[index].host_dir) { fd_unlock(); errno = EBADF; return -1; }
+    if (!g_guest_dirs[index].host_dir || g_guest_dirs[index].generation != generation) { fd_unlock(); errno = EBADF; return -1; }
     stream = g_guest_dirs[index].host_dir;
     g_guest_dirs[index].host_dir = NULL;
     memset(&g_guest_dirs[index].entry, 0, sizeof(g_guest_dirs[index].entry));
