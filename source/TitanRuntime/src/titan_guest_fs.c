@@ -498,6 +498,45 @@ static TitanAndroidDirent32 *TITAN_GUEST_ABI guest_readdir(void *guest_dir) {
     return &slot->entry;
 }
 
+static long TITAN_GUEST_ABI guest_telldir(void *guest_dir) {
+    uint16_t generation = 0;
+    int index = guest_dir_index(guest_dir, &generation);
+    long position;
+    if (index < 0) { errno = EBADF; return -1L; }
+    fd_lock();
+    if (!g_guest_dirs[index].host_dir || g_guest_dirs[index].generation != generation) {
+        fd_unlock(); errno = EBADF; return -1L;
+    }
+    position = telldir(g_guest_dirs[index].host_dir);
+    fd_unlock();
+    return position;
+}
+
+static void TITAN_GUEST_ABI guest_seekdir(void *guest_dir, long position) {
+    uint16_t generation = 0;
+    int index = guest_dir_index(guest_dir, &generation);
+    if (index < 0) { errno = EBADF; return; }
+    fd_lock();
+    if (!g_guest_dirs[index].host_dir || g_guest_dirs[index].generation != generation) {
+        fd_unlock(); errno = EBADF; return;
+    }
+    seekdir(g_guest_dirs[index].host_dir, position);
+    fd_unlock();
+}
+
+static void TITAN_GUEST_ABI guest_rewinddir(void *guest_dir) {
+    uint16_t generation = 0;
+    int index = guest_dir_index(guest_dir, &generation);
+    if (index < 0) { errno = EBADF; return; }
+    fd_lock();
+    if (!g_guest_dirs[index].host_dir || g_guest_dirs[index].generation != generation) {
+        fd_unlock(); errno = EBADF; return;
+    }
+    rewinddir(g_guest_dirs[index].host_dir);
+    memset(&g_guest_dirs[index].entry, 0, sizeof(g_guest_dirs[index].entry));
+    fd_unlock();
+}
+
 static int TITAN_GUEST_ABI guest_closedir(void *guest_dir) {
     uint16_t generation = 0;
     int index = guest_dir_index(guest_dir, &generation);
@@ -646,6 +685,9 @@ size_t titan_guest_fs_append_symbols(DynLibFunction *symbols, size_t capacity,
         { (char *)"readdir", (uintptr_t)&guest_readdir },
         { (char *)"readdir64", (uintptr_t)&guest_readdir },
         { (char *)"closedir", (uintptr_t)&guest_closedir },
+        { (char *)"rewinddir", (uintptr_t)&guest_rewinddir },
+        { (char *)"telldir", (uintptr_t)&guest_telldir },
+        { (char *)"seekdir", (uintptr_t)&guest_seekdir },
         { (char *)"stat", (uintptr_t)&guest_stat },
         { (char *)"stat64", (uintptr_t)&guest_stat },
         { (char *)"lstat", (uintptr_t)&guest_lstat },
