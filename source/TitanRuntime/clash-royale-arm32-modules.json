@@ -542,7 +542,7 @@
     }
   },
   "jni_strings": {
-    "status": "modified_utf8_and_utf16_string_objects_newstring_getstringlength_getstringchars_and_utf8_slots_host_armhf_qemu_ci_passed_not_device_tested",
+    "status": "canonical_utf16_string_objects_with_modified_utf8_conversion_host_armhf_qemu_ci_pending",
     "functions": [
       "NewString",
       "GetStringLength",
@@ -554,25 +554,23 @@
       "ReleaseStringUTFChars"
     ],
     "behavior": [
-      "JNI modified UTF-8 byte sequences are validated on input",
-      "string storage is immutable and owned by the opaque JNI object",
-      "GetStringUTFChars returns object-owned bytes with isCopy=false",
-      "local/global references use the existing object reference accounting",
-      "UTF-16 strings preserve exact 16-bit code units, including embedded U+0000 and surrogate code units; GetStringChars returns immutable object-owned storage with isCopy=false"
+      "NewStringUTF validates and decodes modified UTF-8 into canonical UTF-16 code units",
+      "NewString stores exact UTF-16 code units including embedded U+0000 and surrogate code units",
+      "GetStringLength and GetStringChars operate on canonical UTF-16 representation",
+      "GetStringUTFLength calculates modified UTF-8 byte length from UTF-16",
+      "GetStringUTFChars lazily encodes and caches modified UTF-8 bytes; reports isCopy=true",
+      "String reference cleanup frees canonical UTF-16 storage and any cached modified UTF-8 bytes"
     ],
     "limitations": [
       "No ART-backed java.lang.String objects or Java heap integration",
       "No Java method invocation, class loading, exceptions, or callbacks",
-      "No UTF-16/modified-UTF-8 conversion layer between the two string representations",
+      "No JNI local-reference frames or automatic local-reference cleanup",
       "This is a partial JNI string ABI implementation, not a complete JNI or Android runtime"
     ],
     "validation": {
-      "utf8_host_test": "pass",
-      "utf8_armhf_qemu_test": "pass",
-      "utf16_host_test": "pass",
-      "utf16_armhf_qemu_test": "pass",
-      "device_test": "not_tested",
-      "ci_run": 46298004088
+      "host_test": "pending",
+      "armhf_qemu_test": "pending",
+      "device_test": "not_tested"
     }
   }
 }
