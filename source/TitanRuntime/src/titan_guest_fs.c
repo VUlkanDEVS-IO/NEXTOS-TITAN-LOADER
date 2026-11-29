@@ -349,9 +349,16 @@ static int stat_guest_path(const char *path, TitanAndroidStat32 *out, int nofoll
     struct stat host_stat;
     if (!out) { errno = EFAULT; return -1; }
     if (resolve_parent(path, &parent, leaf) != 0) return -1;
-    result = fstatat(parent, leaf, &host_stat, nofollow ? AT_SYMLINK_NOFOLLOW : 0);
+    /* The sandbox rejects final symlinks rather than following a link that
+     * could escape the root. lstat shares this policy intentionally. */
+    (void)nofollow;
+    result = fstatat(parent, leaf, &host_stat, AT_SYMLINK_NOFOLLOW);
     saved_errno = errno;
     close(parent);
+    if (result == 0 && S_ISLNK(host_stat.st_mode)) {
+        result = -1;
+        saved_errno = ELOOP;
+    }
     if (result == 0) copy_android_stat32(out, &host_stat);
     errno = saved_errno;
     return result;
