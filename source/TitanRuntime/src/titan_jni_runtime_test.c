@@ -60,6 +60,21 @@ int main(void) {
         }
         release(env, value, chars);
         {
+            const char modified_nul[] = "\\xc0\\x80";
+            const char malformed[] = "\\xc1\\x81";
+            TitanJString nul_string = make(env, modified_nul);
+            if (!nul_string || length(env, nul_string) != 2 || make(env, malformed) != NULL) {
+                fputs("JNI modified UTF-8 validation test failed\\n", stderr);
+                return 1;
+            }
+            {
+                void (TITAN_GUEST_ABI *del_string)(TitanJNIEnv *, TitanJObject) =
+                    (void (TITAN_GUEST_ABI *)(TitanJNIEnv *, TitanJObject))(uintptr_t)
+                    (*env)->slots[TITAN_JNI_SLOT_DELETE_LOCAL_REF];
+                del_string(env, (TitanJObject)nul_string);
+            }
+        }
+        {
             void (TITAN_GUEST_ABI *del)(TitanJNIEnv *, TitanJObject) =
                 (void (TITAN_GUEST_ABI *)(TitanJNIEnv *, TitanJObject))(uintptr_t)(*env)->slots[TITAN_JNI_SLOT_DELETE_LOCAL_REF];
             del(env, (TitanJObject)value);
