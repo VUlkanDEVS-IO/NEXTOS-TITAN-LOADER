@@ -7,8 +7,9 @@
 #include <unistd.h>
 
 static int g_constructor_calls;
+static int g_so_load_calls;
 int so_load(const char *filename, void *base, size_t max_size) {
-    (void)filename; (void)base; (void)max_size; return 0;
+    (void)filename; (void)base; (void)max_size; ++g_so_load_calls; return 0;
 }
 int so_relocate(void) { return 0; }
 int so_resolve(DynLibFunction *funcs, int num_funcs, int taint_missing_imports) {
@@ -26,7 +27,7 @@ void so_free_temp(void) {}
 void so_execute_init_array(void) { ++g_constructor_calls; }
 void so_finalize(void) {}
 
-static int write_minimal_elf(const char *path) {
+static int write_minimal_elf(const char *path, uint32_t flags) {
     Elf32_Ehdr eh;
     Elf32_Phdr ph[2];
     FILE *fp = fopen(path, "wb");
@@ -43,7 +44,7 @@ static int write_minimal_elf(const char *path) {
     eh.e_ehsize = sizeof(eh);
     eh.e_phentsize = sizeof(Elf32_Phdr);
     eh.e_phnum = 2;
-    eh.e_flags = 0x05000200u;
+    eh.e_flags = flags;
     memset(ph, 0, sizeof(ph));
     ph[0].p_type = PT_LOAD; ph[0].p_flags = PF_R | PF_X;
     ph[0].p_vaddr = 0x1000; ph[0].p_memsz = 0x1000; ph[0].p_align = 0x1000;
@@ -67,7 +68,7 @@ int main(void) {
     for (size_t i = 0; i < sizeof(expected) / sizeof(expected[0]); ++i) {
         char path[512];
         snprintf(path, sizeof(path), "%s/%s", dir, expected[i]);
-        if (write_minimal_elf(path) != 0) return 2;
+        if (write_minimal_elf(path, 0x05000200u) != 0) return 2;
     }
     if (titan_native_loader_init_clash_royale(&loader, &base, 1, dir) != 0) {
         fprintf(stderr, "constructor-deferred provider loader failed\n");
@@ -80,12 +81,21 @@ int main(void) {
     }
     if (g_constructor_calls != 0) return 6;
     titan_native_loader_dispose(&loader);
+    {
+        char bad_path[512];
+        snprintf(bad_path, sizeof(bad_path), "%s/%s", dir, "libfmod.so");
+        if (write_minimal_elf(bad_path, 0x05000400u) != 0) return 7;
+        g_so_load_calls = 0;
+        if (titan_native_loader_init_clash_royale(&loader, &base, 1, dir) == 0)
+            return 8;
+        if (g_so_load_calls != 1 || g_constructor_calls != 0) return 9;
+    }
     for (size_t i = 0; i < 7; ++i) {
         char path[512];
         snprintf(path, sizeof(path), "%s/%s", dir, expected[i]);
         unlink(path);
     }
     rmdir(dir);
-    puts("Clash Royale internal-provider order/deferred-constructor test: PASS");
+    puts("Clash Royale provider order, soft-ABI gate and deferred-constructor test: PASS");
     return 0;
 }
