@@ -888,6 +888,40 @@ static int TITAN_GUEST_ABI guest_renameat(int old_dirfd, const char *old_path,
     return guest_rename(old_path, new_path);
 }
 
+/* Hard links are created only between two sandbox-resolved final entries.
+ * linkat flags are deliberately restricted to zero: no symlink following. */
+static int guest_link_paths(const char *old_path, const char *new_path) {
+    char old_leaf[PATH_MAX], new_leaf[PATH_MAX];
+    int old_parent = -1, new_parent = -1, result, saved_errno;
+    if (resolve_parent(old_path, &old_parent, old_leaf) != 0) return -1;
+    if (resolve_parent(new_path, &new_parent, new_leaf) != 0) {
+        saved_errno = errno; close(old_parent); errno = saved_errno; return -1;
+    }
+    result = linkat(old_parent, old_leaf, new_parent, new_leaf, 0);
+    saved_errno = errno;
+    close(old_parent); close(new_parent);
+    errno = saved_errno;
+    return result;
+}
+static int TITAN_GUEST_ABI guest_link(const char *old_path, const char *new_path) {
+    return guest_link_paths(old_path, new_path);
+}
+static int TITAN_GUEST_ABI guest_linkat(int old_dirfd, const char *old_path,
+                                         int new_dirfd, const char *new_path,
+                                         int flags) {
+    if (old_dirfd != AT_FDCWD || new_dirfd != AT_FDCWD) {
+        errno = EBADF; return -1;
+    }
+    if (flags != 0) { errno = EINVAL; return -1; }
+    return guest_link_paths(old_path, new_path);
+}
+static int TITAN_GUEST_ABI guest_renameat2(int old_dirfd, const char *old_path,
+                                            int new_dirfd, const char *new_path,
+                                            unsigned int flags) {
+    if (flags != 0) { errno = EINVAL; return -1; }
+    return guest_renameat(old_dirfd, old_path, new_dirfd, new_path);
+}
+
 size_t titan_guest_fs_append_symbols(DynLibFunction *symbols, size_t capacity,
                                      size_t offset) {
     static DynLibFunction entries[] = {
@@ -937,6 +971,9 @@ size_t titan_guest_fs_append_symbols(DynLibFunction *symbols, size_t capacity,
         { (char *)"mkdirat", (uintptr_t)&guest_mkdirat },
         { (char *)"unlinkat", (uintptr_t)&guest_unlinkat },
         { (char *)"renameat", (uintptr_t)&guest_renameat },
+        { (char *)"link", (uintptr_t)&guest_link },
+        { (char *)"linkat", (uintptr_t)&guest_linkat },
+        { (char *)"renameat2", (uintptr_t)&guest_renameat2 },
         { (char *)"access", (uintptr_t)&guest_access },
         { (char *)"faccessat", (uintptr_t)&guest_faccessat },
         { (char *)"readlink", (uintptr_t)&guest_readlink },
