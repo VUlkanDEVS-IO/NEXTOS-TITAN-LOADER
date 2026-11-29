@@ -33,9 +33,12 @@ Atualizado em 2026-11-29.
 - APKs oficiais online: não executáveis ainda; falta runtime Android compatível.
 - Runtime Titan anterior: loader ELF/JNI parcial, não é Android ART e não executa os APKs oficiais.
 
+- Preflight ART ARM32: validação estrutural de ELF32 little-endian ARM EABI5, bibliotecas ET_DYN, assinaturas ZIP dos JARs e distinção entre componentes ausentes/inválidos; testes host/QEMU pendentes nesta revisão.
+
 ## Próxima sequência
 1. Instalar/testar o pacote no R36S e confirmar SDL2/ABI/GLIBC.
 2. Executar o diagnóstico no aparelho e avaliar kernel, GPU, memória e input.
-3. Investigar runtime Android tecnicamente compatível com kernel e userspace.
-4. Manter Launch desabilitado até validação real.
-5. Implementar touch bridge somente se houver mecanismo suportado e testável.
+3. Obter e validar uma imagem Android ARM32 compatível (não incluída no pacote) e verificar a árvore completa de dependências do ART/Bionic.
+4. Implementar um guest Android separado com linker, Binder e serviços mínimos; o preflight atual não inicia ART.
+5. Manter Launch desabilitado até validação real.
+6. Implementar touch bridge somente se houver mecanismo suportado e testável.
