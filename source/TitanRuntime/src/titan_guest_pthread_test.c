@@ -44,6 +44,12 @@ typedef int (TITAN_GUEST_ABI *MutexAttrSetTypeFn)(void *, int);
 typedef int (TITAN_GUEST_ABI *MutexAttrGetTypeFn)(const void *, int *);
 typedef int (TITAN_GUEST_ABI *MutexAttrSetPsharedFn)(void *, int);
 typedef int (TITAN_GUEST_ABI *MutexAttrGetPsharedFn)(const void *, int *);
+typedef int (TITAN_GUEST_ABI *CondAttrInitFn)(void *);
+typedef int (TITAN_GUEST_ABI *CondAttrDestroyFn)(void *);
+typedef int (TITAN_GUEST_ABI *CondAttrSetClockFn)(void *, clockid_t);
+typedef int (TITAN_GUEST_ABI *CondAttrGetClockFn)(const void *, clockid_t *);
+typedef int (TITAN_GUEST_ABI *CondAttrSetPsharedFn)(void *, int);
+typedef int (TITAN_GUEST_ABI *CondAttrGetPsharedFn)(const void *, int *);
 typedef int (TITAN_GUEST_ABI *RwlockInitFn)(void *, const void *);
 typedef int (TITAN_GUEST_ABI *RwlockOpFn)(void *);
 typedef int (TITAN_GUEST_ABI *RwlockTimedFn)(void *, const struct timespec *);
@@ -82,11 +88,17 @@ static MutexAttrSetTypeFn mutexattr_settype_fn;
 static MutexAttrGetTypeFn mutexattr_gettype_fn;
 static MutexAttrSetPsharedFn mutexattr_setpshared_fn;
 static MutexAttrGetPsharedFn mutexattr_getpshared_fn;
+static CondAttrInitFn condattr_init_fn;
+static CondAttrDestroyFn condattr_destroy_fn;
+static CondAttrSetClockFn condattr_setclock_fn;
+static CondAttrGetClockFn condattr_getclock_fn;
+static CondAttrSetPsharedFn condattr_setpshared_fn;
+static CondAttrGetPsharedFn condattr_getpshared_fn;
 static RwlockInitFn rwlock_init_fn;
 static RwlockOpFn rwlock_destroy_fn, rwlock_rdlock_fn, rwlock_wrlock_fn;
 static RwlockOpFn rwlock_tryrdlock_fn, rwlock_trywrlock_fn, rwlock_unlock_fn;
 static RwlockTimedFn rwlock_timedrdlock_fn, rwlock_timedwrlock_fn;
-static unsigned char guest_mutex[64],guest_cond[64],guest_once[64],guest_rwlock[128];
+static unsigned char guest_mutex[64],guest_cond[64],guest_once[64],guest_rwlock[128],guest_monotonic_cond[64],guest_cond_bad_attr[64];
 static unsigned char guest_recursive_mutex[64], guest_errorcheck_mutex[64], guest_invalid_attr_mutex[64];
 static atomic_int ready,once_count,destructor_count;
 static atomic_int name_ready,name_release;
@@ -164,6 +176,12 @@ int main(void){
     FIND("pthread_mutexattr_gettype",mutexattr_gettype_fn,MutexAttrGetTypeFn);
     FIND("pthread_mutexattr_setpshared",mutexattr_setpshared_fn,MutexAttrSetPsharedFn);
     FIND("pthread_mutexattr_getpshared",mutexattr_getpshared_fn,MutexAttrGetPsharedFn);
+    FIND("pthread_condattr_init",condattr_init_fn,CondAttrInitFn);
+    FIND("pthread_condattr_destroy",condattr_destroy_fn,CondAttrDestroyFn);
+    FIND("pthread_condattr_setclock",condattr_setclock_fn,CondAttrSetClockFn);
+    FIND("pthread_condattr_getclock",condattr_getclock_fn,CondAttrGetClockFn);
+    FIND("pthread_condattr_setpshared",condattr_setpshared_fn,CondAttrSetPsharedFn);
+    FIND("pthread_condattr_getpshared",condattr_getpshared_fn,CondAttrGetPsharedFn);
     FIND("pthread_rwlock_init",rwlock_init_fn,RwlockInitFn);
     FIND("pthread_rwlock_destroy",rwlock_destroy_fn,RwlockOpFn);
     FIND("pthread_rwlock_rdlock",rwlock_rdlock_fn,RwlockOpFn);
@@ -173,7 +191,7 @@ int main(void){
     FIND("pthread_rwlock_timedrdlock",rwlock_timedrdlock_fn,RwlockTimedFn);
     FIND("pthread_rwlock_timedwrlock",rwlock_timedwrlock_fn,RwlockTimedFn);
     FIND("pthread_rwlock_unlock",rwlock_unlock_fn,RwlockOpFn);
-    if(!minit_fn||!mdestroy_fn||!mlock_fn||!munlock_fn||!mtimedlock_fn||!cinit_fn||!csignal_fn||!cdestroy_fn||!cwait_fn||!ctimedwait_fn||!create_fn||!join_fn||!once_fn||!key_create_fn||!setspecific_fn||!getspecific_fn||!key_delete_fn||!self_fn||!setname_fn||!getname_fn||!attr_init_fn||!attr_destroy_fn||!attr_setdetachstate_fn||!attr_getdetachstate_fn||!attr_setstacksize_fn||!attr_getstacksize_fn||!attr_setguardsize_fn||!attr_getguardsize_fn||!attr_setschedpolicy_fn||!attr_getschedpolicy_fn||!attr_setschedparam_fn||!attr_getschedparam_fn||!attr_setinheritsched_fn||!attr_getinheritsched_fn||!mutexattr_init_fn||!mutexattr_destroy_fn||!mutexattr_settype_fn||!mutexattr_gettype_fn||!mutexattr_setpshared_fn||!mutexattr_getpshared_fn||!rwlock_init_fn||!rwlock_destroy_fn||!rwlock_rdlock_fn||!rwlock_wrlock_fn||!rwlock_tryrdlock_fn||!rwlock_trywrlock_fn||!rwlock_timedrdlock_fn||!rwlock_timedwrlock_fn||!rwlock_unlock_fn)return 1;
+    if(!minit_fn||!mdestroy_fn||!mlock_fn||!munlock_fn||!mtimedlock_fn||!cinit_fn||!csignal_fn||!cdestroy_fn||!cwait_fn||!ctimedwait_fn||!create_fn||!join_fn||!once_fn||!key_create_fn||!setspecific_fn||!getspecific_fn||!key_delete_fn||!self_fn||!setname_fn||!getname_fn||!attr_init_fn||!attr_destroy_fn||!attr_setdetachstate_fn||!attr_getdetachstate_fn||!attr_setstacksize_fn||!attr_getstacksize_fn||!attr_setguardsize_fn||!attr_getguardsize_fn||!attr_setschedpolicy_fn||!attr_getschedpolicy_fn||!attr_setschedparam_fn||!attr_getschedparam_fn||!attr_setinheritsched_fn||!attr_getinheritsched_fn||!mutexattr_init_fn||!mutexattr_destroy_fn||!mutexattr_settype_fn||!mutexattr_gettype_fn||!mutexattr_setpshared_fn||!mutexattr_getpshared_fn||!condattr_init_fn||!condattr_destroy_fn||!condattr_setclock_fn||!condattr_getclock_fn||!condattr_setpshared_fn||!condattr_getpshared_fn||!rwlock_init_fn||!rwlock_destroy_fn||!rwlock_rdlock_fn||!rwlock_wrlock_fn||!rwlock_tryrdlock_fn||!rwlock_trywrlock_fn||!rwlock_timedrdlock_fn||!rwlock_timedwrlock_fn||!rwlock_unlock_fn)return 1;
     if(minit_fn(guest_mutex,NULL)||cinit_fn(guest_cond,NULL))return 2;
     if(mlock_fn(guest_mutex))return 3;
     struct timespec deadline; if(clock_gettime(CLOCK_REALTIME,&deadline)!=0)return 14;
@@ -182,6 +200,48 @@ int main(void){
     uint32_t timed_tid=0; if(create_fn(&timed_tid,NULL,timed_mutex_worker,&deadline)||!timed_tid)return 24;
     void *timed_result=NULL; if(join_fn(timed_tid,&timed_result)||timed_result!=(void *)(uintptr_t)ETIMEDOUT)return 25;
     if(munlock_fn(guest_mutex))return 16;
+
+    unsigned char guest_cond_attr[64] = {0};
+    clockid_t guest_cond_clock = (clockid_t)-1;
+    int guest_cond_pshared = -1;
+    if (condattr_init_fn(NULL) != EINVAL) return 105;
+    if (condattr_init_fn(guest_cond_attr) != 0 ||
+        condattr_init_fn(guest_cond_attr) != EBUSY) return 106;
+    if (condattr_getclock_fn(guest_cond_attr, &guest_cond_clock) != 0 ||
+        guest_cond_clock != CLOCK_REALTIME) return 107;
+    if (condattr_getpshared_fn(guest_cond_attr, &guest_cond_pshared) != 0 ||
+        guest_cond_pshared != PTHREAD_PROCESS_PRIVATE) return 108;
+    if (condattr_setpshared_fn(guest_cond_attr, PTHREAD_PROCESS_SHARED) != ENOTSUP)
+        return 109;
+    if (condattr_setpshared_fn(guest_cond_attr, -1) != EINVAL ||
+        condattr_setpshared_fn(guest_cond_attr, PTHREAD_PROCESS_PRIVATE) != 0)
+        return 110;
+    if (condattr_setclock_fn(guest_cond_attr, CLOCK_MONOTONIC) != 0 ||
+        condattr_getclock_fn(guest_cond_attr, &guest_cond_clock) != 0 ||
+        guest_cond_clock != CLOCK_MONOTONIC) return 111;
+    if (condattr_setclock_fn(guest_cond_attr, (clockid_t)-1) != EINVAL)
+        return 112;
+    if (condattr_getclock_fn(guest_cond_attr, NULL) != EINVAL ||
+        condattr_getpshared_fn(guest_cond_attr, NULL) != EINVAL) return 113;
+    if (cinit_fn(guest_monotonic_cond, guest_cond_attr) != 0) return 114;
+    if (cinit_fn(guest_monotonic_cond, guest_cond_attr) != EBUSY) return 115;
+    if (cinit_fn(guest_cond_bad_attr, (const void *)0x1234) != EINVAL)
+        return 116;
+    if (mlock_fn(guest_mutex) != 0) return 117;
+    struct timespec monotonic_deadline;
+    if (clock_gettime(CLOCK_MONOTONIC, &monotonic_deadline) != 0) return 118;
+    monotonic_deadline.tv_nsec += 20000000L;
+    if (monotonic_deadline.tv_nsec >= 1000000000L) {
+        monotonic_deadline.tv_sec++;
+        monotonic_deadline.tv_nsec -= 1000000000L;
+    }
+    if (ctimedwait_fn(guest_monotonic_cond, guest_mutex,
+                      &monotonic_deadline) != ETIMEDOUT) return 119;
+    if (munlock_fn(guest_mutex) != 0) return 120;
+    if (cdestroy_fn(guest_monotonic_cond) != 0 ||
+        cdestroy_fn(guest_monotonic_cond) != EINVAL) return 121;
+    if (condattr_destroy_fn(guest_cond_attr) != 0 ||
+        condattr_destroy_fn(guest_cond_attr) != EINVAL) return 122;
     uint32_t main_guest_tid = self_fn();
     if (!main_guest_tid || setname_fn(main_guest_tid, "titan-main") != 0) return 26;
     char main_thread_name[16] = {0};
