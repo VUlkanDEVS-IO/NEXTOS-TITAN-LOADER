@@ -15,6 +15,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
+#include <sys/socket.h>
 #include <sys/syscall.h>
 #include <sys/types.h>
 #include <sys/uio.h>
@@ -177,43 +178,58 @@ static int allocate_guest_fd(int host_fd) {
     return result;
 }
 
-/* Allocate both ends together so a failed pipe setup cannot leak a half-pipe. */
-static int guest_pipe2(int guest_fds[2], int flags) {
-    int host_fds[2] = {-1, -1};
+/* Allocate both ends together so failed pair creation cannot leak one FD. */
+static int allocate_guest_fd_pair(int host_fds[2], int guest_fds[2]) {
     int slots[2] = {-1, -1};
-    int found = 0;
-    if (!guest_fds) { errno = EFAULT; return -1; }
-    if (flags & ~(O_CLOEXEC | O_NONBLOCK)) { errno = EINVAL; return -1; }
-    if (pipe2(host_fds, flags) != 0) return -1;
-
+    int found = 0, result = -1, saved_errno = 0;
     fd_lock();
     if (g_root_fd < 0) {
         errno = ENODEV;
     } else {
-        for (int i = 0; i < TITAN_GUEST_FD_CAPACITY && found < 2; ++i) {
+        for (int i = 0; i < TITAN_GUEST_FD_CAPACITY && found < 2; ++i)
             if (g_guest_fds[i] < 0) slots[found++] = i;
-        }
         if (found == 2) {
             g_guest_fds[slots[0]] = host_fds[0];
             g_guest_fds[slots[1]] = host_fds[1];
             guest_fds[0] = TITAN_GUEST_FD_BASE + slots[0];
             guest_fds[1] = TITAN_GUEST_FD_BASE + slots[1];
             host_fds[0] = host_fds[1] = -1;
+            result = 0;
         } else {
             errno = EMFILE;
         }
     }
+    if (result != 0) saved_errno = errno;
     fd_unlock();
-
     if (host_fds[0] >= 0) close(host_fds[0]);
     if (host_fds[1] >= 0) close(host_fds[1]);
-    return found == 2 && host_fds[0] < 0 && host_fds[1] < 0 ? 0 : -1;
+    if (result != 0) errno = saved_errno;
+    return result;
+}
+
+static int guest_pipe2(int guest_fds[2], int flags) {
+    int host_fds[2] = {-1, -1};
+    if (!guest_fds) { errno = EFAULT; return -1; }
+    if (flags & ~(O_CLOEXEC | O_NONBLOCK)) { errno = EINVAL; return -1; }
+    if (pipe2(host_fds, flags) != 0) return -1;
+    return allocate_guest_fd_pair(host_fds, guest_fds);
 }
 static int TITAN_GUEST_ABI guest_pipe(int guest_fds[2]) {
     return guest_pipe2(guest_fds, 0);
 }
 static int TITAN_GUEST_ABI guest_pipe2_export(int guest_fds[2], int flags) {
     return guest_pipe2(guest_fds, flags);
+}
+static int TITAN_GUEST_ABI guest_socketpair(int domain, int type, int protocol,
+                                             int guest_fds[2]) {
+    int host_fds[2] = {-1, -1};
+    int base_type = type & ~(SOCK_CLOEXEC | SOCK_NONBLOCK);
+    if (!guest_fds) { errno = EFAULT; return -1; }
+    if (domain != AF_UNIX) { errno = EAFNOSUPPORT; return -1; }
+    if (base_type != SOCK_STREAM && base_type != SOCK_DGRAM &&
+        base_type != SOCK_SEQPACKET) { errno = EINVAL; return -1; }
+    if (socketpair(domain, type, protocol, host_fds) != 0) return -1;
+    return allocate_guest_fd_pair(host_fds, guest_fds);
 }
 
 static int guest_host_fd_locked(int guest_fd) {
@@ -1111,6 +1127,7 @@ size_t titan_guest_fs_append_symbols(DynLibFunction *symbols, size_t capacity,
         { (char *)"poll", (uintptr_t)&guest_poll },
         { (char *)"pipe", (uintptr_t)&guest_pipe },
         { (char *)"pipe2", (uintptr_t)&guest_pipe2_export },
+        { (char *)"socketpair", (uintptr_t)&guest_socketpair },
         { (char *)"close", (uintptr_t)&guest_close },
         { (char *)"fcntl", (uintptr_t)&guest_fcntl },
         { (char *)"dup", (uintptr_t)&guest_dup },
