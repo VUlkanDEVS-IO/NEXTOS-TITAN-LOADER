@@ -22,6 +22,8 @@ typedef int (TITAN_GUEST_ABI *GuestDup)(int);
 typedef int (TITAN_GUEST_ABI *GuestDup2)(int, int);
 typedef int (TITAN_GUEST_ABI *GuestFdOp)(int);
 typedef int (TITAN_GUEST_ABI *GuestFchmod)(int, mode_t);
+typedef int (TITAN_GUEST_ABI *GuestStat)(const char *, TitanAndroidStat32 *);
+typedef int (TITAN_GUEST_ABI *GuestFstat)(int, TitanAndroidStat32 *);
 
 int main(void) {
     char root[]="/tmp/titan-fs-root-XXXXXX";
@@ -44,7 +46,7 @@ int main(void) {
     if(n < 18) return 6;
     GuestOpen op=NULL; GuestRead rd=NULL; GuestWrite wr=NULL;
     GuestClose cl=NULL; GuestSeek sk=NULL; GuestAccess ac=NULL;
-    GuestPread pr=NULL; GuestPwrite pw=NULL; GuestDup du=NULL; GuestDup2 du2=NULL; GuestFdOp fdsync=NULL; GuestFchmod fchmod_guest=NULL;
+    GuestPread pr=NULL; GuestPwrite pw=NULL; GuestDup du=NULL; GuestDup2 du2=NULL; GuestFdOp fdsync=NULL; GuestFchmod fchmod_guest=NULL; GuestStat stat_guest=NULL; GuestFstat fstat_guest=NULL;
     for(size_t i=0;i<n;i++){
         if(!strcmp(symbols[i].symbol,"open")) op=(GuestOpen)symbols[i].func;
         if(!strcmp(symbols[i].symbol,"read")) rd=(GuestRead)symbols[i].func;
@@ -58,11 +60,26 @@ int main(void) {
         if(!strcmp(symbols[i].symbol,"dup2")) du2=(GuestDup2)symbols[i].func;
         if(!strcmp(symbols[i].symbol,"fdatasync")) fdsync=(GuestFdOp)symbols[i].func;
         if(!strcmp(symbols[i].symbol,"fchmod")) fchmod_guest=(GuestFchmod)symbols[i].func;
+        if(!strcmp(symbols[i].symbol,"stat")) stat_guest=(GuestStat)symbols[i].func;
+        if(!strcmp(symbols[i].symbol,"fstat")) fstat_guest=(GuestFstat)symbols[i].func;
     }
-    if(!op||!rd||!wr||!cl||!sk||!ac||!pr||!pw||!du||!du2||!fdsync||!fchmod_guest) return 7;
+    if(!op||!rd||!wr||!cl||!sk||!ac||!pr||!pw||!du||!du2||!fdsync||!fchmod_guest||!stat_guest||!fstat_guest) return 7;
     int fd=op("/data/save.bin",O_CREAT|O_RDWR|O_TRUNC,(mode_t)0600);
     if(fd<3||titan_guest_fs_virtual_fd_count()!=1) return 8;
     if(fchmod_guest(fd,0600)!=0) return 32;
+    TitanAndroidStat32 guest_st;
+    memset(&guest_st,0xA5,sizeof(guest_st));
+    if(fstat_guest(fd,&guest_st)!=0 || guest_st.st_size!=0 || (guest_st.st_mode & 0777)!=0600) return 35;
+    if(stat_guest("/data/save.bin",&guest_st)!=0 || guest_st.st_size!=0 || (guest_st.st_mode & 0777)!=0600) return 36;
+    if(guest_st.st_ino==0 || guest_st.st_dev==0) return 37;
+    errno=0;
+    if(stat_guest("../secret",&guest_st)==0 || errno!=EACCES) return 38;
+    errno=0;
+    if(stat_guest("/final-escape",&guest_st)==0 || errno!=ELOOP) return 39;
+    errno=0;
+    if(fstat_guest(-1,&guest_st)==0 || errno!=EBADF) return 40;
+    errno=0;
+    if(fstat_guest(fd,NULL)==0 || errno!=EFAULT) return 41;
     if(fdsync(fd)!=0) return 33;
     errno=0;
     if(fchmod_guest(-1,0600)==0 || errno!=EBADF) return 34;
