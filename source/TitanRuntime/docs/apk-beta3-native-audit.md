@@ -96,5 +96,3 @@ This report does not prove that any of these libraries load or execute on the R3
 6. Only label the port playable after a real R36S launch reaches and renders the game, accepts gamepad input, and runs reliably through a repeatable test.
 
 No APK binary or extracted third-party library is stored in this repository.
-
-[executed on device: SnyX-PC (cde0589c-0418-41c7-a0c5-371e66fb4eb6)]
