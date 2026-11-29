@@ -63,14 +63,6 @@ GUEST_RET(strtol, long, (const char *s, char **e, int b), (s,e,b))
 GUEST_RET(strtoll, long long, (const char *s, char **e, int b), (s,e,b))
 GUEST_RET(strtoul, unsigned long, (const char *s, char **e, int b), (s,e,b))
 
-GUEST_RET(read, ssize_t, (int fd, void *b, size_t n), (fd,b,n))
-GUEST_RET(write, ssize_t, (int fd, const void *b, size_t n), (fd,b,n))
-GUEST_RET(close, int, (int fd), (fd))
-GUEST_RET(access, int, (const char *p, int m), (p,m))
-GUEST_RET(unlink, int, (const char *p), (p))
-GUEST_RET(rename, int, (const char *a, const char *b), (a,b))
-GUEST_RET(rmdir, int, (const char *p), (p))
-GUEST_RET(getcwd, char *, (char *b, size_t n), (b,n))
 GUEST_RET(time, time_t, (time_t *t), (t))
 GUEST_RET(difftime, double, (time_t a, time_t b), (a,b))
 GUEST_RET(rand, int, (void), ())
@@ -248,16 +240,6 @@ static size_t TITAN_GUEST_ABI guest_strlen_chk(const char *s,
     if (n == object_size) abort();
     return n;
 }
-static ssize_t TITAN_GUEST_ABI guest_read_chk(int fd, void *buffer,
-                                               size_t count,
-                                               size_t buffer_size) {
-    if (count > buffer_size) abort();
-    return read(fd, buffer, count);
-}
-static int TITAN_GUEST_ABI guest_open_2(const char *path, int flags) {
-    if (flags & O_CREAT) { errno = EINVAL; return -1; }
-    return open(path, flags);
-}
 static void TITAN_GUEST_ABI guest_stack_chk_fail(void) {
     abort();
 }
@@ -303,8 +285,7 @@ static DynLibFunction k_base_symbols[] = {
     ENTRY(malloc), ENTRY(calloc), ENTRY(realloc), ENTRY(free), ENTRY(posix_memalign),
     ENTRY(atoi), ENTRY(atof), ENTRY(atoll), ENTRY(strtod), ENTRY(strtof),
     ENTRY(strtol), ENTRY(strtoll), ENTRY(strtoul),
-    ENTRY(read), ENTRY(write), ENTRY(close), ENTRY(access), ENTRY(unlink),
-    ENTRY(rename), ENTRY(rmdir), ENTRY(getcwd), ENTRY(time), ENTRY(difftime),
+    ENTRY(time), ENTRY(difftime),
     ENTRY(rand), ENTRY(srand), ENTRY(getpid),
     ENTRY(acos), ENTRY(asin), ENTRY(atan), ENTRY(atan2), ENTRY(ceil), ENTRY(cos),
     ENTRY(cosh), ENTRY(exp), ENTRY(fabs), ENTRY(floor), ENTRY(fmod), ENTRY(ldexp),
@@ -322,8 +303,6 @@ static DynLibFunction k_base_symbols[] = {
     { (char *)"__strncpy_chk", (uintptr_t)&guest_strncpy_chk },
     { (char *)"__strcat_chk", (uintptr_t)&guest_strcat_chk },
     { (char *)"__strlen_chk", (uintptr_t)&guest_strlen_chk },
-    { (char *)"__read_chk", (uintptr_t)&guest_read_chk },
-    { (char *)"__open_2", (uintptr_t)&guest_open_2 },
     { (char *)"__stack_chk_fail", (uintptr_t)&guest_stack_chk_fail },
     { (char *)"__aeabi_memclr", (uintptr_t)&guest_aeabi_memclr },
     { (char *)"__aeabi_memclr4", (uintptr_t)&guest_aeabi_memclr4 },
