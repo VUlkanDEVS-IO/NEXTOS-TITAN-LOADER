@@ -1,9 +1,9 @@
 # Estado do projeto
 
-Atualizado em 2026-11-29. Progresso incremental: Build 13/100 aprovada; Build 14/100 em validação.
+Atualizado em 2026-11-29. Progresso incremental: Build 14/100 aprovada; Build 15/100 em validação.
 
 ## Em validação
-- Build 14/100: exports `readlink` e `readlinkat` para ler o conteúdo textual de symlinks sem segui-los; resolução do link limitada ao sandbox, `readlinkat` restrito a `AT_FDCWD`. Testes para link final, arquivo não-link, traversal e dirfd não suportado. CI pendente.
+- Build 15/100: exports `symlink` e `symlinkat` para criar links simbólicos em destinos resolvidos dentro do sandbox; `symlinkat` restrito a `AT_FDCWD`. O alvo é armazenado como texto e não é seguido pela operação. Testes de leitura posterior, destino duplicado, traversal e dirfd inválido. CI pendente.
 
 ## Concluído nesta etapa
 - Build 1/100: `access()` agora abre o objeto final com `O_PATH|O_NOFOLLOW`, rejeita symlink final e usa `faccessat2(AT_EMPTY_PATH)` para verificar o descritor fixado, evitando seguir um link trocado após a validação. Em kernels sem suporte a essa interface, falha fechado com `EOPNOTSUPP`.
@@ -20,6 +20,7 @@ Atualizado em 2026-11-29. Progresso incremental: Build 13/100 aprovada; Build 14
 - Build 11/100: testes adicionais para `mkdir`, `rename`, `unlink` e `rmdir`, cobrindo operações dentro do sandbox, rejeição de traversal e remoção segura de symlink final com `unlinkat`; CI #46312083625 aprovado.
 - Build 12/100: adicionado `ftruncate64` para ABI guest ARM32 e testes de truncamento por descritor, incluindo tamanho acima de 2 GiB, tamanho negativo e FD inválido; CI #46312276818 aprovado.
 - Build 13/100: adicionado `faccessat` restrito a `AT_FDCWD` e flags zero, reutilizando a validação de permissões e o confinamento do sandbox; testes de acesso, traversal, symlink final e argumentos inválidos; CI #46312540469 aprovado.
+- Build 14/100: adicionados `readlink` e `readlinkat`, com resolução confinada ao sandbox e teste de leitura do destino textual sem seguir o link; CI #46312908190 aprovado.
 - Tela de seleção com cards para Clash Royale e Brawl Stars.
 - Tela de importação que detecta arquivos `.apk`, `.xapk` e `.apkm` em `./imports/`, associados pelo nome do arquivo (`clash`/`royale` e `brawl`/`stars`).
 - Diagnóstico somente leitura para detectar interfaces de rede Wi-Fi `wlan*`/`wl*`.
