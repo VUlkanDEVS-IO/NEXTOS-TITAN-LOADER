@@ -21,6 +21,7 @@
 #include <string.h>
 #include <sys/stat.h>
 #include <sys/file.h>
+#include <sys/ioctl.h>
 #include <sys/socket.h>
 #include <sys/random.h>
 #include <sys/un.h>
@@ -874,6 +875,41 @@ static ssize_t TITAN_GUEST_ABI guest_writev(int fd, const struct iovec *iov, int
     return result;
 }
 
+/* Only expose the two pointer-based socket/pipe ioctls needed by
+ * Android native libraries. Arbitrary host ioctls remain unavailable. */
+static int TITAN_GUEST_ABI guest_ioctl(int fd, unsigned long request, ...) {
+    void *argument;
+    int host_fd, result, saved_errno;
+    if (
+#ifdef FIONREAD
+        request != (unsigned long)FIONREAD
+#else
+        1
+#endif
+#if defined(FIONREAD) && defined(FIONBIO)
+        &&
+#endif
+#ifdef FIONBIO
+        request != (unsigned long)FIONBIO
+#endif
+       ) {
+        errno = ENOTTY;
+        return -1;
+    }
+    va_list ap;
+    va_start(ap, request);
+    argument = va_arg(ap, void *);
+    va_end(ap);
+    if (!argument) { errno = EFAULT; return -1; }
+    host_fd = duplicate_guest_fd(fd);
+    if (host_fd < 0) return -1;
+    result = ioctl(host_fd, request, argument);
+    saved_errno = errno;
+    close(host_fd);
+    errno = saved_errno;
+    return result;
+}
+
 static int TITAN_GUEST_ABI guest_flock(int fd, int operation) {
     const int allowed = LOCK_SH | LOCK_EX | LOCK_NB | LOCK_UN;
     int host_fd, result, saved_errno;
@@ -1487,6 +1523,7 @@ size_t titan_guest_fs_append_symbols(DynLibFunction *symbols, size_t capacity,
         { (char *)"pwrite", (uintptr_t)&guest_pwrite },
         { (char *)"pwrite64", (uintptr_t)&guest_pwrite },
         { (char *)"fsync", (uintptr_t)&guest_fsync },
+        { (char *)"ioctl", (uintptr_t)&guest_ioctl },
         { (char *)"flock", (uintptr_t)&guest_flock },
         { (char *)"ftruncate", (uintptr_t)&guest_ftruncate },
         { (char *)"ftruncate64", (uintptr_t)&guest_ftruncate64 },
