@@ -1,0 +1,43 @@
+# ARM32 guest ABI bridge and import-resolution plan
+
+## Scope and safety boundary
+
+The Clash Royale ARM32 native split is ELF32/ARM EABI5 with the base AAPCS floating-point calling convention (soft-float ABI flag). The R36S launcher is built for ARMHF/VFP. A shared process must not call guest entrypoints through ordinary hard-float function pointers.
+
+This milestone adds a typed AAPCS call boundary and a QEMU execution test. It is a proof of the calling-convention boundary only; it is not an Android linker, Bionic implementation, JNI runtime, or proof that the official game can run.
+
+## ABI bridge API
+
+- `TITAN_GUEST_ABI` annotates guest function-pointer types and test functions with GCC's `pcs("aapcs")` on ARM32.
+- The current wrappers cover only fixed-arity scalar signatures: two 32-bit integers, pointer-plus-integer, two floats, and two doubles.
+- They do not translate structs, variadic calls, callbacks, thread-local storage, JNI references, C++ exceptions, or Android/Bionic state.
+- Any guest callback into host code needs a separately declared host-PCS trampoline. Do not cast arbitrary function pointers between the two PCS variants.
+
+## Validation
+
+The ARMHF CI cross-compiles the bridge and executes the test binary under QEMU ARM with the ARMHF sysroot. The test covers integer, pointer, float and double argument/return paths and a null function pointer. The disassembly is retained in the job workspace for inspection.
+
+A passing QEMU test establishes only that these typed scalar calls cross the selected PCS boundary in the emulator. Hardware validation on the R36S remains required.
+
+## Real import inventory for libg.so
+
+The static ELF auditor emits every unique undefined dynamic symbol in `undefined_symbols`. Run:
+
+```sh
+python3 scripts/audit-native-libs.py clash-royale-160402017.xapk --abi armeabi-v7a --json > clash-audit.json
+python3 scripts/classify-native-imports.py clash-audit.json --library libg.so > libg-import-groups.json
+```
+
+The classifier groups symbols into review buckets (JNI, Android native/asset, EGL/GLES, logging, pthread, dynamic loader, C++ ABI, compiler runtime, libc, math, network, time, file I/O, and unknown). These are triage labels, not claims that a shim is implemented.
+
+## Import-resolution policy
+
+1. Preserve exact symbol spelling, symbol version, binding, visibility, and originating SONAME.
+2. Resolve internal dependencies only after the dependency graph and DEX load sequence are verified.
+3. Treat Android platform imports as Android API contracts, not as missing files to stub indiscriminately.
+4. Implement a shim only after its semantics and call signature are known. Return safe errors for unsupported services; never fabricate successful authentication, billing, push, Google sign-in, or network responses.
+5. Do not run ELF constructors, `JNI_OnLoad`, or game entrypoints while auditing imports. No official game module is loaded by this milestone.
+
+## Current blocker
+
+The ARM AAPCS boundary is only one requirement. The guest still needs a compatible dynamic linker/Bionic symbol surface, Android framework services, JNI/ART, EGL/GLES, audio, threading, and lifecycle support. Import classification must precede implementation of individual shims.
