@@ -16,6 +16,8 @@ typedef ssize_t (TITAN_GUEST_ABI *GuestWrite)(int, const void *, size_t);
 typedef int (TITAN_GUEST_ABI *GuestClose)(int);
 typedef off_t (TITAN_GUEST_ABI *GuestSeek)(int, off_t, int);
 typedef int (TITAN_GUEST_ABI *GuestAccess)(const char *, int);
+typedef ssize_t (TITAN_GUEST_ABI *GuestPread)(int, void *, size_t, off_t);
+typedef ssize_t (TITAN_GUEST_ABI *GuestPwrite)(int, const void *, size_t, off_t);
 
 int main(void) {
     char root[]="/tmp/titan-fs-root-XXXXXX";
@@ -35,9 +37,10 @@ int main(void) {
     if(titan_guest_fs_init(root)!=0) return 5;
 
     size_t n=0; DynLibFunction *symbols=titan_platform_base_symbols(&n);
-    if(n < 14) return 6;
+    if(n < 18) return 6;
     GuestOpen op=NULL; GuestRead rd=NULL; GuestWrite wr=NULL;
     GuestClose cl=NULL; GuestSeek sk=NULL; GuestAccess ac=NULL;
+    GuestPread pr=NULL; GuestPwrite pw=NULL;
     for(size_t i=0;i<n;i++){
         if(!strcmp(symbols[i].symbol,"open")) op=(GuestOpen)symbols[i].func;
         if(!strcmp(symbols[i].symbol,"read")) rd=(GuestRead)symbols[i].func;
@@ -45,8 +48,10 @@ int main(void) {
         if(!strcmp(symbols[i].symbol,"close")) cl=(GuestClose)symbols[i].func;
         if(!strcmp(symbols[i].symbol,"lseek")) sk=(GuestSeek)symbols[i].func;
         if(!strcmp(symbols[i].symbol,"access")) ac=(GuestAccess)symbols[i].func;
+        if(!strcmp(symbols[i].symbol,"pread64")) pr=(GuestPread)symbols[i].func;
+        if(!strcmp(symbols[i].symbol,"pwrite64")) pw=(GuestPwrite)symbols[i].func;
     }
-    if(!op||!rd||!wr||!cl||!sk||!ac) return 7;
+    if(!op||!rd||!wr||!cl||!sk||!ac||!pr||!pw) return 7;
     int fd=op("/data/save.bin",O_CREAT|O_RDWR|O_TRUNC,(mode_t)0600);
     if(fd<3||titan_guest_fs_virtual_fd_count()!=1) return 8;
     ssize_t wrote=wr(fd,"hello",5);
@@ -55,6 +60,10 @@ int main(void) {
     if(pos!=0){fprintf(stderr,"guest lseek=%lld errno=%d\\n",(long long)pos,errno);return 9;}
     char buf[8]={0};
     if(rd(fd,buf,5)!=5||strcmp(buf,"hello")!=0) return 10;
+    if(pw(fd,"X",1,1)!=1) return 22;
+    memset(buf,0,sizeof(buf));
+    if(pr(fd,buf,5,0)!=5||strcmp(buf,"hXllo")!=0) return 23;
+    if(sk(fd,0,SEEK_CUR)!=5) return 24; /* positional I/O must not move the shared offset */
     if(cl(fd)!=0||cl(fd)==0) return 11;
     if(ac("/data/save.bin",F_OK)!=0 || ac("/data/save.bin",R_OK)!=0) return 15;
     errno=0;
