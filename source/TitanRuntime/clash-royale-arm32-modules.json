@@ -349,13 +349,16 @@
         "__strcat_chk",
         "__strlen_chk",
         "__stack_chk_fail"
+      ],
+      "libdl": [
+        "dlopen",
+        "dlsym",
+        "dlclose",
+        "dlerror"
       ]
     },
     "intentionally_unresolved": [
       "pthread",
-      "dlopen",
-      "dlsym",
-      "dlclose",
       "AAsset*",
       "ANativeWindow_*",
       "Bionic fortify/system properties/TLS",
@@ -377,7 +380,8 @@
       "unlink",
       "rename",
       "rmdir",
-      "getcwd"
+      "getcwd",
+      "dladdr"
     ],
     "rule": "Unimplemented imports remain unresolved; loader stops before ELF constructors and JNI_OnLoad. No host dlopen or guessed Android-success stubs.",
     "backend_extension": {
@@ -387,6 +391,7 @@
       "purpose": "Accept only explicitly supplied guest-PCS symbols from future Android Native, EGL and GLES backends; no such backend is bundled yet."
     },
     "base_symbol_entries": 105,
-    "security_policy": "No direct host filesystem or descriptor forwarding; those imports remain unresolved until sandboxed guest path/FD virtualization exists. No predictable stack canary is exported."
+    "security_policy": "No direct host filesystem or descriptor forwarding; those imports remain unresolved until sandboxed guest path/FD virtualization exists. No predictable stack canary is exported.",
+    "libdl_scope": "Limited: only already-mapped Titan modules and built-in libc/libm/libdl/liblog namespaces; dlsym uses process-global symbol table; dlclose does not unmap."
   }
 }
