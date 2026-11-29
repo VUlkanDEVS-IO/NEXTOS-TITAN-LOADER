@@ -261,7 +261,6 @@ static int TITAN_GUEST_ABI guest_open_2(const char *path, int flags) {
 static void TITAN_GUEST_ABI guest_stack_chk_fail(void) {
     abort();
 }
-static uintptr_t g_stack_chk_guard = (uintptr_t)0x9e3779b9u;
 
 static int TITAN_GUEST_ABI guest_android_log_write(int priority,
                                                     const char *tag,
@@ -326,7 +325,6 @@ static DynLibFunction k_base_symbols[] = {
     { (char *)"__read_chk", (uintptr_t)&guest_read_chk },
     { (char *)"__open_2", (uintptr_t)&guest_open_2 },
     { (char *)"__stack_chk_fail", (uintptr_t)&guest_stack_chk_fail },
-    { (char *)"__stack_chk_guard", (uintptr_t)&g_stack_chk_guard },
     { (char *)"__aeabi_memclr", (uintptr_t)&guest_aeabi_memclr },
     { (char *)"__aeabi_memclr4", (uintptr_t)&guest_aeabi_memclr4 },
     { (char *)"__aeabi_memclr8", (uintptr_t)&guest_aeabi_memclr8 },
