@@ -81,6 +81,38 @@ int main(void) {
         }
     }
 
+    {
+        TitanJNIEnv *env = titan_jni_runtime_env();
+        typedef TitanJString (TITAN_GUEST_ABI *NewStringFn)(TitanJNIEnv *, const TitanJChar *, int32_t);
+        typedef int32_t (TITAN_GUEST_ABI *LengthFn)(TitanJNIEnv *, TitanJString);
+        typedef const TitanJChar *(TITAN_GUEST_ABI *CharsFn)(TitanJNIEnv *, TitanJString, TitanJBoolean *);
+        typedef void (TITAN_GUEST_ABI *ReleaseFn)(TitanJNIEnv *, TitanJString, const TitanJChar *);
+        NewStringFn make = (NewStringFn)(uintptr_t)(*env)->slots[TITAN_JNI_SLOT_NEW_STRING];
+        LengthFn length = (LengthFn)(uintptr_t)(*env)->slots[TITAN_JNI_SLOT_GET_STRING_LENGTH];
+        CharsFn chars_fn = (CharsFn)(uintptr_t)(*env)->slots[TITAN_JNI_SLOT_GET_STRING_CHARS];
+        ReleaseFn release = (ReleaseFn)(uintptr_t)(*env)->slots[TITAN_JNI_SLOT_RELEASE_STRING_CHARS];
+        const TitanJChar sample[] = { 'A', 0, 0xd83d, 0xde00 };
+        TitanJBoolean is_copy = 1;
+        TitanJString value = make(env, sample, 4);
+        const TitanJChar *chars = value ? chars_fn(env, value, &is_copy) : NULL;
+        if (!value || !chars || is_copy || length(env, value) != 4 ||
+            memcmp(chars, sample, sizeof(sample)) != 0) {
+            fputs("JNI UTF-16 string self-test failed\n", stderr);
+            return 1;
+        }
+        release(env, value, chars);
+        if (make(env, NULL, 1) != NULL || make(env, sample, -1) != NULL) {
+            fputs("JNI UTF-16 invalid-input test failed\n", stderr);
+            return 1;
+        }
+        {
+            void (TITAN_GUEST_ABI *del)(TitanJNIEnv *, TitanJObject) =
+                (void (TITAN_GUEST_ABI *)(TitanJNIEnv *, TitanJObject))(uintptr_t)
+                (*env)->slots[TITAN_JNI_SLOT_DELETE_LOCAL_REF];
+            del(env, (TitanJObject)value);
+        }
+    }
+
     rc = titan_jni_runtime_selftest();
     if (rc != 0) {
         fprintf(stderr, "JNI ABI self-test failed: %d\n", rc);
