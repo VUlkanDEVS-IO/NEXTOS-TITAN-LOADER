@@ -5,6 +5,7 @@
 #include <errno.h>
 #include <pthread.h>
 #include <sched.h>
+#include <semaphore.h>
 #include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
@@ -23,6 +24,7 @@
 #define GUEST_SPINLOCK_MAX 32
 #define GUEST_BARRIER_MAX 16
 #define GUEST_BARRIER_ATTR_MAX 16
+#define GUEST_SEM_MAX 32
 
 typedef struct { const void *guest; pthread_mutex_t host; int used; } MutexEntry;
 typedef struct { const void *guest; pthread_mutexattr_t host; int used; } MutexAttrEntry;
@@ -35,6 +37,7 @@ typedef struct { const void *guest; pthread_rwlock_t host; int used; } RwlockEnt
 typedef struct { const void *guest; pthread_spinlock_t host; int used; } SpinlockEntry;
 typedef struct { const void *guest; pthread_barrier_t host; int used; } BarrierEntry;
 typedef struct { const void *guest; pthread_barrierattr_t host; int used; } BarrierAttrEntry;
+typedef struct { const void *guest; sem_t host; int used; } SemEntry;
 typedef void (TITAN_GUEST_ABI *GuestTlsDestructor)(void *);
 typedef struct { pthread_key_t host; GuestTlsDestructor destructor; uint16_t generation; int used; } TlsEntry;
 typedef struct TlsValue { GuestTlsDestructor fn; void *value; uint32_t key; struct TlsValue *next; } TlsValue;
@@ -51,6 +54,7 @@ static RwlockEntry g_rwlocks[GUEST_RWLOCK_MAX];
 static SpinlockEntry g_spinlocks[GUEST_SPINLOCK_MAX];
 static BarrierEntry g_barriers[GUEST_BARRIER_MAX];
 static BarrierAttrEntry g_barrier_attrs[GUEST_BARRIER_ATTR_MAX];
+static SemEntry g_semaphores[GUEST_SEM_MAX];
 static TlsEntry g_tls[GUEST_TLS_MAX];
 static atomic_flag g_registry_lock = ATOMIC_FLAG_INIT;
 static uint32_t g_next_thread_id = 1;
@@ -203,6 +207,30 @@ static CondAttrEntry *cond_attr_entry(const void *guest, int create) {
     free_entry->used = 1;
     return free_entry;
 }
+static SemEntry *sem_entry(const void *guest, int create,
+        unsigned int initial_value) {
+    SemEntry *free_entry = NULL;
+    for (size_t i = 0; i < GUEST_SEM_MAX; ++i) {
+        if (g_semaphores[i].used && g_semaphores[i].guest == guest)
+            return &g_semaphores[i];
+        if (!g_semaphores[i].used && !free_entry)
+            free_entry = &g_semaphores[i];
+    }
+    if (!create || !free_entry) return NULL;
+    if (sem_init(&free_entry->host, 0, initial_value) != 0) return NULL;
+    free_entry->guest = guest;
+    free_entry->used = 1;
+    return free_entry;
+}
+static sem_t *sem_host_ptr(const void *object) {
+    sem_t *host_semaphore = NULL;
+    registry_lock();
+    SemEntry *entry = sem_entry(object, 0, 0);
+    if (entry) host_semaphore = &entry->host;
+    registry_unlock();
+    return host_semaphore;
+}
+
 static BarrierEntry *barrier_entry_with_attr(const void *guest, int create,
         const pthread_barrierattr_t *attribute, unsigned count) {
     BarrierEntry *free_entry = NULL;
@@ -305,6 +333,67 @@ static pthread_rwlock_t *rwlock_host_ptr(const void *object) {
     if (entry) host_lock = &entry->host;
     registry_unlock();
     return host_lock;
+}
+
+static int TITAN_GUEST_ABI guest_sem_init(void *object, int process_shared,
+        unsigned int initial_value) {
+    if (!object) return EINVAL;
+    if (process_shared != 0) return ENOTSUP;
+    registry_lock();
+    if (sem_entry(object, 0, 0)) {
+        registry_unlock();
+        return EBUSY;
+    }
+    SemEntry *entry = sem_entry(object, 1, initial_value);
+    registry_unlock();
+    return entry ? 0 : (errno ? errno : ENOSPC);
+}
+static int TITAN_GUEST_ABI guest_sem_destroy(void *object) {
+    if (!object) return EINVAL;
+    registry_lock();
+    SemEntry *entry = sem_entry(object, 0, 0);
+    if (!entry) {
+        registry_unlock();
+        return EINVAL;
+    }
+    int result = sem_destroy(&entry->host);
+    if (result == 0) {
+        entry->used = 0;
+        entry->guest = NULL;
+    }
+    registry_unlock();
+    return result;
+}
+static int TITAN_GUEST_ABI guest_sem_wait(void *object) {
+    if (!object) { errno = EINVAL; return -1; }
+    sem_t *host_semaphore = sem_host_ptr(object);
+    if (!host_semaphore) { errno = EINVAL; return -1; }
+    return sem_wait(host_semaphore);
+}
+static int TITAN_GUEST_ABI guest_sem_trywait(void *object) {
+    if (!object) { errno = EINVAL; return -1; }
+    sem_t *host_semaphore = sem_host_ptr(object);
+    if (!host_semaphore) { errno = EINVAL; return -1; }
+    return sem_trywait(host_semaphore);
+}
+static int TITAN_GUEST_ABI guest_sem_timedwait(void *object,
+        const struct timespec *deadline) {
+    if (!object || !deadline) { errno = EINVAL; return -1; }
+    sem_t *host_semaphore = sem_host_ptr(object);
+    if (!host_semaphore) { errno = EINVAL; return -1; }
+    return sem_timedwait(host_semaphore, deadline);
+}
+static int TITAN_GUEST_ABI guest_sem_post(void *object) {
+    if (!object) { errno = EINVAL; return -1; }
+    sem_t *host_semaphore = sem_host_ptr(object);
+    if (!host_semaphore) { errno = EINVAL; return -1; }
+    return sem_post(host_semaphore);
+}
+static int TITAN_GUEST_ABI guest_sem_getvalue(void *object, int *value) {
+    if (!object || !value) { errno = EFAULT; return -1; }
+    sem_t *host_semaphore = sem_host_ptr(object);
+    if (!host_semaphore) { errno = EINVAL; return -1; }
+    return sem_getvalue(host_semaphore, value);
 }
 
 static int TITAN_GUEST_ABI guest_pthread_barrierattr_init(void *object) {
@@ -1119,6 +1208,13 @@ static DynLibFunction g_symbols[] = {
     PENTRY("pthread_testcancel",guest_pthread_testcancel),
     PENTRY("pthread_setcancelstate",guest_pthread_setcancelstate),
     PENTRY("pthread_setcanceltype",guest_pthread_setcanceltype),
+    PENTRY("sem_init",guest_sem_init),
+    PENTRY("sem_destroy",guest_sem_destroy),
+    PENTRY("sem_wait",guest_sem_wait),
+    PENTRY("sem_trywait",guest_sem_trywait),
+    PENTRY("sem_timedwait",guest_sem_timedwait),
+    PENTRY("sem_post",guest_sem_post),
+    PENTRY("sem_getvalue",guest_sem_getvalue),
     PENTRY("pthread_barrierattr_init",guest_pthread_barrierattr_init),
     PENTRY("pthread_barrierattr_destroy",guest_pthread_barrierattr_destroy),
     PENTRY("pthread_barrierattr_setpshared",guest_pthread_barrierattr_setpshared),
@@ -1201,6 +1297,7 @@ size_t titan_guest_pthread_append_symbols(DynLibFunction *out,size_t capacity,si
 void titan_guest_pthread_reset(void) {
     registry_lock();
     for(size_t i=0;i<GUEST_ATTR_MAX;i++)if(g_attrs[i].used){pthread_attr_destroy(&g_attrs[i].host);memset(&g_attrs[i],0,sizeof(g_attrs[i]));}
+    for(size_t i=0;i<GUEST_SEM_MAX;i++)if(g_semaphores[i].used){sem_destroy(&g_semaphores[i].host);memset(&g_semaphores[i],0,sizeof(g_semaphores[i]));}
     for(size_t i=0;i<GUEST_BARRIER_ATTR_MAX;i++)if(g_barrier_attrs[i].used){pthread_barrierattr_destroy(&g_barrier_attrs[i].host);memset(&g_barrier_attrs[i],0,sizeof(g_barrier_attrs[i]));}
     for(size_t i=0;i<GUEST_BARRIER_MAX;i++)if(g_barriers[i].used){pthread_barrier_destroy(&g_barriers[i].host);memset(&g_barriers[i],0,sizeof(g_barriers[i]));}
     for(size_t i=0;i<GUEST_SPINLOCK_MAX;i++)if(g_spinlocks[i].used){pthread_spin_destroy(&g_spinlocks[i].host);memset(&g_spinlocks[i],0,sizeof(g_spinlocks[i]));}

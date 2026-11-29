@@ -71,6 +71,10 @@ typedef int (TITAN_GUEST_ABI *BarrierAttrSetPsharedFn)(void *, int);
 typedef int (TITAN_GUEST_ABI *BarrierAttrGetPsharedFn)(const void *, int *);
 typedef int (TITAN_GUEST_ABI *BarrierInitFn)(void *, const void *, unsigned);
 typedef int (TITAN_GUEST_ABI *BarrierOpFn)(void *);
+typedef int (TITAN_GUEST_ABI *SemInitFn)(void *, int, unsigned int);
+typedef int (TITAN_GUEST_ABI *SemOpFn)(void *);
+typedef int (TITAN_GUEST_ABI *SemTimedWaitFn)(void *, const struct timespec *);
+typedef int (TITAN_GUEST_ABI *SemGetValueFn)(void *, int *);
 typedef int (TITAN_GUEST_ABI *RwlockInitFn)(void *, const void *);
 typedef int (TITAN_GUEST_ABI *RwlockOpFn)(void *);
 typedef int (TITAN_GUEST_ABI *RwlockTimedFn)(void *, const struct timespec *);
@@ -134,18 +138,22 @@ static BarrierAttrSetPsharedFn barrierattr_setpshared_fn;
 static BarrierAttrGetPsharedFn barrierattr_getpshared_fn;
 static BarrierInitFn barrier_init_fn;
 static BarrierOpFn barrier_destroy_fn, barrier_wait_fn;
+static SemInitFn sem_init_fn;
+static SemOpFn sem_destroy_fn, sem_wait_fn, sem_trywait_fn, sem_post_fn;
+static SemTimedWaitFn sem_timedwait_fn;
+static SemGetValueFn sem_getvalue_fn;
 static RwlockInitFn rwlock_init_fn;
 static RwlockOpFn rwlock_destroy_fn, rwlock_rdlock_fn, rwlock_wrlock_fn;
 static RwlockOpFn rwlock_tryrdlock_fn, rwlock_trywrlock_fn, rwlock_unlock_fn;
 static RwlockTimedFn rwlock_timedrdlock_fn, rwlock_timedwrlock_fn;
 static unsigned char guest_mutex[64],guest_cond[64],guest_once[64],guest_rwlock[128],guest_monotonic_cond[64],guest_cond_bad_attr[64];
 static unsigned char guest_recursive_mutex[64], guest_errorcheck_mutex[64], guest_invalid_attr_mutex[64], guest_robust_mutex[64];
-static unsigned char guest_spinlock[64], guest_barrier[64];
+static unsigned char guest_spinlock[64], guest_barrier[64], guest_semaphore[64];
 static atomic_int ready,once_count,destructor_count;
 static atomic_int name_ready,name_release;
 static atomic_int detached_started,detached_release,detached_completed;
 static atomic_int rwlock_writer_acquired, spin_worker_acquired, barrier_worker_passed;
-static atomic_int cancel_worker_ready;
+static atomic_int cancel_worker_ready, sem_worker_ready, sem_worker_passed;
 static uint32_t tls_key, tls_delete_key;
 static void TITAN_GUEST_ABI tls_destructor(void *p){if(p==(void *)(uintptr_t)0x1234)atomic_fetch_add(&destructor_count,1);}
 static void TITAN_GUEST_ABI once_callback(void){atomic_fetch_add(&once_count,1);}
@@ -166,6 +174,13 @@ static void *TITAN_GUEST_ABI named_worker(void *unused) {
     atomic_store(&name_ready, 1);
     while (!atomic_load(&name_release)) sched_yield();
     return (void *)(uintptr_t)0x66;
+}
+static void *TITAN_GUEST_ABI semaphore_worker(void *unused) {
+    (void)unused;
+    atomic_store(&sem_worker_ready, 1);
+    if (sem_wait_fn(guest_semaphore) != 0) return (void *)1;
+    atomic_store(&sem_worker_passed, 1);
+    return (void *)(uintptr_t)0xCC;
 }
 static void *TITAN_GUEST_ABI cancel_worker(void *unused) {
     (void)unused;
@@ -277,6 +292,13 @@ int main(void){
     FIND("pthread_barrier_init",barrier_init_fn,BarrierInitFn);
     FIND("pthread_barrier_destroy",barrier_destroy_fn,BarrierOpFn);
     FIND("pthread_barrier_wait",barrier_wait_fn,BarrierOpFn);
+    FIND("sem_init",sem_init_fn,SemInitFn);
+    FIND("sem_destroy",sem_destroy_fn,SemOpFn);
+    FIND("sem_wait",sem_wait_fn,SemOpFn);
+    FIND("sem_trywait",sem_trywait_fn,SemOpFn);
+    FIND("sem_timedwait",sem_timedwait_fn,SemTimedWaitFn);
+    FIND("sem_post",sem_post_fn,SemOpFn);
+    FIND("sem_getvalue",sem_getvalue_fn,SemGetValueFn);
     FIND("pthread_rwlock_init",rwlock_init_fn,RwlockInitFn);
     FIND("pthread_rwlock_destroy",rwlock_destroy_fn,RwlockOpFn);
     FIND("pthread_rwlock_rdlock",rwlock_rdlock_fn,RwlockOpFn);
@@ -286,7 +308,7 @@ int main(void){
     FIND("pthread_rwlock_timedrdlock",rwlock_timedrdlock_fn,RwlockTimedFn);
     FIND("pthread_rwlock_timedwrlock",rwlock_timedwrlock_fn,RwlockTimedFn);
     FIND("pthread_rwlock_unlock",rwlock_unlock_fn,RwlockOpFn);
-    if(!minit_fn||!mdestroy_fn||!mlock_fn||!munlock_fn||!mtimedlock_fn||!cinit_fn||!csignal_fn||!cdestroy_fn||!cwait_fn||!ctimedwait_fn||!create_fn||!join_fn||!cancel_fn||!testcancel_fn||!setcancelstate_fn||!setcanceltype_fn||!once_fn||!key_create_fn||!setspecific_fn||!getspecific_fn||!key_delete_fn||!self_fn||!setname_fn||!getname_fn||!getschedparam_fn||!setschedparam_fn||!setschedprio_fn||!sched_yield_fn||!spin_init_fn||!spin_destroy_fn||!spin_lock_fn||!spin_trylock_fn||!spin_unlock_fn||!barrierattr_init_fn||!barrierattr_destroy_fn||!barrierattr_setpshared_fn||!barrierattr_getpshared_fn||!barrier_init_fn||!barrier_destroy_fn||!barrier_wait_fn||!attr_init_fn||!attr_destroy_fn||!attr_setdetachstate_fn||!attr_getdetachstate_fn||!attr_setstacksize_fn||!attr_getstacksize_fn||!attr_setguardsize_fn||!attr_getguardsize_fn||!attr_setschedpolicy_fn||!attr_getschedpolicy_fn||!attr_setschedparam_fn||!attr_getschedparam_fn||!attr_setinheritsched_fn||!attr_getinheritsched_fn||!mutexattr_init_fn||!mutexattr_destroy_fn||!mutexattr_settype_fn||!mutexattr_gettype_fn||!mutexattr_setrobust_fn||!mutexattr_getrobust_fn||!mutex_consistent_fn||!mutexattr_setpshared_fn||!mutexattr_getpshared_fn||!condattr_init_fn||!condattr_destroy_fn||!condattr_setclock_fn||!condattr_getclock_fn||!condattr_setpshared_fn||!condattr_getpshared_fn||!rwlock_init_fn||!rwlock_destroy_fn||!rwlock_rdlock_fn||!rwlock_wrlock_fn||!rwlock_tryrdlock_fn||!rwlock_trywrlock_fn||!rwlock_timedrdlock_fn||!rwlock_timedwrlock_fn||!rwlock_unlock_fn)return 1;
+    if(!minit_fn||!mdestroy_fn||!mlock_fn||!munlock_fn||!mtimedlock_fn||!cinit_fn||!csignal_fn||!cdestroy_fn||!cwait_fn||!ctimedwait_fn||!create_fn||!join_fn||!cancel_fn||!testcancel_fn||!setcancelstate_fn||!setcanceltype_fn||!once_fn||!key_create_fn||!setspecific_fn||!getspecific_fn||!key_delete_fn||!self_fn||!setname_fn||!getname_fn||!getschedparam_fn||!setschedparam_fn||!setschedprio_fn||!sched_yield_fn||!spin_init_fn||!spin_destroy_fn||!spin_lock_fn||!spin_trylock_fn||!spin_unlock_fn||!barrierattr_init_fn||!barrierattr_destroy_fn||!barrierattr_setpshared_fn||!barrierattr_getpshared_fn||!barrier_init_fn||!barrier_destroy_fn||!barrier_wait_fn||!sem_init_fn||!sem_destroy_fn||!sem_wait_fn||!sem_trywait_fn||!sem_timedwait_fn||!sem_post_fn||!sem_getvalue_fn||!attr_init_fn||!attr_destroy_fn||!attr_setdetachstate_fn||!attr_getdetachstate_fn||!attr_setstacksize_fn||!attr_getstacksize_fn||!attr_setguardsize_fn||!attr_getguardsize_fn||!attr_setschedpolicy_fn||!attr_getschedpolicy_fn||!attr_setschedparam_fn||!attr_getschedparam_fn||!attr_setinheritsched_fn||!attr_getinheritsched_fn||!mutexattr_init_fn||!mutexattr_destroy_fn||!mutexattr_settype_fn||!mutexattr_gettype_fn||!mutexattr_setrobust_fn||!mutexattr_getrobust_fn||!mutex_consistent_fn||!mutexattr_setpshared_fn||!mutexattr_getpshared_fn||!condattr_init_fn||!condattr_destroy_fn||!condattr_setclock_fn||!condattr_getclock_fn||!condattr_setpshared_fn||!condattr_getpshared_fn||!rwlock_init_fn||!rwlock_destroy_fn||!rwlock_rdlock_fn||!rwlock_wrlock_fn||!rwlock_tryrdlock_fn||!rwlock_trywrlock_fn||!rwlock_timedrdlock_fn||!rwlock_timedwrlock_fn||!rwlock_unlock_fn)return 1;
     if(minit_fn(guest_mutex,NULL)||cinit_fn(guest_cond,NULL))return 2;
     if(mlock_fn(guest_mutex))return 3;
     struct timespec deadline; if(clock_gettime(CLOCK_REALTIME,&deadline)!=0)return 14;
@@ -632,6 +654,48 @@ int main(void){
         barrier_destroy_fn(NULL) != EINVAL) return 155;
     if (barrierattr_destroy_fn(guest_barrier_attr) != 0 ||
         barrierattr_destroy_fn(guest_barrier_attr) != EINVAL) return 156;
+
+    if (sem_init_fn(NULL, 0, 0) != EINVAL) return 180;
+    if (sem_init_fn(guest_semaphore, 1, 0) != ENOTSUP) return 181;
+    if (sem_init_fn(guest_semaphore, 0, 0) != 0 ||
+        sem_init_fn(guest_semaphore, 0, 0) != EBUSY) return 182;
+    int sem_value = -1;
+    if (sem_getvalue_fn(guest_semaphore, &sem_value) != 0 || sem_value != 0)
+        return 183;
+    errno = 0;
+    if (sem_trywait_fn(guest_semaphore) != -1 || errno != EAGAIN) return 184;
+    struct timespec sem_deadline;
+    if (clock_gettime(CLOCK_REALTIME, &sem_deadline) != 0) return 185;
+    sem_deadline.tv_nsec += 20000000L;
+    if (sem_deadline.tv_nsec >= 1000000000L) {
+        sem_deadline.tv_sec++;
+        sem_deadline.tv_nsec -= 1000000000L;
+    }
+    errno = 0;
+    if (sem_timedwait_fn(guest_semaphore, &sem_deadline) != -1 ||
+        errno != ETIMEDOUT) return 186;
+    if (sem_post_fn(guest_semaphore) != 0 ||
+        sem_getvalue_fn(guest_semaphore, &sem_value) != 0 ||
+        sem_value != 1) return 187;
+    if (sem_wait_fn(guest_semaphore) != 0 ||
+        sem_getvalue_fn(guest_semaphore, &sem_value) != 0 ||
+        sem_value != 0) return 188;
+    uint32_t sem_tid = 0;
+    if (create_fn(&sem_tid, NULL, semaphore_worker, NULL) != 0 || !sem_tid)
+        return 189;
+    while (!atomic_load(&sem_worker_ready)) sched_yield();
+    if (sem_post_fn(guest_semaphore) != 0) return 190;
+    void *sem_worker_result = NULL;
+    if (join_fn(sem_tid, &sem_worker_result) != 0 ||
+        sem_worker_result != (void *)(uintptr_t)0xCC ||
+        !atomic_load(&sem_worker_passed)) return 191;
+    if (sem_getvalue_fn(NULL, &sem_value) != -1 || errno != EINVAL ||
+        sem_getvalue_fn(guest_semaphore, NULL) != -1 || errno != EFAULT)
+        return 192;
+    if (sem_destroy_fn(guest_semaphore) != 0 ||
+        sem_destroy_fn(guest_semaphore) != EINVAL) return 193;
+    if (sem_wait_fn(guest_semaphore) != -1 || errno != EINVAL ||
+        sem_post_fn(NULL) != -1 || errno != EINVAL) return 194;
 
     if (rwlock_init_fn(NULL, NULL) != EINVAL) return 65;
     if (rwlock_init_fn(guest_rwlock, guest_mutex) != ENOTSUP) return 66;
