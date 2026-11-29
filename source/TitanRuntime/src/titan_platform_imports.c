@@ -7,6 +7,7 @@
 #include <locale.h>
 #include <math.h>
 #include <stdarg.h>
+#include <stdatomic.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -145,9 +146,9 @@ static void TITAN_GUEST_ABI guest_aeabi_memcpy4(void *d, const void *s, size_t n
 static void TITAN_GUEST_ABI guest_aeabi_memmove(void *d, const void *s, size_t n) {
     unsigned char *out = (unsigned char *)d;
     const unsigned char *in = (const unsigned char *)s;
-    if (out < in) {
+    if ((uintptr_t)out < (uintptr_t)in) {
         for (size_t i = 0; i < n; ++i) out[i] = in[i];
-    } else if (out > in) {
+    } else if ((uintptr_t)out > (uintptr_t)in) {
         while (n) { --n; out[n] = in[n]; }
     }
 }
@@ -206,7 +207,8 @@ static void TITAN_GUEST_ABI guest_cxa_finalize(void *dso) {
     }
 }
 
-#include <stdatomic.h>
+#if 0 /* include already provided above */
+#endif
 static int TITAN_GUEST_ABI guest_android_log_write(int priority,
                                                     const char *tag,
                                                     const char *message) {
