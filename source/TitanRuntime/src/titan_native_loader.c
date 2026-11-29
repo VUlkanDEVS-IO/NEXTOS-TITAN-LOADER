@@ -205,6 +205,15 @@ static int load_one(TitanNativeLoader *loader, const char *directory,
             soname, loader->symbol_count);
     return 0;
 }
+static int titan_dl_addr_backend(void *opaque, const void *address,
+                                  TitanGuestDlInfo *info) {
+    return titan_native_loader_dladdr((TitanNativeLoader *)opaque, address, info);
+}
+static const uint32_t *titan_dl_exidx_backend(void *opaque, const void *pc,
+                                              int *count) {
+    return titan_native_loader_dl_unwind_find_exidx((TitanNativeLoader *)opaque,
+                                                     pc, count);
+}
 static int titan_dl_valid_handle(TitanNativeLoader *loader, void *handle) {
     if (!handle || handle == (void *)loader || handle == RTLD_NEXT) return 1;
     for (size_t i = 0; i < loader->module_count; ++i)
@@ -292,8 +301,7 @@ int titan_native_loader_init_clash_royale(TitanNativeLoader *loader,
                                       titan_dl_sym_backend,
                                       titan_dl_close_backend);
         titan_platform_set_dl_addr_backend(
-            (TitanHostDlAddr)titan_native_loader_dladdr,
-            (TitanHostDlUnwindFindExidx)titan_native_loader_dl_unwind_find_exidx);
+            titan_dl_addr_backend, titan_dl_exidx_backend);
     }
     return result;
 }
