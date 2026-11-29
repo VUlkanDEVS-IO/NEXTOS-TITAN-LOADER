@@ -793,6 +793,31 @@ static ssize_t TITAN_GUEST_ABI guest_readlinkat(int dirfd, const char *path,
     return readlink_guest_path(path, buffer, size);
 }
 
+/* Create a symbolic link at a sandbox-resolved destination. The target is
+ * stored verbatim; guest path traversal never follows symlink components. */
+static int symlink_guest_path(const char *target, const char *linkpath) {
+    char leaf[PATH_MAX];
+    int parent = -1, result, saved_errno;
+    if (!target || !linkpath) { errno = EFAULT; return -1; }
+    if (resolve_parent(linkpath, &parent, leaf) != 0) return -1;
+    result = symlinkat(target, parent, leaf);
+    saved_errno = errno;
+    close(parent);
+    errno = saved_errno;
+    return result;
+}
+
+static int TITAN_GUEST_ABI guest_symlink(const char *target,
+                                          const char *linkpath) {
+    return symlink_guest_path(target, linkpath);
+}
+
+static int TITAN_GUEST_ABI guest_symlinkat(const char *target, int dirfd,
+                                            const char *linkpath) {
+    if (dirfd != AT_FDCWD) { errno = EBADF; return -1; }
+    return symlink_guest_path(target, linkpath);
+}
+
 static int TITAN_GUEST_ABI guest_rename(const char *old_path, const char *new_path) {
     char old_leaf[PATH_MAX], new_leaf[PATH_MAX];
     int old_parent, new_parent, result, saved_errno;
@@ -850,7 +875,9 @@ size_t titan_guest_fs_append_symbols(DynLibFunction *symbols, size_t capacity,
         { (char *)"access", (uintptr_t)&guest_access },
         { (char *)"faccessat", (uintptr_t)&guest_faccessat },
         { (char *)"readlink", (uintptr_t)&guest_readlink },
-        { (char *)"readlinkat", (uintptr_t)&guest_readlinkat }
+        { (char *)"readlinkat", (uintptr_t)&guest_readlinkat },
+        { (char *)"symlink", (uintptr_t)&guest_symlink },
+        { (char *)"symlinkat", (uintptr_t)&guest_symlinkat }
     };
     size_t count = sizeof(entries) / sizeof(entries[0]);
     if (!symbols || offset > capacity || count > capacity - offset) return 0;
