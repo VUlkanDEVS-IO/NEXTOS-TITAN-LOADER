@@ -326,6 +326,43 @@ DynLibFunction *titan_platform_base_symbols(size_t *count) {
 size_t titan_platform_base_symbol_count(void) {
     return sizeof(k_base_symbols) / sizeof(k_base_symbols[0]);
 }
+int titan_platform_compose_symbols(const DynLibFunction *additional,
+                                   size_t additional_count,
+                                   DynLibFunction **out_symbols,
+                                   size_t *out_count) {
+    size_t base_count = titan_platform_base_symbol_count();
+    DynLibFunction *base = titan_platform_base_symbols(NULL);
+    if (!out_symbols || !out_count || (additional_count && !additional) ||
+        base_count > SIZE_MAX - additional_count ||
+        base_count + additional_count > SIZE_MAX / sizeof(DynLibFunction))
+        return -1;
+    *out_symbols = NULL;
+    *out_count = 0;
+    DynLibFunction *combined = (DynLibFunction *)malloc(
+        sizeof(DynLibFunction) * (base_count + additional_count));
+    if (!combined) return -1;
+    memcpy(combined, base, sizeof(DynLibFunction) * base_count);
+    for (size_t i = 0; i < additional_count; ++i) {
+        if (!additional[i].symbol || !additional[i].symbol[0] ||
+            additional[i].func == 0) {
+            free(combined);
+            return -2;
+        }
+        for (size_t j = 0; j < base_count + i; ++j) {
+            if (strcmp(combined[j].symbol, additional[i].symbol) == 0) {
+                free(combined);
+                return -2;
+            }
+        }
+        combined[base_count + i] = additional[i];
+    }
+    *out_symbols = combined;
+    *out_count = base_count + additional_count;
+    return 0;
+}
+void titan_platform_free_symbols(DynLibFunction *symbols) {
+    free(symbols);
+}
 const char *titan_platform_imports_status(void) {
     return "Implemented guest-PCS libc memory/string, allocation, basic file I/O, "
            "ARM EABI memory helpers, process-wide C++ destructor registration, "
