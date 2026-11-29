@@ -3,6 +3,7 @@
 Atualizado em 2026-11-29. Progresso incremental: Build 23/100 aprovada; Builds 24 e 25/100 aprovadas; Builds 26, 27 e 28/100 aprovadas; Builds 29 e 30/100 aprovadas; Build 31/100 aprovada; Build 32/100 em validação.
 
 ## Em validação
+- Build 42/100: adicionado `flock` para bloqueios compartilhados/exclusivos em FDs guest; valida operação não bloqueante, liberação de lock, conflito entre duas aberturas do mesmo arquivo, flags inválidas e FD inválido. CI pendente.
 - Build 41/100: adicionado `getrandom` com validação de buffer nulo, tamanho zero e flags aceitas (`GRND_NONBLOCK`/`GRND_RANDOM`); testes de preenchimento aleatório e argumentos inválidos. CI pendente.
 - Build 40/100: adicionados `uname` e `gethostname` para consultar informações do kernel/host a partir do guest; testes de estrutura retornada, nome de host e ponteiros/limites inválidos. CI pendente.
 
