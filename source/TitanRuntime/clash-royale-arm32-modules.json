@@ -379,6 +379,12 @@
       "rmdir",
       "getcwd"
     ],
-    "rule": "Unimplemented imports remain unresolved; loader stops before ELF constructors and JNI_OnLoad. No host dlopen or guessed Android-success stubs."
+    "rule": "Unimplemented imports remain unresolved; loader stops before ELF constructors and JNI_OnLoad. No host dlopen or guessed Android-success stubs.",
+    "backend_extension": {
+      "compose_api": "titan_platform_compose_symbols",
+      "loader_api": "titan_native_loader_init_clash_royale_with_backend",
+      "duplicate_symbols": "rejected",
+      "purpose": "Accept only explicitly supplied guest-PCS symbols from future Android Native, EGL and GLES backends; no such backend is bundled yet."
+    }
   }
 }
