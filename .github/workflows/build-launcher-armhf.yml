@@ -25,6 +25,7 @@ jobs:
           python3 scripts/probe-android-runtime.py --self-test
           python3 scripts/audit-native-libs.py --self-test
           python3 scripts/classify-native-imports.py --self-test
+          python3 scripts/resolve-native-imports.py --self-test
       - name: Host JNI ABI self-test
         run: |
           set -euo pipefail
@@ -72,7 +73,7 @@ jobs:
           cp README.md dist/darklauncher/
           cp profiles/games.json profiles/runtime.json profiles/controls.json dist/darklauncher/
           cp docs/STATUS.md docs/OFFICIAL-APK-COMPATIBILITY.md docs/CLASH-ROYALE-ARM32-NATIVE-AUDIT.md dist/darklauncher/
-          cp scripts/audit-native-libs.py scripts/classify-native-imports.py dist/darklauncher/
+          cp scripts/audit-native-libs.py scripts/classify-native-imports.py scripts/resolve-native-imports.py dist/darklauncher/
           cp docs/ARM32-ABI-BRIDGE-AND-LIBG-IMPORTS.md dist/darklauncher/
           cp source/TitanRuntime/clash-royale-arm32-modules.json dist/darklauncher/
           cp scripts/diagnose-r36s.sh dist/darklauncher/
