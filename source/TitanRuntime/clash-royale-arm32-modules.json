@@ -542,8 +542,12 @@
     }
   },
   "jni_strings": {
-    "status": "modified_utf8_string_object_and_newstringutf_getstringutflength_getstringutfchars_host_armhf_qemu_ci_validation_pending",
+    "status": "modified_utf8_and_utf16_string_objects_newstring_getstringlength_getstringchars_and_utf8_slots_host_armhf_qemu_ci_passed_not_device_tested",
     "functions": [
+      "NewString",
+      "GetStringLength",
+      "GetStringChars",
+      "ReleaseStringChars",
       "NewStringUTF",
       "GetStringUTFLength",
       "GetStringUTFChars",
@@ -553,18 +557,20 @@
       "JNI modified UTF-8 byte sequences are validated on input",
       "string storage is immutable and owned by the opaque JNI object",
       "GetStringUTFChars returns object-owned bytes with isCopy=false",
-      "local/global references use the existing object reference accounting"
+      "local/global references use the existing object reference accounting",
+      "UTF-16 strings preserve exact 16-bit code units, including embedded U+0000 and surrogate code units; GetStringChars returns immutable object-owned storage with isCopy=false"
     ],
     "limitations": [
-      "NewString (UTF-16) and GetStringChars are not implemented",
-      "no Java String object backed by ART",
-      "no UTF-16 conversion, Java method invocation, class loading, exceptions or callbacks",
-      "this is not a complete JNI implementation"
+      "No ART-backed java.lang.String objects or Java heap integration",
+      "No Java method invocation, class loading, exceptions, or callbacks",
+      "No UTF-16/modified-UTF-8 conversion layer between the two string representations",
+      "This is a partial JNI string ABI implementation, not a complete JNI or Android runtime"
     ],
     "validation": {
-      "host_test": "pending",
-      "armhf_qemu_test": "pending",
-      "device_test": "not_tested"
+      "host_test": "pass",
+      "armhf_qemu_test": "pass",
+      "device_test": "not_tested",
+      "ci_run": 225
     }
   }
 }
