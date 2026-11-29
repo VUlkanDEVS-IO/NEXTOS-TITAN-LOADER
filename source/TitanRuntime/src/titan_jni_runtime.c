@@ -197,7 +197,7 @@ static int32_t TITAN_GUEST_ABI vm_get_env(TitanJavaVM *vm, void **out_env, int32
     if (version != 0x00010001 && version != 0x00010002 &&
         version != 0x00010004 && version != TITAN_JNI_VERSION_1_6)
         return TITAN_JNI_EVERSION;
-    if (!g_thread_attached || g_env_handle != &g_jni_table) return -2;
+    if (!g_thread_attached || g_env_handle != &g_jni_table) return TITAN_JNI_EDETACHED;
     *out_env = &g_env_handle;
     return TITAN_JNI_OK;
 }
