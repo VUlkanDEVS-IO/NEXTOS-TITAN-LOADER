@@ -34,6 +34,7 @@ typedef ssize_t (TITAN_GUEST_ABI *GuestPwrite)(int, const void *, size_t, off_t)
 typedef int (TITAN_GUEST_ABI *GuestDup)(int);
 typedef int (TITAN_GUEST_ABI *GuestDup2)(int, int);
 typedef int (TITAN_GUEST_ABI *GuestFdOp)(int);
+typedef int (TITAN_GUEST_ABI *GuestIsatty)(int);
 typedef int (TITAN_GUEST_ABI *GuestFchmod)(int, mode_t);
 typedef int (TITAN_GUEST_ABI *GuestChmod)(const char *, mode_t);
 typedef int (TITAN_GUEST_ABI *GuestFchmodat)(int, const char *, mode_t, int);
@@ -81,7 +82,7 @@ int main(void) {
     if(n < 18) return 6;
     GuestOpen op=NULL; GuestRead rd=NULL; GuestWrite wr=NULL; GuestReadv rdv=NULL; GuestWritev wrv=NULL;
     GuestClose cl=NULL; GuestFaccessat faccessat_guest=NULL; GuestReadlink readlink_guest=NULL; GuestReadlinkat readlinkat_guest=NULL; GuestSymlink symlink_guest=NULL; GuestSymlinkat symlinkat_guest=NULL; GuestFcntl fcntl_guest=NULL; GuestSeek sk=NULL; GuestAccess ac=NULL;
-    GuestPread pr=NULL; GuestPwrite pw=NULL; GuestDup du=NULL; GuestDup2 du2=NULL; GuestFdOp fdsync=NULL; GuestFchmod fchmod_guest=NULL; GuestChmod chmod_guest=NULL; GuestFchmodat fchmodat_guest=NULL; GuestStat stat_guest=NULL; GuestFstatat fstatat_guest=NULL; GuestFstat fstat_guest=NULL; GuestTruncate truncate_guest=NULL; GuestTruncate64 truncate64_guest=NULL; GuestFtruncate ftruncate_guest=NULL; GuestFtruncate64 ftruncate64_guest=NULL; GuestPathOp unlink_guest=NULL; GuestPathOp rmdir_guest=NULL; GuestMkdir mkdir_guest=NULL; GuestRename rename_guest=NULL; GuestMkdirat mkdirat_guest=NULL; GuestUnlinkat unlinkat_guest=NULL; GuestRenameat renameat_guest=NULL; GuestLink link_guest=NULL; GuestLinkat linkat_guest=NULL; GuestRenameat2 renameat2_guest=NULL; GuestOpendir dir_open=NULL; GuestReaddir dir_read=NULL; GuestClosedir dir_close=NULL; GuestTelldir dir_tell=NULL; GuestSeekdir dir_seek=NULL; GuestRewinddir dir_rewind=NULL;
+    GuestPread pr=NULL; GuestPwrite pw=NULL; GuestDup du=NULL; GuestDup2 du2=NULL; GuestFdOp fdsync=NULL; GuestIsatty isatty_guest=NULL; GuestFchmod fchmod_guest=NULL; GuestChmod chmod_guest=NULL; GuestFchmodat fchmodat_guest=NULL; GuestStat stat_guest=NULL; GuestFstatat fstatat_guest=NULL; GuestFstat fstat_guest=NULL; GuestTruncate truncate_guest=NULL; GuestTruncate64 truncate64_guest=NULL; GuestFtruncate ftruncate_guest=NULL; GuestFtruncate64 ftruncate64_guest=NULL; GuestPathOp unlink_guest=NULL; GuestPathOp rmdir_guest=NULL; GuestMkdir mkdir_guest=NULL; GuestRename rename_guest=NULL; GuestMkdirat mkdirat_guest=NULL; GuestUnlinkat unlinkat_guest=NULL; GuestRenameat renameat_guest=NULL; GuestLink link_guest=NULL; GuestLinkat linkat_guest=NULL; GuestRenameat2 renameat2_guest=NULL; GuestOpendir dir_open=NULL; GuestReaddir dir_read=NULL; GuestClosedir dir_close=NULL; GuestTelldir dir_tell=NULL; GuestSeekdir dir_seek=NULL; GuestRewinddir dir_rewind=NULL;
     for(size_t i=0;i<n;i++){
         if(!strcmp(symbols[i].symbol,"open")) op=(GuestOpen)symbols[i].func;
         if(!strcmp(symbols[i].symbol,"read")) rd=(GuestRead)symbols[i].func;
@@ -102,6 +103,7 @@ int main(void) {
         if(!strcmp(symbols[i].symbol,"dup")) du=(GuestDup)symbols[i].func;
         if(!strcmp(symbols[i].symbol,"dup2")) du2=(GuestDup2)symbols[i].func;
         if(!strcmp(symbols[i].symbol,"fdatasync")) fdsync=(GuestFdOp)symbols[i].func;
+        if(!strcmp(symbols[i].symbol,"isatty")) isatty_guest=(GuestIsatty)symbols[i].func;
         if(!strcmp(symbols[i].symbol,"fchmod")) fchmod_guest=(GuestFchmod)symbols[i].func;
         if(!strcmp(symbols[i].symbol,"chmod")) chmod_guest=(GuestChmod)symbols[i].func;
         if(!strcmp(symbols[i].symbol,"fchmodat")) fchmodat_guest=(GuestFchmodat)symbols[i].func;
@@ -325,6 +327,10 @@ int main(void) {
     errno = 0;
     if (rdv(vector_fd, NULL, 1) != -1 || errno != EFAULT) return 162;
     if (wrv(vector_fd, NULL, 0) != 0) return 163;
+    errno = 0;
+    if (isatty_guest(vector_fd) != 0 || errno != ENOTTY) return 164;
+    errno = 0;
+    if (isatty_guest(-1) != 0 || errno != EBADF) return 165;
     if (cl(vector_fd) != 0) return 159;
     if(ac("/data/save.bin",F_OK)!=0 || ac("/data/save.bin",R_OK)!=0) return 15;
     char link_target[512] = {0};
