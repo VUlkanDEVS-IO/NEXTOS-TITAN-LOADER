@@ -298,6 +298,27 @@ static int TITAN_GUEST_ABI guest_fsync(int fd) {
     fd_unlock();
     return result;
 }
+static int TITAN_GUEST_ABI guest_fdatasync(int fd) {
+    int result;
+    fd_lock();
+    int host_fd = guest_host_fd_locked(fd);
+    if (host_fd < 0) { fd_unlock(); errno = EBADF; return -1; }
+    result = fdatasync(host_fd);
+    fd_unlock();
+    return result;
+}
+
+static int TITAN_GUEST_ABI guest_fchmod(int fd, mode_t mode) {
+    int result;
+    if (mode & ~07777) { errno = EINVAL; return -1; }
+    fd_lock();
+    int host_fd = guest_host_fd_locked(fd);
+    if (host_fd < 0) { fd_unlock(); errno = EBADF; return -1; }
+    result = fchmod(host_fd, mode & 0777);
+    fd_unlock();
+    return result;
+}
+
 static int TITAN_GUEST_ABI guest_ftruncate(int fd, off_t length) {
     int result;
     fd_lock();
@@ -424,6 +445,8 @@ size_t titan_guest_fs_append_symbols(DynLibFunction *symbols, size_t capacity,
         { (char *)"pwrite64", (uintptr_t)&guest_pwrite },
         { (char *)"fsync", (uintptr_t)&guest_fsync },
         { (char *)"ftruncate", (uintptr_t)&guest_ftruncate },
+        { (char *)"fdatasync", (uintptr_t)&guest_fdatasync },
+        { (char *)"fchmod", (uintptr_t)&guest_fchmod },
         { (char *)"unlink", (uintptr_t)&guest_unlink },
         { (char *)"rmdir", (uintptr_t)&guest_rmdir },
         { (char *)"mkdir", (uintptr_t)&guest_mkdir },
