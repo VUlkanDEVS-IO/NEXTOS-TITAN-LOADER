@@ -372,10 +372,20 @@ int main(void) {
     errno = 0;
     if (mmap_guest(NULL, runtime_page, PROT_READ, MAP_PRIVATE,
                    -1, 0) != MAP_FAILED || errno != EBADF) return 377;
+    errno = 0;
     int memfd_guest = memfd_create_guest("titan-dex-cache",
             MFD_CLOEXEC | MFD_ALLOW_SEALING);
-    if (memfd_guest < 3 || !(fcntl_guest(memfd_guest, F_GETFD) & FD_CLOEXEC))
-        return 353;
+    if (memfd_guest < 3) {
+        fprintf(stderr, "memfd_create failed fd=%d errno=%d\\n", memfd_guest, errno);
+        return 83;
+    }
+    int memfd_descriptor_flags = fcntl_guest(memfd_guest, F_GETFD);
+    if (memfd_descriptor_flags < 0 ||
+        !(memfd_descriptor_flags & FD_CLOEXEC)) {
+        fprintf(stderr, "memfd CLOEXEC check failed flags=%d errno=%d\\n",
+                memfd_descriptor_flags, errno);
+        return 84;
+    }
     if (wr(memfd_guest, "cache", 5) != 5 ||
         sk(memfd_guest, 0, SEEK_SET) != 0) return 354;
     char memfd_data[6] = {0};
