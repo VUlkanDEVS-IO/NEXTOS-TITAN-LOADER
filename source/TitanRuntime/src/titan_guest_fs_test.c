@@ -4,12 +4,16 @@
 #include "titan_platform_imports.h"
 #include <errno.h>
 #include <fcntl.h>
+#include <limits.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
 #include <unistd.h>
 #include <sys/uio.h>
+#ifndef IOV_MAX
+#define IOV_MAX 1024
+#endif
 
 typedef int (TITAN_GUEST_ABI *GuestOpen)(const char *, int, ...);
 typedef ssize_t (TITAN_GUEST_ABI *GuestRead)(int, void *, size_t);
@@ -314,6 +318,13 @@ int main(void) {
         strcmp(vector_left, "vec") != 0 || strcmp(vector_right, "tor") != 0) return 157;
     errno = 0;
     if (rdv(-1, read_vectors, 2) != -1 || errno != EBADF) return 158;
+    errno = 0;
+    if (rdv(vector_fd, read_vectors, -1) != -1 || errno != EINVAL) return 160;
+    errno = 0;
+    if (wrv(vector_fd, write_vectors, IOV_MAX + 1) != -1 || errno != EINVAL) return 161;
+    errno = 0;
+    if (rdv(vector_fd, NULL, 1) != -1 || errno != EFAULT) return 162;
+    if (wrv(vector_fd, NULL, 0) != 0) return 163;
     if (cl(vector_fd) != 0) return 159;
     if(ac("/data/save.bin",F_OK)!=0 || ac("/data/save.bin",R_OK)!=0) return 15;
     char link_target[512] = {0};
