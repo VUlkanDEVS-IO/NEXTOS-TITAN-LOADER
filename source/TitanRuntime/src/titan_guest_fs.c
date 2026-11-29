@@ -472,6 +472,26 @@ static int TITAN_GUEST_ABI guest_inotify_rm_watch(int fd, int watch_descriptor) 
     return result;
 }
 
+static void *TITAN_GUEST_ABI guest_mremap(void *old_address,
+        size_t old_size, size_t new_size, int flags, ...) {
+    int allowed = MREMAP_MAYMOVE | MREMAP_FIXED;
+    if (flags & ~allowed) { errno = EINVAL; return MAP_FAILED; }
+    if ((flags & MREMAP_FIXED) && !(flags & MREMAP_MAYMOVE)) {
+        errno = EINVAL;
+        return MAP_FAILED;
+    }
+    if (flags & MREMAP_FIXED) {
+        void *new_address;
+        va_list ap;
+        va_start(ap, flags);
+        new_address = va_arg(ap, void *);
+        va_end(ap);
+        if (!new_address) { errno = EFAULT; return MAP_FAILED; }
+        return mremap(old_address, old_size, new_size, flags, new_address);
+    }
+    return mremap(old_address, old_size, new_size, flags);
+}
+
 static void *TITAN_GUEST_ABI guest_mmap_common(void *address, size_t length,
         int protection, int flags, int fd, int64_t offset, int page_offset) {
     int host_fd = -1, saved_errno;
@@ -1816,6 +1836,7 @@ size_t titan_guest_fs_append_symbols(DynLibFunction *symbols, size_t capacity,
         { (char *)"getpagesize", (uintptr_t)&guest_getpagesize },
         { (char *)"uname", (uintptr_t)&guest_uname },
         { (char *)"gethostname", (uintptr_t)&guest_gethostname },
+        { (char *)"mremap", (uintptr_t)&guest_mremap },
         { (char *)"mmap", (uintptr_t)&guest_mmap },
         { (char *)"mmap64", (uintptr_t)&guest_mmap64 },
         { (char *)"mmap2", (uintptr_t)&guest_mmap2 },
