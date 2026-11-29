@@ -101,7 +101,7 @@ int main(void) {
             return 1;
         }
         release(env, value, chars);
-        if (make(env, NULL, 1) != NULL || make(env, sample, -1) != NULL) {
+        if (make(env, NULL, 1) != NULL || make(env, sample, -1) != NULL ||\n            ((int32_t (TITAN_GUEST_ABI *)(TitanJNIEnv *, TitanJString))(uintptr_t)(*env)->slots[TITAN_JNI_SLOT_GET_STRING_UTF_LENGTH])(env, value) != -1) {
             fputs("JNI UTF-16 invalid-input test failed\n", stderr);
             return 1;
         }
