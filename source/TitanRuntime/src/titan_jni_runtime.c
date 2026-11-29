@@ -1,5 +1,6 @@
 #define _GNU_SOURCE
 #include "titan_jni_runtime.h"
+#include "titan_abi_bridge.h"
 
 #include <limits.h>
 #include <stdio.h>
@@ -76,11 +77,11 @@ static struct TitanJObjectRef *as_object(TitanJObject object) {
     return ref;
 }
 
-static int32_t jni_get_version(TitanJNIEnv *env) {
+static int32_t TITAN_GUEST_ABI jni_get_version(TitanJNIEnv *env) {
     return valid_env(env) ? TITAN_JNI_VERSION_1_6 : 0;
 }
 
-static TitanJClass jni_find_class(TitanJNIEnv *env, const char *name) {
+static TitanJClass TITAN_GUEST_ABI jni_find_class(TitanJNIEnv *env, const char *name) {
     if (!valid_env(env) || !name || !name[0]) return NULL;
     for (size_t i = 0; i < sizeof(g_classes) / sizeof(g_classes[0]); ++i) {
         if (strcmp(name, g_classes[i].value.class_name) == 0)
@@ -90,7 +91,7 @@ static TitanJClass jni_find_class(TitanJNIEnv *env, const char *name) {
     return NULL;
 }
 
-static TitanJObject jni_new_global_ref(TitanJNIEnv *env, TitanJObject object) {
+static TitanJObject TITAN_GUEST_ABI jni_new_global_ref(TitanJNIEnv *env, TitanJObject object) {
     struct TitanJObjectRef *ref;
     if (!valid_env(env) || !(ref = as_object(object))) return NULL;
     __atomic_add_fetch(&ref->refs, 1u, __ATOMIC_RELAXED);
@@ -115,29 +116,29 @@ static void release_ref(TitanJObject object) {
     }
 }
 
-static void jni_delete_global_ref(TitanJNIEnv *env, TitanJObject object) {
+static void TITAN_GUEST_ABI jni_delete_global_ref(TitanJNIEnv *env, TitanJObject object) {
     if (valid_env(env)) release_ref(object);
 }
 
-static void jni_delete_local_ref(TitanJNIEnv *env, TitanJObject object) {
+static void TITAN_GUEST_ABI jni_delete_local_ref(TitanJNIEnv *env, TitanJObject object) {
     if (valid_env(env)) release_ref(object);
 }
 
-static TitanJObject jni_new_local_ref(TitanJNIEnv *env, TitanJObject object) {
+static TitanJObject TITAN_GUEST_ABI jni_new_local_ref(TitanJNIEnv *env, TitanJObject object) {
     struct TitanJObjectRef *ref;
     if (!valid_env(env) || !(ref = as_object(object))) return NULL;
     __atomic_add_fetch(&ref->refs, 1u, __ATOMIC_RELAXED);
     return object;
 }
 
-static TitanJBoolean jni_is_same_object(TitanJNIEnv *env,
+static TitanJBoolean TITAN_GUEST_ABI jni_is_same_object(TitanJNIEnv *env,
                                          TitanJObject first,
                                          TitanJObject second) {
     if (!valid_env(env)) return 0;
     return (TitanJBoolean)(first == second);
 }
 
-static int32_t jni_get_array_length(TitanJNIEnv *env, TitanJObject array) {
+static int32_t TITAN_GUEST_ABI jni_get_array_length(TitanJNIEnv *env, TitanJObject array) {
     struct TitanJObjectRef *ref;
     if (!valid_env(env) || !(ref = as_object(array)) ||
         ref->kind != TITAN_JNI_OBJECT_BYTE_ARRAY)
@@ -145,7 +146,7 @@ static int32_t jni_get_array_length(TitanJNIEnv *env, TitanJObject array) {
     return ref->value.bytes.length;
 }
 
-static int8_t *jni_get_byte_array_elements(TitanJNIEnv *env,
+static int8_t *TITAN_GUEST_ABI jni_get_byte_array_elements(TitanJNIEnv *env,
                                             TitanJByteArray array,
                                             TitanJBoolean *is_copy) {
     struct TitanJObjectRef *ref;
@@ -156,7 +157,7 @@ static int8_t *jni_get_byte_array_elements(TitanJNIEnv *env,
     return ref->value.bytes.data;
 }
 
-static void jni_release_byte_array_elements(TitanJNIEnv *env,
+static void TITAN_GUEST_ABI jni_release_byte_array_elements(TitanJNIEnv *env,
                                              TitanJByteArray array,
                                              int8_t *elements,
                                              TitanJInt mode) {
@@ -170,22 +171,22 @@ static void jni_release_byte_array_elements(TitanJNIEnv *env,
     /* GetByteArrayElements returns the array's pinned storage, so no copy back. */
 }
 
-static int32_t vm_destroy(TitanJavaVM *vm) {
+static int32_t TITAN_GUEST_ABI vm_destroy(TitanJavaVM *vm) {
     return valid_vm(vm) ? TITAN_JNI_OK : TITAN_JNI_ERR;
 }
 
-static int32_t vm_attach(TitanJavaVM *vm, void **out_env, void *args) {
+static int32_t TITAN_GUEST_ABI vm_attach(TitanJavaVM *vm, void **out_env, void *args) {
     (void)args;
     if (!valid_vm(vm) || !out_env) return TITAN_JNI_ERR;
     *out_env = &g_env_handle;
     return TITAN_JNI_OK;
 }
 
-static int32_t vm_detach(TitanJavaVM *vm) {
+static int32_t TITAN_GUEST_ABI vm_detach(TitanJavaVM *vm) {
     return valid_vm(vm) ? TITAN_JNI_OK : TITAN_JNI_ERR;
 }
 
-static int32_t vm_get_env(TitanJavaVM *vm, void **out_env, int32_t version) {
+static int32_t TITAN_GUEST_ABI vm_get_env(TitanJavaVM *vm, void **out_env, int32_t version) {
     if (!valid_vm(vm) || !out_env) return TITAN_JNI_ERR;
     if (version != 0x00010001 && version != 0x00010002 &&
         version != 0x00010004 && version != TITAN_JNI_VERSION_1_6)
@@ -259,13 +260,13 @@ TitanJByteArray titan_jni_runtime_new_byte_array(int32_t length) {
 }
 
 int titan_jni_runtime_selftest(void) {
-    typedef int32_t (*GetEnvFn)(TitanJavaVM *, void **, int32_t);
-    typedef TitanJClass (*FindClassFn)(TitanJNIEnv *, const char *);
-    typedef TitanJObject (*NewGlobalRefFn)(TitanJNIEnv *, TitanJObject);
-    typedef int32_t (*GetArrayLengthFn)(TitanJNIEnv *, TitanJObject);
-    typedef int8_t *(*GetByteArrayElementsFn)(TitanJNIEnv *, TitanJByteArray,
+    typedef int32_t (TITAN_GUEST_ABI *GetEnvFn)(TitanJavaVM *, void **, int32_t);
+    typedef TitanJClass (TITAN_GUEST_ABI *FindClassFn)(TitanJNIEnv *, const char *);
+    typedef TitanJObject (TITAN_GUEST_ABI *NewGlobalRefFn)(TitanJNIEnv *, TitanJObject);
+    typedef int32_t (TITAN_GUEST_ABI *GetArrayLengthFn)(TitanJNIEnv *, TitanJObject);
+    typedef int8_t *(TITAN_GUEST_ABI *GetByteArrayElementsFn)(TitanJNIEnv *, TitanJByteArray,
                                                TitanJBoolean *);
-    typedef void (*ReleaseByteArrayElementsFn)(TitanJNIEnv *, TitanJByteArray,
+    typedef void (TITAN_GUEST_ABI *ReleaseByteArrayElementsFn)(TitanJNIEnv *, TitanJByteArray,
                                                 int8_t *, TitanJInt);
     TitanJavaVM *vm = titan_jni_runtime_vm();
     void *env_out = NULL;
