@@ -8,6 +8,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <stdatomic.h>
+#include <time.h>
 
 #define GUEST_MUTEX_MAX 64
 #define GUEST_COND_MAX 64
@@ -179,6 +180,14 @@ static int TITAN_GUEST_ABI guest_cond_wait(void *cond,void *mutex) {
     registry_lock(); CondEntry *c=cond_entry(cond,1); MutexEntry *m=mutex_entry(mutex,1); registry_unlock();
     return (!c||!m)?ENOMEM:pthread_cond_wait(&c->host,&m->host);
 }
+static int TITAN_GUEST_ABI guest_cond_timedwait(void *cond, void *mutex, const struct timespec *deadline) {
+    if(!cond||!mutex||!deadline)return EINVAL;
+    registry_lock();
+    CondEntry *c=cond_entry(cond,1);
+    MutexEntry *m=mutex_entry(mutex,1);
+    registry_unlock();
+    return (!c||!m)?ENOMEM:pthread_cond_timedwait(&c->host,&m->host,deadline);
+}
 static int TITAN_GUEST_ABI guest_cond_signal(void *cond) {
     if(!cond)return EINVAL;
     registry_lock(); CondEntry *e=cond_entry(cond,1); registry_unlock();
@@ -257,6 +266,7 @@ static DynLibFunction g_symbols[] = {
     PENTRY("pthread_cond_init",guest_cond_init),
     PENTRY("pthread_cond_destroy",guest_cond_destroy),
     PENTRY("pthread_cond_wait",guest_cond_wait),
+    PENTRY("pthread_cond_timedwait",guest_cond_timedwait),
     PENTRY("pthread_cond_signal",guest_cond_signal),
     PENTRY("pthread_cond_broadcast",guest_cond_broadcast),
     PENTRY("pthread_once",guest_pthread_once),
