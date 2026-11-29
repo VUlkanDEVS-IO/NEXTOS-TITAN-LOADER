@@ -1,0 +1,73 @@
+#include "titan_guest_pthread.h"
+#include "titan_platform_imports.h"
+#include "titan_abi_bridge.h"
+#include <stdatomic.h>
+#include <stdint.h>
+#include <stdio.h>
+#include <string.h>
+
+typedef int (TITAN_GUEST_ABI *MutexFn)(void *);
+typedef int (TITAN_GUEST_ABI *CondFn)(void *);
+typedef int (TITAN_GUEST_ABI *CondWaitFn)(void *,void *);
+typedef int (TITAN_GUEST_ABI *CreateFn)(uint32_t *,const void *,void *(TITAN_GUEST_ABI *)(void *),void *);
+typedef int (TITAN_GUEST_ABI *JoinFn)(uint32_t,void **);
+typedef int (TITAN_GUEST_ABI *OnceFn)(void *,void (TITAN_GUEST_ABI *)(void));
+typedef int (TITAN_GUEST_ABI *KeyCreateFn)(uint32_t *,void (TITAN_GUEST_ABI *)(void *));
+typedef int (TITAN_GUEST_ABI *SetSpecificFn)(uint32_t,const void *);
+typedef void *(TITAN_GUEST_ABI *GetSpecificFn)(uint32_t);
+typedef int (TITAN_GUEST_ABI *KeyDeleteFn)(uint32_t);
+typedef uint32_t (TITAN_GUEST_ABI *SelfFn)(void);
+static MutexFn mlock_fn,munlock_fn,minit_fn,mdestroy_fn;
+static CondFn cinit_fn,csignal_fn,cdestroy_fn;
+static CondWaitFn cwait_fn;
+static CreateFn create_fn;
+static JoinFn join_fn;
+static OnceFn once_fn;
+static KeyCreateFn key_create_fn;
+static SetSpecificFn setspecific_fn;
+static GetSpecificFn getspecific_fn;
+static KeyDeleteFn key_delete_fn;
+static SelfFn self_fn;
+static unsigned char guest_mutex[64],guest_cond[64],guest_once[64];
+static atomic_int ready,once_count,destructor_count;
+static uint32_t tls_key;
+static void TITAN_GUEST_ABI tls_destructor(void *p){if(p==(void *)(uintptr_t)0x1234)atomic_fetch_add(&destructor_count,1);}
+static void TITAN_GUEST_ABI once_callback(void){atomic_fetch_add(&once_count,1);}
+static void *TITAN_GUEST_ABI worker(void *unused){
+    (void)unused;
+    if(!self_fn())return (void *)1;
+    if(setspecific_fn(tls_key,(void *)(uintptr_t)0x1234)!=0)return (void *)2;
+    if(mlock_fn(guest_mutex)!=0)return (void *)3;
+    atomic_store(&ready,1);
+    csignal_fn(guest_cond);
+    munlock_fn(guest_mutex);
+    return (void *)(uintptr_t)0x55;
+}
+#define FIND(name,var,type) do{for(size_t i=0;i<n;i++)if(!strcmp(s[i].symbol,name))var=(type)s[i].func;}while(0)
+int main(void){
+    size_t n=0;DynLibFunction *s=titan_platform_base_symbols(&n);
+    FIND("pthread_mutex_init",minit_fn,MutexFn); FIND("pthread_mutex_destroy",mdestroy_fn,MutexFn);
+    FIND("pthread_mutex_lock",mlock_fn,MutexFn); FIND("pthread_mutex_unlock",munlock_fn,MutexFn);
+    FIND("pthread_cond_init",cinit_fn,CondFn); FIND("pthread_cond_signal",csignal_fn,CondFn);
+    FIND("pthread_cond_destroy",cdestroy_fn,CondFn); FIND("pthread_cond_wait",cwait_fn,CondWaitFn);
+    FIND("pthread_create",create_fn,CreateFn); FIND("pthread_join",join_fn,JoinFn);
+    FIND("pthread_once",once_fn,OnceFn); FIND("pthread_key_create",key_create_fn,KeyCreateFn);
+    FIND("pthread_setspecific",setspecific_fn,SetSpecificFn); FIND("pthread_getspecific",getspecific_fn,GetSpecificFn);
+    FIND("pthread_key_delete",key_delete_fn,KeyDeleteFn); FIND("pthread_self",self_fn,SelfFn);
+    if(!minit_fn||!mdestroy_fn||!mlock_fn||!munlock_fn||!cinit_fn||!csignal_fn||!cdestroy_fn||!cwait_fn||!create_fn||!join_fn||!once_fn||!key_create_fn||!setspecific_fn||!getspecific_fn||!key_delete_fn||!self_fn)return 1;
+    if(minit_fn(guest_mutex)||cinit_fn(guest_cond))return 2;
+    if(mlock_fn(guest_mutex))return 3;
+    uint32_t ignored=0;if(create_fn(&ignored,(void *)1,worker,NULL)==0)return 4;
+    if(key_create_fn(&tls_key,tls_destructor))return 5;
+    uint32_t tid=0;if(create_fn(&tid,NULL,worker,NULL)||!tid)return 6;
+    while(!atomic_load(&ready))if(cwait_fn(guest_cond,guest_mutex))return 7;
+    if(munlock_fn(guest_mutex))return 8;
+    void *result=NULL;if(join_fn(tid,&result)||result!=(void *)(uintptr_t)0x55)return 9;
+    if(atomic_load(&destructor_count)!=1)return 10;
+    if(once_fn(guest_once,once_callback)||once_fn(guest_once,once_callback)||atomic_load(&once_count)!=1)return 11;
+    if(key_delete_fn(tls_key))return 12;
+    if(mdestroy_fn(guest_mutex)||cdestroy_fn(guest_cond))return 13;
+    titan_guest_pthread_reset();
+    puts("Titan Bionic pthread/TLS guest-PCS test: PASS");
+    return 0;
+}
