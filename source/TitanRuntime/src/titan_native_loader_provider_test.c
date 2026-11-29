@@ -2,11 +2,16 @@
 #include "titan_native_loader.h"
 #include "titan_platform_imports.h"
 #include <elf.h>
+#include <dlfcn.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
 
+typedef void *(TITAN_GUEST_ABI *GuestDlopen)(const char *, int);
+typedef void *(TITAN_GUEST_ABI *GuestDlsym)(void *, const char *);
+typedef int (TITAN_GUEST_ABI *GuestDlclose)(void *);
+typedef char *(TITAN_GUEST_ABI *GuestDlerror)(void);
 static int g_constructor_calls;
 static int g_so_load_calls;
 int so_load(const char *filename, void *base, size_t max_size) {
@@ -81,6 +86,28 @@ int main(void) {
             strcmp(loader.modules[i].soname, expected[i]) != 0) return 5;
     }
     if (g_constructor_calls != 0) return 6;
+    {
+        size_t count = 0;
+        DynLibFunction *symbols = titan_platform_base_symbols(&count);
+        GuestDlopen open_fn = NULL; GuestDlsym sym_fn = NULL;
+        GuestDlclose close_fn = NULL; GuestDlerror error_fn = NULL;
+        for (size_t i = 0; i < count; ++i) {
+            if (!strcmp(symbols[i].symbol, "dlopen")) open_fn = (GuestDlopen)symbols[i].func;
+            if (!strcmp(symbols[i].symbol, "dlsym")) sym_fn = (GuestDlsym)symbols[i].func;
+            if (!strcmp(symbols[i].symbol, "dlclose")) close_fn = (GuestDlclose)symbols[i].func;
+            if (!strcmp(symbols[i].symbol, "dlerror")) error_fn = (GuestDlerror)symbols[i].func;
+        }
+        if (!open_fn || !sym_fn || !close_fn || !error_fn) return 10;
+        void *handle = open_fn("libc++_shared.so", RTLD_NOW);
+        if (!handle) return 11;
+        if (!sym_fn(handle, "memcpy")) return 12;
+        if (sym_fn(handle, "symbol_that_does_not_exist")) return 13;
+        if (!error_fn()) return 14;
+        if (error_fn() != NULL) return 15;
+        if (close_fn(handle) != 0) return 16;
+        if (open_fn("libnot-loaded.so", RTLD_NOW) != NULL) return 17;
+        if (!error_fn()) return 18;
+    }
     titan_native_loader_dispose(&loader);
     {
         char bad_path[512];
