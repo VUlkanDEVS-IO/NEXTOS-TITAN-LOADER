@@ -653,7 +653,7 @@
     }
   },
   "art_runtime_preflight": {
-    "status": "strict_arm32_elf_and_framework_archive_preflight_implemented_ci_validation_pending",
+    "status": "strict_arm32_elf_and_framework_archive_preflight_host_and_armhf_qemu_ci_passed_not_device_tested",
     "source": "source/TitanRuntime/src/titan_art_runtime.c",
     "api": "titan_art_runtime_probe",
     "checks": [
@@ -671,9 +671,10 @@
       "No app_process32 guest process launch"
     ],
     "validation": {
-      "host_test": "pending_for_strict_validator",
-      "armhf_qemu_test": "pending_for_strict_validator",
-      "device_test": "not_tested"
+      "host_test": "pass",
+      "armhf_qemu_test": "pass",
+      "device_test": "not_tested",
+      "ci_run": 46300914424
     }
   }
 }
