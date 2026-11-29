@@ -395,6 +395,16 @@
         "pthread_getspecific",
         "pthread_cond_timedwait",
         "pthread_mutex_timedlock"
+      ],
+      "libc_identity_clock_scheduler": [
+        "getuid",
+        "getgid",
+        "geteuid",
+        "getegid",
+        "clock_gettime",
+        "gettimeofday",
+        "nanosleep",
+        "sched_yield"
       ]
     },
     "intentionally_unresolved": [
@@ -599,6 +609,53 @@
       "FindClass returns static class descriptors rather than class-loader-backed local objects",
       "no JNI local-reference frame allocation through ART or garbage collector integration",
       "fixed bounded registry; no dynamically allocated local-reference table"
+    ],
+    "validation": {
+      "host_test": "pending",
+      "armhf_qemu_test": "pending",
+      "device_test": "not_tested"
+    }
+  },
+  "jni_object_class_checks": {
+    "status": "implemented_host_and_armhf_qemu_ci_pending",
+    "functions": [
+      "FindClass for java/lang/Class and byte[] descriptors",
+      "GetObjectClass",
+      "IsInstanceOf"
+    ],
+    "behavior": [
+      "GetObjectClass resolves supported opaque object kinds: class, String and byte[]",
+      "IsInstanceOf supports exact supported types and java/lang/Object",
+      "JNI null object IsInstanceOf behavior returns true"
+    ],
+    "limitations": [
+      "Only built-in static class descriptors are supported",
+      "No class loader, inheritance graph, arbitrary Java objects, reflection or ART integration"
+    ],
+    "validation": {
+      "host_test": "pending",
+      "armhf_qemu_test": "pending",
+      "device_test": "not_tested"
+    }
+  },
+  "art_runtime_preflight": {
+    "status": "implemented_preflight_only_ci_pending",
+    "source": "source/TitanRuntime/src/titan_art_runtime.c",
+    "api": "titan_art_runtime_probe",
+    "checks": [
+      "system/bin/app_process32",
+      "system/bin/linker",
+      "system/lib/libart.so",
+      "system/lib/libc.so",
+      "system/lib/libandroid_runtime.so",
+      "system/framework/core-oj.jar",
+      "system/framework/framework.jar"
+    ],
+    "limitations": [
+      "Preflight only; does not execute ART or load DEX",
+      "File presence does not prove ABI/dependency closure or successful bootstrap",
+      "No Android system image or ART is bundled",
+      "No app_process32 guest process launch, Binder or Android framework services"
     ],
     "validation": {
       "host_test": "pending",
