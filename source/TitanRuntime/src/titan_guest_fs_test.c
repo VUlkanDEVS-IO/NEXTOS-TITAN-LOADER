@@ -56,6 +56,13 @@ typedef int (TITAN_GUEST_ABI *GuestInotifyInit)(void);
 typedef int (TITAN_GUEST_ABI *GuestInotifyInit1)(int);
 typedef int (TITAN_GUEST_ABI *GuestInotifyAddWatch)(int, const char *, uint32_t);
 typedef int (TITAN_GUEST_ABI *GuestInotifyRmWatch)(int, int);
+typedef void *(TITAN_GUEST_ABI *GuestMmap)(void *, size_t, int, int, int, int32_t);
+typedef void *(TITAN_GUEST_ABI *GuestMmap64)(void *, size_t, int, int, int, int64_t);
+typedef void *(TITAN_GUEST_ABI *GuestMmap2)(void *, size_t, int, int, int, uint32_t);
+typedef int (TITAN_GUEST_ABI *GuestMunmap)(void *, size_t);
+typedef int (TITAN_GUEST_ABI *GuestMprotect)(void *, size_t, int);
+typedef int (TITAN_GUEST_ABI *GuestMsync)(void *, size_t, int);
+typedef int (TITAN_GUEST_ABI *GuestMadvise)(void *, size_t, int);
 typedef int (TITAN_GUEST_ABI *GuestSocket)(int, int, int);
 typedef int (TITAN_GUEST_ABI *GuestBind)(int, const struct sockaddr *, socklen_t);
 typedef int (TITAN_GUEST_ABI *GuestConnect)(int, const struct sockaddr *, socklen_t);
@@ -147,7 +154,7 @@ int main(void) {
     size_t n=0; DynLibFunction *symbols=titan_platform_base_symbols(&n);
     if(n < 18) return 6;
     GuestOpen op=NULL; GuestRead rd=NULL; GuestWrite wr=NULL; GuestReadv rdv=NULL; GuestWritev wrv=NULL;
-    GuestClose cl=NULL; GuestPipe pipe_guest=NULL; GuestPipe2 pipe2_guest=NULL; GuestPoll poll_guest=NULL; GuestSocketpair socketpair_guest=NULL; GuestMemfdCreate memfd_create_guest=NULL; GuestEpollCreate epoll_create_guest=NULL; GuestEpollCreate1 epoll_create1_guest=NULL; GuestEpollCtl epoll_ctl_guest=NULL; GuestEpollWait epoll_wait_guest=NULL; GuestTimerfdCreate timerfd_create_guest=NULL; GuestTimerfdSettime timerfd_settime_guest=NULL; GuestTimerfdGettime timerfd_gettime_guest=NULL; GuestInotifyInit inotify_init_guest=NULL; GuestInotifyInit1 inotify_init1_guest=NULL; GuestInotifyAddWatch inotify_add_watch_guest=NULL; GuestInotifyRmWatch inotify_rm_watch_guest=NULL; GuestEventfd eventfd_guest=NULL; GuestSocket socket_guest=NULL; GuestBind bind_guest=NULL; GuestConnect connect_guest=NULL; GuestSend send_guest=NULL; GuestRecv recv_guest=NULL; GuestSendto sendto_guest=NULL; GuestRecvfrom recvfrom_guest=NULL; GuestSendmsg sendmsg_guest=NULL; GuestRecvmsg recvmsg_guest=NULL; GuestListen listen_guest=NULL; GuestAccept accept_guest=NULL; GuestAccept4 accept4_guest=NULL; GuestSocketName getsockname_guest=NULL; GuestSocketName getpeername_guest=NULL; GuestSetSockOpt setsockopt_guest=NULL; GuestGetSockOpt getsockopt_guest=NULL; GuestShutdown shutdown_guest=NULL; GuestGetAddrInfo getaddrinfo_guest=NULL; GuestFreeAddrInfo freeaddrinfo_guest=NULL; GuestGetNameInfo getnameinfo_guest=NULL; GuestGaiStrerror gai_strerror_guest=NULL; GuestGetRandom getrandom_guest=NULL; GuestUname uname_guest=NULL; GuestGetHostname gethostname_guest=NULL; GuestGetIfAddrs getifaddrs_guest=NULL; GuestFreeIfAddrs freeifaddrs_guest=NULL; GuestIfNameToIndex if_nametoindex_guest=NULL; GuestIfIndexToName if_indextoname_guest=NULL; GuestInetPton inet_pton_guest=NULL; GuestInetNtop inet_ntop_guest=NULL; GuestFaccessat faccessat_guest=NULL; GuestReadlink readlink_guest=NULL; GuestReadlinkat readlinkat_guest=NULL; GuestSymlink symlink_guest=NULL; GuestSymlinkat symlinkat_guest=NULL; GuestFcntl fcntl_guest=NULL; GuestSeek sk=NULL; GuestAccess ac=NULL;
+    GuestClose cl=NULL; GuestPipe pipe_guest=NULL; GuestPipe2 pipe2_guest=NULL; GuestPoll poll_guest=NULL; GuestSocketpair socketpair_guest=NULL; GuestMemfdCreate memfd_create_guest=NULL; GuestEpollCreate epoll_create_guest=NULL; GuestEpollCreate1 epoll_create1_guest=NULL; GuestEpollCtl epoll_ctl_guest=NULL; GuestEpollWait epoll_wait_guest=NULL; GuestTimerfdCreate timerfd_create_guest=NULL; GuestTimerfdSettime timerfd_settime_guest=NULL; GuestTimerfdGettime timerfd_gettime_guest=NULL; GuestInotifyInit inotify_init_guest=NULL; GuestInotifyInit1 inotify_init1_guest=NULL; GuestInotifyAddWatch inotify_add_watch_guest=NULL; GuestInotifyRmWatch inotify_rm_watch_guest=NULL; GuestMmap mmap_guest=NULL; GuestMmap64 mmap64_guest=NULL; GuestMmap2 mmap2_guest=NULL; GuestMunmap munmap_guest=NULL; GuestMprotect mprotect_guest=NULL; GuestMsync msync_guest=NULL; GuestMadvise madvise_guest=NULL; GuestEventfd eventfd_guest=NULL; GuestSocket socket_guest=NULL; GuestBind bind_guest=NULL; GuestConnect connect_guest=NULL; GuestSend send_guest=NULL; GuestRecv recv_guest=NULL; GuestSendto sendto_guest=NULL; GuestRecvfrom recvfrom_guest=NULL; GuestSendmsg sendmsg_guest=NULL; GuestRecvmsg recvmsg_guest=NULL; GuestListen listen_guest=NULL; GuestAccept accept_guest=NULL; GuestAccept4 accept4_guest=NULL; GuestSocketName getsockname_guest=NULL; GuestSocketName getpeername_guest=NULL; GuestSetSockOpt setsockopt_guest=NULL; GuestGetSockOpt getsockopt_guest=NULL; GuestShutdown shutdown_guest=NULL; GuestGetAddrInfo getaddrinfo_guest=NULL; GuestFreeAddrInfo freeaddrinfo_guest=NULL; GuestGetNameInfo getnameinfo_guest=NULL; GuestGaiStrerror gai_strerror_guest=NULL; GuestGetRandom getrandom_guest=NULL; GuestUname uname_guest=NULL; GuestGetHostname gethostname_guest=NULL; GuestGetIfAddrs getifaddrs_guest=NULL; GuestFreeIfAddrs freeifaddrs_guest=NULL; GuestIfNameToIndex if_nametoindex_guest=NULL; GuestIfIndexToName if_indextoname_guest=NULL; GuestInetPton inet_pton_guest=NULL; GuestInetNtop inet_ntop_guest=NULL; GuestFaccessat faccessat_guest=NULL; GuestReadlink readlink_guest=NULL; GuestReadlinkat readlinkat_guest=NULL; GuestSymlink symlink_guest=NULL; GuestSymlinkat symlinkat_guest=NULL; GuestFcntl fcntl_guest=NULL; GuestSeek sk=NULL; GuestAccess ac=NULL;
     GuestPread pr=NULL; GuestPwrite pw=NULL; GuestDup du=NULL; GuestDup2 du2=NULL; GuestFdOp fdsync=NULL; GuestFdOp fsync_guest=NULL; GuestFlock flock_guest=NULL; GuestIoctl ioctl_guest=NULL; GuestIsatty isatty_guest=NULL; GuestFchmod fchmod_guest=NULL; GuestChmod chmod_guest=NULL; GuestFchmodat fchmodat_guest=NULL; GuestStat stat_guest=NULL; GuestFstatat fstatat_guest=NULL; GuestFstat fstat_guest=NULL; GuestTruncate truncate_guest=NULL; GuestTruncate64 truncate64_guest=NULL; GuestFtruncate ftruncate_guest=NULL; GuestFtruncate64 ftruncate64_guest=NULL; GuestPathOp unlink_guest=NULL; GuestPathOp rmdir_guest=NULL; GuestMkdir mkdir_guest=NULL; GuestRename rename_guest=NULL; GuestMkdirat mkdirat_guest=NULL; GuestUnlinkat unlinkat_guest=NULL; GuestRenameat renameat_guest=NULL; GuestLink link_guest=NULL; GuestLinkat linkat_guest=NULL; GuestRenameat2 renameat2_guest=NULL; GuestOpendir dir_open=NULL; GuestReaddir dir_read=NULL; GuestClosedir dir_close=NULL; GuestTelldir dir_tell=NULL; GuestSeekdir dir_seek=NULL; GuestRewinddir dir_rewind=NULL;
     for(size_t i=0;i<n;i++){
         if(!strcmp(symbols[i].symbol,"open")) op=(GuestOpen)symbols[i].func;
@@ -168,6 +175,13 @@ int main(void) {
         if(!strcmp(symbols[i].symbol,"timerfd_create")) timerfd_create_guest=(GuestTimerfdCreate)symbols[i].func;
         if(!strcmp(symbols[i].symbol,"timerfd_settime")) timerfd_settime_guest=(GuestTimerfdSettime)symbols[i].func;
         if(!strcmp(symbols[i].symbol,"timerfd_gettime")) timerfd_gettime_guest=(GuestTimerfdGettime)symbols[i].func;
+        if(!strcmp(symbols[i].symbol,"mmap")) mmap_guest=(GuestMmap)symbols[i].func;
+        if(!strcmp(symbols[i].symbol,"mmap64")) mmap64_guest=(GuestMmap64)symbols[i].func;
+        if(!strcmp(symbols[i].symbol,"mmap2")) mmap2_guest=(GuestMmap2)symbols[i].func;
+        if(!strcmp(symbols[i].symbol,"munmap")) munmap_guest=(GuestMunmap)symbols[i].func;
+        if(!strcmp(symbols[i].symbol,"mprotect")) mprotect_guest=(GuestMprotect)symbols[i].func;
+        if(!strcmp(symbols[i].symbol,"msync")) msync_guest=(GuestMsync)symbols[i].func;
+        if(!strcmp(symbols[i].symbol,"madvise")) madvise_guest=(GuestMadvise)symbols[i].func;
         if(!strcmp(symbols[i].symbol,"inotify_init")) inotify_init_guest=(GuestInotifyInit)symbols[i].func;
         if(!strcmp(symbols[i].symbol,"inotify_init1")) inotify_init1_guest=(GuestInotifyInit1)symbols[i].func;
         if(!strcmp(symbols[i].symbol,"inotify_add_watch")) inotify_add_watch_guest=(GuestInotifyAddWatch)symbols[i].func;
@@ -247,7 +261,7 @@ int main(void) {
         if(!strcmp(symbols[i].symbol,"seekdir")) dir_seek=(GuestSeekdir)symbols[i].func;
         if(!strcmp(symbols[i].symbol,"rewinddir")) dir_rewind=(GuestRewinddir)symbols[i].func;
     }
-    if(!op||!rd||!wr||!rdv||!wrv||!cl||!pipe_guest||!pipe2_guest||!poll_guest||!socketpair_guest||!memfd_create_guest||!epoll_create_guest||!epoll_create1_guest||!epoll_ctl_guest||!epoll_wait_guest||!timerfd_create_guest||!timerfd_settime_guest||!timerfd_gettime_guest||!inotify_init_guest||!inotify_init1_guest||!inotify_add_watch_guest||!inotify_rm_watch_guest||!eventfd_guest||!socket_guest||!bind_guest||!connect_guest||!send_guest||!recv_guest||!sendto_guest||!recvfrom_guest||!sendmsg_guest||!recvmsg_guest||!listen_guest||!accept_guest||!accept4_guest||!getsockname_guest||!getpeername_guest||!setsockopt_guest||!getsockopt_guest||!shutdown_guest||!getaddrinfo_guest||!freeaddrinfo_guest||!getnameinfo_guest||!gai_strerror_guest||!getrandom_guest||!uname_guest||!gethostname_guest||!getifaddrs_guest||!freeifaddrs_guest||!if_nametoindex_guest||!if_indextoname_guest||!inet_pton_guest||!inet_ntop_guest||!faccessat_guest||!readlink_guest||!readlinkat_guest||!symlink_guest||!symlinkat_guest||!fcntl_guest||!sk||!ac||!pr||!pw||!du||!du2||!fdsync||!fsync_guest||!flock_guest||!ioctl_guest||!fchmod_guest||!chmod_guest||!fchmodat_guest||!stat_guest||!fstatat_guest||!fstat_guest||!truncate_guest||!truncate64_guest||!ftruncate_guest||!ftruncate64_guest||!unlink_guest||!rmdir_guest||!mkdir_guest||!rename_guest||!mkdirat_guest||!unlinkat_guest||!renameat_guest||!link_guest||!linkat_guest||!renameat2_guest||!dir_open||!dir_read||!dir_close||!dir_tell||!dir_seek||!dir_rewind) return 7;
+    if(!op||!rd||!wr||!rdv||!wrv||!cl||!pipe_guest||!pipe2_guest||!poll_guest||!socketpair_guest||!memfd_create_guest||!epoll_create_guest||!epoll_create1_guest||!epoll_ctl_guest||!epoll_wait_guest||!timerfd_create_guest||!timerfd_settime_guest||!timerfd_gettime_guest||!inotify_init_guest||!inotify_init1_guest||!inotify_add_watch_guest||!inotify_rm_watch_guest||!mmap_guest||!mmap64_guest||!mmap2_guest||!munmap_guest||!mprotect_guest||!msync_guest||!madvise_guest||!eventfd_guest||!socket_guest||!bind_guest||!connect_guest||!send_guest||!recv_guest||!sendto_guest||!recvfrom_guest||!sendmsg_guest||!recvmsg_guest||!listen_guest||!accept_guest||!accept4_guest||!getsockname_guest||!getpeername_guest||!setsockopt_guest||!getsockopt_guest||!shutdown_guest||!getaddrinfo_guest||!freeaddrinfo_guest||!getnameinfo_guest||!gai_strerror_guest||!getrandom_guest||!uname_guest||!gethostname_guest||!getifaddrs_guest||!freeifaddrs_guest||!if_nametoindex_guest||!if_indextoname_guest||!inet_pton_guest||!inet_ntop_guest||!faccessat_guest||!readlink_guest||!readlinkat_guest||!symlink_guest||!symlinkat_guest||!fcntl_guest||!sk||!ac||!pr||!pw||!du||!du2||!fdsync||!fsync_guest||!flock_guest||!ioctl_guest||!fchmod_guest||!chmod_guest||!fchmodat_guest||!stat_guest||!fstatat_guest||!fstat_guest||!truncate_guest||!truncate64_guest||!ftruncate_guest||!ftruncate64_guest||!unlink_guest||!rmdir_guest||!mkdir_guest||!rename_guest||!mkdirat_guest||!unlinkat_guest||!renameat_guest||!link_guest||!linkat_guest||!renameat2_guest||!dir_open||!dir_read||!dir_close||!dir_tell||!dir_seek||!dir_rewind) return 7;
     TitanAndroidStat32 guest_st;
     int fd=op("/data/save.bin",O_CREAT|O_RDWR|O_TRUNC,(mode_t)0600);
     if(fd<3||titan_guest_fs_virtual_fd_count()!=1) return 8;
@@ -304,6 +318,62 @@ int main(void) {
     errno = 0;
     int standard_fdatasync_result = fdsync(1);
     if (standard_fdatasync_result == -1 && errno == EBADF) return 179;
+    long runtime_page_size = sysconf(_SC_PAGESIZE);
+    if (runtime_page_size <= 0) return 363;
+    size_t runtime_page = (size_t)runtime_page_size;
+    void *anonymous_mapping = mmap_guest(NULL, runtime_page,
+            PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
+    if (anonymous_mapping == MAP_FAILED) return 364;
+    memcpy(anonymous_mapping, "anonymous", 9);
+    if (memcmp(anonymous_mapping, "anonymous", 9) != 0 ||
+        mprotect_guest(anonymous_mapping, runtime_page,
+                       PROT_READ | PROT_WRITE) != 0 ||
+        madvise_guest(anonymous_mapping, runtime_page, MADV_NORMAL) != 0)
+        return 365;
+    if (munmap_guest(anonymous_mapping, runtime_page) != 0) return 366;
+
+    int mapping_file = op("/data/mmap-file.bin",
+            O_CREAT | O_RDWR | O_TRUNC, (mode_t)0600);
+    if (mapping_file < 3 ||
+        ftruncate_guest(mapping_file, (off_t)(runtime_page * 2)) != 0 ||
+        pw(mapping_file, "mapped", 6, 0) != 6 ||
+        pw(mapping_file, "second", 6, (off_t)runtime_page) != 6) return 367;
+    void *shared_mapping = mmap_guest(NULL, runtime_page,
+            PROT_READ | PROT_WRITE, MAP_SHARED, mapping_file, 0);
+    if (shared_mapping == MAP_FAILED ||
+        memcmp(shared_mapping, "mapped", 6) != 0) return 368;
+    ((char *)shared_mapping)[0] = 'M';
+    if (msync_guest(shared_mapping, runtime_page, MS_SYNC) != 0 ||
+        mprotect_guest(shared_mapping, runtime_page, PROT_READ) != 0 ||
+        mprotect_guest(shared_mapping, runtime_page,
+                       PROT_READ | PROT_WRITE) != 0) return 369;
+    if (pr(mapping_file, memfd_data, 1, 0) != 1 || memfd_data[0] != 'M')
+        return 370;
+    if (munmap_guest(shared_mapping, runtime_page) != 0) return 371;
+
+    void *offset64_mapping = mmap64_guest(NULL, runtime_page,
+            PROT_READ, MAP_PRIVATE, mapping_file, (int64_t)runtime_page);
+    if (offset64_mapping == MAP_FAILED ||
+        memcmp(offset64_mapping, "second", 6) != 0) return 372;
+    if (munmap_guest(offset64_mapping, runtime_page) != 0) return 373;
+    void *page_offset_mapping = mmap2_guest(NULL, runtime_page,
+            PROT_READ, MAP_PRIVATE, mapping_file, 1);
+    if (page_offset_mapping == MAP_FAILED ||
+        memcmp(page_offset_mapping, "second", 6) != 0) return 374;
+    if (munmap_guest(page_offset_mapping, runtime_page) != 0) return 375;
+    if (cl(mapping_file) != 0) return 376;
+    errno = 0;
+    if (mmap_guest(NULL, runtime_page, PROT_READ, MAP_PRIVATE,
+                   -1, 0) != MAP_FAILED || errno != EBADF) return 377;
+    errno = 0;
+    if (mmap2_guest(NULL, runtime_page, PROT_READ,
+                    MAP_PRIVATE | MAP_ANONYMOUS, -1, UINT32_MAX) == MAP_FAILED) {
+        /* The page-offset conversion itself must not overflow; UINT32_MAX is
+         * still representable as a signed 64-bit byte offset. */
+        if (errno != ENOMEM && errno != EINVAL) return 378;
+    } else {
+        return 379;
+    }
     int memfd_guest = memfd_create_guest("titan-dex-cache",
             MFD_CLOEXEC | MFD_ALLOW_SEALING);
     if (memfd_guest < 3 || !(fcntl_guest(memfd_guest, F_GETFD) & FD_CLOEXEC))
