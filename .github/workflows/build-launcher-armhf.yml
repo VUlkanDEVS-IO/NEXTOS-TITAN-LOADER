@@ -83,7 +83,7 @@ jobs:
             arm-linux-gnueabihf-gcc $CFLAGS -Isource/TitanRuntime/include source/TitanRuntime/src/titan_platform_imports.c source/TitanRuntime/src/titan_guest_fs.c source/TitanRuntime/src/titan_guest_pthread.c source/TitanRuntime/src/titan_guest_fs_test.c -lm -pthread -o /tmp/titan-guest-fs-armhf-test
             qemu-arm -L /usr/arm-linux-gnueabihf /tmp/titan-guest-fs-armhf-test
             arm-linux-gnueabihf-gcc $CFLAGS -pthread -Isource/TitanRuntime/include source/TitanRuntime/src/titan_platform_imports.c source/TitanRuntime/src/titan_guest_fs.c source/TitanRuntime/src/titan_guest_pthread.c source/TitanRuntime/src/titan_guest_pthread_test.c -lm -o /tmp/titan-guest-pthread-armhf-test
-            qemu-arm -L /usr/arm-linux-gnueabihf /tmp/titan-guest-pthread-armhf-test
+            TITAN_QEMU_SKIP_ROBUST_OWNERDEAD=1 qemu-arm -L /usr/arm-linux-gnueabihf /tmp/titan-guest-pthread-armhf-test
             arm-linux-gnueabihf-readelf -A /tmp/titan-platform-imports-armhf-test > /tmp/titan-platform-imports-abi.txt
             arm-linux-gnueabihf-gcc $CFLAGS -Isource/TitanRuntime/include -c source/TitanRuntime/src/royale_offline_nextos_main.c -o /tmp/royale_offline_nextos_main.o
             file builds/nextos-titan-loader
