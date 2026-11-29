@@ -17,12 +17,14 @@
 #define GUEST_THREAD_MAX 32
 #define GUEST_TLS_MAX 64
 #define GUEST_ATTR_MAX 32
+#define GUEST_RWLOCK_MAX 32
 
 typedef struct { const void *guest; pthread_mutex_t host; int used; } MutexEntry;
 typedef struct { const void *guest; pthread_cond_t host; int used; } CondEntry;
 typedef struct { const void *guest; pthread_mutex_t lock; pthread_cond_t changed; int state; int used; } OnceEntry;
 typedef struct { uint32_t id; pthread_t host; int used; int detached; int finished; } ThreadEntry;
 typedef struct { const void *guest; pthread_attr_t host; int used; } AttrEntry;
+typedef struct { const void *guest; pthread_rwlock_t host; int used; } RwlockEntry;
 typedef void (TITAN_GUEST_ABI *GuestTlsDestructor)(void *);
 typedef struct { pthread_key_t host; GuestTlsDestructor destructor; uint16_t generation; int used; } TlsEntry;
 typedef struct TlsValue { GuestTlsDestructor fn; void *value; uint32_t key; struct TlsValue *next; } TlsValue;
@@ -33,6 +35,7 @@ static CondEntry g_conds[GUEST_COND_MAX];
 static OnceEntry g_onces[GUEST_ONCE_MAX];
 static ThreadEntry g_threads[GUEST_THREAD_MAX];
 static AttrEntry g_attrs[GUEST_ATTR_MAX];
+static RwlockEntry g_rwlocks[GUEST_RWLOCK_MAX];
 static TlsEntry g_tls[GUEST_TLS_MAX];
 static atomic_flag g_registry_lock = ATOMIC_FLAG_INIT;
 static uint32_t g_next_thread_id = 1;
@@ -68,6 +71,21 @@ static CondEntry *cond_entry(const void *guest, int create) {
     free_entry->guest=guest; free_entry->used=1;
     return free_entry;
 }
+static RwlockEntry *rwlock_entry(const void *guest, int create) {
+    RwlockEntry *free_entry = NULL;
+    for (size_t i = 0; i < GUEST_RWLOCK_MAX; ++i) {
+        if (g_rwlocks[i].used && g_rwlocks[i].guest == guest)
+            return &g_rwlocks[i];
+        if (!g_rwlocks[i].used && !free_entry)
+            free_entry = &g_rwlocks[i];
+    }
+    if (!create || !free_entry) return NULL;
+    if (pthread_rwlock_init(&free_entry->host, NULL) != 0) return NULL;
+    free_entry->guest = guest;
+    free_entry->used = 1;
+    return free_entry;
+}
+
 static AttrEntry *attr_entry(const void *guest, int create) {
     AttrEntry *free_entry = NULL;
     for (size_t i = 0; i < GUEST_ATTR_MAX; ++i) {
@@ -79,6 +97,94 @@ static AttrEntry *attr_entry(const void *guest, int create) {
     free_entry->guest = guest;
     free_entry->used = 1;
     return free_entry;
+}
+
+static int TITAN_GUEST_ABI guest_pthread_rwlock_init(void *object,
+        const void *attribute) {
+    if (!object) return EINVAL;
+    if (attribute) return ENOTSUP;
+    registry_lock();
+    if (rwlock_entry(object, 0)) {
+        registry_unlock();
+        return EBUSY;
+    }
+    RwlockEntry *entry = rwlock_entry(object, 1);
+    registry_unlock();
+    return entry ? 0 : EAGAIN;
+}
+static int TITAN_GUEST_ABI guest_pthread_rwlock_destroy(void *object) {
+    if (!object) return EINVAL;
+    registry_lock();
+    RwlockEntry *entry = rwlock_entry(object, 0);
+    if (!entry) {
+        registry_unlock();
+        return EINVAL;
+    }
+    int result = pthread_rwlock_destroy(&entry->host);
+    if (result == 0) {
+        entry->used = 0;
+        entry->guest = NULL;
+    }
+    registry_unlock();
+    return result;
+}
+static int TITAN_GUEST_ABI guest_pthread_rwlock_rdlock(void *object) {
+    if (!object) return EINVAL;
+    registry_lock();
+    RwlockEntry *entry = rwlock_entry(object, 0);
+    int result = entry ? pthread_rwlock_rdlock(&entry->host) : EINVAL;
+    registry_unlock();
+    return result;
+}
+static int TITAN_GUEST_ABI guest_pthread_rwlock_wrlock(void *object) {
+    if (!object) return EINVAL;
+    registry_lock();
+    RwlockEntry *entry = rwlock_entry(object, 0);
+    int result = entry ? pthread_rwlock_wrlock(&entry->host) : EINVAL;
+    registry_unlock();
+    return result;
+}
+static int TITAN_GUEST_ABI guest_pthread_rwlock_tryrdlock(void *object) {
+    if (!object) return EINVAL;
+    registry_lock();
+    RwlockEntry *entry = rwlock_entry(object, 0);
+    int result = entry ? pthread_rwlock_tryrdlock(&entry->host) : EINVAL;
+    registry_unlock();
+    return result;
+}
+static int TITAN_GUEST_ABI guest_pthread_rwlock_trywrlock(void *object) {
+    if (!object) return EINVAL;
+    registry_lock();
+    RwlockEntry *entry = rwlock_entry(object, 0);
+    int result = entry ? pthread_rwlock_trywrlock(&entry->host) : EINVAL;
+    registry_unlock();
+    return result;
+}
+static int TITAN_GUEST_ABI guest_pthread_rwlock_timedrdlock(void *object,
+        const struct timespec *deadline) {
+    if (!object || !deadline) return EINVAL;
+    registry_lock();
+    RwlockEntry *entry = rwlock_entry(object, 0);
+    int result = entry ? pthread_rwlock_timedrdlock(&entry->host, deadline) : EINVAL;
+    registry_unlock();
+    return result;
+}
+static int TITAN_GUEST_ABI guest_pthread_rwlock_timedwrlock(void *object,
+        const struct timespec *deadline) {
+    if (!object || !deadline) return EINVAL;
+    registry_lock();
+    RwlockEntry *entry = rwlock_entry(object, 0);
+    int result = entry ? pthread_rwlock_timedwrlock(&entry->host, deadline) : EINVAL;
+    registry_unlock();
+    return result;
+}
+static int TITAN_GUEST_ABI guest_pthread_rwlock_unlock(void *object) {
+    if (!object) return EINVAL;
+    registry_lock();
+    RwlockEntry *entry = rwlock_entry(object, 0);
+    int result = entry ? pthread_rwlock_unlock(&entry->host) : EINVAL;
+    registry_unlock();
+    return result;
 }
 
 static int TITAN_GUEST_ABI guest_pthread_attr_init(void *object) {
@@ -517,6 +623,15 @@ static DynLibFunction g_symbols[] = {
     PENTRY("pthread_detach",guest_pthread_detach),
     PENTRY("pthread_self",guest_pthread_self),
     PENTRY("pthread_equal",guest_pthread_equal),
+    PENTRY("pthread_rwlock_init",guest_pthread_rwlock_init),
+    PENTRY("pthread_rwlock_destroy",guest_pthread_rwlock_destroy),
+    PENTRY("pthread_rwlock_rdlock",guest_pthread_rwlock_rdlock),
+    PENTRY("pthread_rwlock_wrlock",guest_pthread_rwlock_wrlock),
+    PENTRY("pthread_rwlock_tryrdlock",guest_pthread_rwlock_tryrdlock),
+    PENTRY("pthread_rwlock_trywrlock",guest_pthread_rwlock_trywrlock),
+    PENTRY("pthread_rwlock_timedrdlock",guest_pthread_rwlock_timedrdlock),
+    PENTRY("pthread_rwlock_timedwrlock",guest_pthread_rwlock_timedwrlock),
+    PENTRY("pthread_rwlock_unlock",guest_pthread_rwlock_unlock),
     PENTRY("pthread_attr_init",guest_pthread_attr_init),
     PENTRY("pthread_attr_destroy",guest_pthread_attr_destroy),
     PENTRY("pthread_attr_setdetachstate",guest_pthread_attr_setdetachstate),
@@ -559,6 +674,7 @@ size_t titan_guest_pthread_append_symbols(DynLibFunction *out,size_t capacity,si
 void titan_guest_pthread_reset(void) {
     registry_lock();
     for(size_t i=0;i<GUEST_ATTR_MAX;i++)if(g_attrs[i].used){pthread_attr_destroy(&g_attrs[i].host);memset(&g_attrs[i],0,sizeof(g_attrs[i]));}
+    for(size_t i=0;i<GUEST_RWLOCK_MAX;i++)if(g_rwlocks[i].used){pthread_rwlock_destroy(&g_rwlocks[i].host);memset(&g_rwlocks[i],0,sizeof(g_rwlocks[i]));}
     for(size_t i=0;i<GUEST_MUTEX_MAX;i++)if(g_mutexes[i].used){pthread_mutex_destroy(&g_mutexes[i].host);memset(&g_mutexes[i],0,sizeof(g_mutexes[i]));}
     for(size_t i=0;i<GUEST_COND_MAX;i++)if(g_conds[i].used){pthread_cond_destroy(&g_conds[i].host);memset(&g_conds[i],0,sizeof(g_conds[i]));}
     for(size_t i=0;i<GUEST_ONCE_MAX;i++)if(g_onces[i].used){pthread_mutex_destroy(&g_onces[i].lock);pthread_cond_destroy(&g_onces[i].changed);memset(&g_onces[i],0,sizeof(g_onces[i]));}
