@@ -5,6 +5,8 @@
 #include <stdlib.h>
 #include <string.h>
 #include <stdint.h>
+#include <fcntl.h>
+#include <unistd.h>
 
 typedef void *(TITAN_GUEST_ABI *GuestMemcpy)(void *, const void *, size_t);
 typedef size_t (TITAN_GUEST_ABI *GuestStrlen)(const char *);
@@ -12,6 +14,10 @@ typedef double (TITAN_GUEST_ABI *GuestPow)(double, double);
 typedef float (TITAN_GUEST_ABI *GuestSinf)(float);
 typedef int (TITAN_GUEST_ABI *GuestLogWrite)(int, const char *, const char *);
 typedef void (TITAN_GUEST_ABI *GuestAeabiMemset)(void *, size_t, int);
+typedef void *(TITAN_GUEST_ABI *GuestMemcpyChk)(void *, const void *, size_t, size_t);
+typedef char *(TITAN_GUEST_ABI *GuestStrcpyChk)(char *, const char *, size_t);
+typedef size_t (TITAN_GUEST_ABI *GuestStrlenChk)(const char *, size_t);
+typedef int (TITAN_GUEST_ABI *GuestOpen2)(const char *, int);
 typedef void (TITAN_GUEST_ABI *GuestDestructor)(void *);
 typedef int (TITAN_GUEST_ABI *GuestCxaAtexit)(GuestDestructor, void *, void *);
 typedef void (TITAN_GUEST_ABI *GuestCxaFinalize)(void *);
@@ -25,6 +31,7 @@ int main(void) {
     GuestMemcpy cp=NULL; GuestStrlen sl=NULL; GuestPow pw=NULL;
     GuestSinf sf=NULL; GuestLogWrite lw=NULL;
     GuestAeabiMemset ams=NULL; GuestCxaAtexit ca=NULL; GuestCxaFinalize cf=NULL;
+    GuestMemcpyChk mchk=NULL; GuestStrcpyChk cchk=NULL; GuestStrlenChk lchk=NULL; GuestOpen2 op2=NULL;
     for(size_t i=0;i<n;i++){
         if(!strcmp(t[i].symbol,"memcpy")) cp=(GuestMemcpy)t[i].func;
         if(!strcmp(t[i].symbol,"strlen")) sl=(GuestStrlen)t[i].func;
@@ -34,11 +41,23 @@ int main(void) {
         if(!strcmp(t[i].symbol,"__aeabi_memset")) ams=(GuestAeabiMemset)t[i].func;
         if(!strcmp(t[i].symbol,"__cxa_atexit")) ca=(GuestCxaAtexit)t[i].func;
         if(!strcmp(t[i].symbol,"__cxa_finalize")) cf=(GuestCxaFinalize)t[i].func;
+        if(!strcmp(t[i].symbol,"__memcpy_chk")) mchk=(GuestMemcpyChk)t[i].func;
+        if(!strcmp(t[i].symbol,"__strcpy_chk")) cchk=(GuestStrcpyChk)t[i].func;
+        if(!strcmp(t[i].symbol,"__strlen_chk")) lchk=(GuestStrlenChk)t[i].func;
+        if(!strcmp(t[i].symbol,"__open_2")) op2=(GuestOpen2)t[i].func;
     }
-    if(!cp||!sl||!pw||!sf||!lw||!ams||!ca||!cf) return 1;
+    if(!cp||!sl||!pw||!sf||!lw||!ams||!ca||!cf||!mchk||!cchk||!lchk||!op2) return 1;
     char a[16]={0}; const char *s="Titan ABI";
     cp(a,s,strlen(s)+1);
     if(sl(a)!=9) return 2;
+    char checked[16]={0};
+    cchk(checked,"safe",sizeof(checked));
+    if(lchk(checked,sizeof(checked))!=4) return 11;
+    mchk(checked,"ok",3,sizeof(checked));
+    if(strcmp(checked,"ok")!=0) return 12;
+    int fd=op2("/dev/null",O_RDONLY);
+    if(fd<0) return 13;
+    close(fd);
     if(fabs(pw(2.0,3.0)-8.0)>1e-9) return 3;
     if(fabsf(sf(0.0f))>1e-6f) return 4;
     if(lw(4,"TitanPlatform","provider test")!=1) return 5;
