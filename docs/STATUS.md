@@ -1,9 +1,9 @@
 # Estado do projeto
 
-Atualizado em 2026-11-29. Progresso incremental: Builds 1–58/100 aprovadas; Build 59/100 em validação. As Builds 49–51 passaram na suíte host/JNI, cross-compile ARMHF, testes ARMHF/QEMU e empacotamento DarkLauncher. A execução no R36S físico continua pendente.
+Atualizado em 2026-11-29. Progresso incremental: Builds 1–59/100 aprovadas; Build 60/100 em validação. As Builds 49–51 passaram na suíte host/JNI, cross-compile ARMHF, testes ARMHF/QEMU e empacotamento DarkLauncher. A execução no R36S físico continua pendente.
 
 ## Em validação
-- Build 59/100: adicionados atributos guest de condition variable (`pthread_condattr_init/destroy`, get/set clock e pshared); `pthread_cond_init` aceita atributos traduzidos, incluindo `CLOCK_MONOTONIC`. `PTHREAD_PROCESS_SHARED` retorna `ENOTSUP`. Testes de defaults, relógio monotônico, timeout monotônico, condvar duplicada, atributos inválidos e parâmetros nulos. CI pendente.
+- Build 60/100: adicionados `pthread_getschedparam`, `pthread_setschedparam`, `pthread_setschedprio` e `sched_yield`; IDs guest são traduzidos para threads host gerenciadas. Testes de política/prioridade padrão, set/get de `SCHED_OTHER`, prioridade inválida, ponteiros nulos, IDs inexistentes e yield. CI pendente.
 
 
 

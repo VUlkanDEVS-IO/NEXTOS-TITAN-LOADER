@@ -554,6 +554,36 @@ static int TITAN_GUEST_ABI guest_pthread_getname_np(uint32_t guest_id,
     return pthread_getname_np(host_thread, name, length);
 }
 
+static int TITAN_GUEST_ABI guest_pthread_getschedparam(uint32_t guest_id,
+        int *policy, struct sched_param *parameter) {
+    pthread_t host_thread;
+    if (!policy || !parameter) return EINVAL;
+    int rc = guest_host_thread(guest_id, &host_thread);
+    if (rc != 0) return rc;
+    return pthread_getschedparam(host_thread, policy, parameter);
+}
+
+static int TITAN_GUEST_ABI guest_pthread_setschedparam(uint32_t guest_id,
+        int policy, const struct sched_param *parameter) {
+    pthread_t host_thread;
+    if (!parameter) return EINVAL;
+    int rc = guest_host_thread(guest_id, &host_thread);
+    if (rc != 0) return rc;
+    return pthread_setschedparam(host_thread, policy, parameter);
+}
+
+static int TITAN_GUEST_ABI guest_pthread_setschedprio(uint32_t guest_id,
+        int priority) {
+    pthread_t host_thread;
+    int rc = guest_host_thread(guest_id, &host_thread);
+    if (rc != 0) return rc;
+    return pthread_setschedprio(host_thread, priority);
+}
+
+static int TITAN_GUEST_ABI guest_sched_yield(void) {
+    return sched_yield();
+}
+
 static int TITAN_GUEST_ABI guest_mutex_init(void *obj,const void *attr) {
     if (!obj) return EINVAL;
     registry_lock();
@@ -839,6 +869,10 @@ static DynLibFunction g_symbols[] = {
     PENTRY("pthread_attr_getinheritsched",guest_pthread_attr_getinheritsched),
     PENTRY("pthread_setname_np",guest_pthread_setname_np),
     PENTRY("pthread_getname_np",guest_pthread_getname_np),
+    PENTRY("pthread_getschedparam",guest_pthread_getschedparam),
+    PENTRY("pthread_setschedparam",guest_pthread_setschedparam),
+    PENTRY("pthread_setschedprio",guest_pthread_setschedprio),
+    PENTRY("sched_yield",guest_sched_yield),
     PENTRY("pthread_mutexattr_init",guest_mutexattr_init),
     PENTRY("pthread_mutexattr_destroy",guest_mutexattr_destroy),
     PENTRY("pthread_mutexattr_settype",guest_mutexattr_settype),

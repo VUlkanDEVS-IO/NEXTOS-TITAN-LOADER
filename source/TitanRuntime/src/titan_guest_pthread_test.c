@@ -26,6 +26,10 @@ typedef int (TITAN_GUEST_ABI *KeyDeleteFn)(uint32_t);
 typedef uint32_t (TITAN_GUEST_ABI *SelfFn)(void);
 typedef int (TITAN_GUEST_ABI *SetNameFn)(uint32_t, const char *);
 typedef int (TITAN_GUEST_ABI *GetNameFn)(uint32_t, char *, size_t);
+typedef int (TITAN_GUEST_ABI *GetSchedParamFn)(uint32_t, int *, struct sched_param *);
+typedef int (TITAN_GUEST_ABI *SetSchedParamFn)(uint32_t, int, const struct sched_param *);
+typedef int (TITAN_GUEST_ABI *SetSchedPrioFn)(uint32_t, int);
+typedef int (TITAN_GUEST_ABI *SchedYieldFn)(void);
 typedef int (TITAN_GUEST_ABI *AttrInitFn)(void *);
 typedef int (TITAN_GUEST_ABI *AttrDestroyFn)(void *);
 typedef int (TITAN_GUEST_ABI *AttrSetDetachStateFn)(void *, int);
@@ -70,6 +74,10 @@ static KeyDeleteFn key_delete_fn;
 static SelfFn self_fn;
 static SetNameFn setname_fn;
 static GetNameFn getname_fn;
+static GetSchedParamFn getschedparam_fn;
+static SetSchedParamFn setschedparam_fn;
+static SetSchedPrioFn setschedprio_fn;
+static SchedYieldFn sched_yield_fn;
 static AttrInitFn attr_init_fn;
 static AttrDestroyFn attr_destroy_fn;
 static AttrSetDetachStateFn attr_setdetachstate_fn;
@@ -156,6 +164,10 @@ int main(void){
     FIND("pthread_setspecific",setspecific_fn,SetSpecificFn); FIND("pthread_getspecific",getspecific_fn,GetSpecificFn);
     FIND("pthread_key_delete",key_delete_fn,KeyDeleteFn); FIND("pthread_self",self_fn,SelfFn);
     FIND("pthread_setname_np",setname_fn,SetNameFn); FIND("pthread_getname_np",getname_fn,GetNameFn);
+    FIND("pthread_getschedparam",getschedparam_fn,GetSchedParamFn);
+    FIND("pthread_setschedparam",setschedparam_fn,SetSchedParamFn);
+    FIND("pthread_setschedprio",setschedprio_fn,SetSchedPrioFn);
+    FIND("sched_yield",sched_yield_fn,SchedYieldFn);
     FIND("pthread_attr_init",attr_init_fn,AttrInitFn);
     FIND("pthread_attr_destroy",attr_destroy_fn,AttrDestroyFn);
     FIND("pthread_attr_setdetachstate",attr_setdetachstate_fn,AttrSetDetachStateFn);
@@ -191,7 +203,7 @@ int main(void){
     FIND("pthread_rwlock_timedrdlock",rwlock_timedrdlock_fn,RwlockTimedFn);
     FIND("pthread_rwlock_timedwrlock",rwlock_timedwrlock_fn,RwlockTimedFn);
     FIND("pthread_rwlock_unlock",rwlock_unlock_fn,RwlockOpFn);
-    if(!minit_fn||!mdestroy_fn||!mlock_fn||!munlock_fn||!mtimedlock_fn||!cinit_fn||!csignal_fn||!cdestroy_fn||!cwait_fn||!ctimedwait_fn||!create_fn||!join_fn||!once_fn||!key_create_fn||!setspecific_fn||!getspecific_fn||!key_delete_fn||!self_fn||!setname_fn||!getname_fn||!attr_init_fn||!attr_destroy_fn||!attr_setdetachstate_fn||!attr_getdetachstate_fn||!attr_setstacksize_fn||!attr_getstacksize_fn||!attr_setguardsize_fn||!attr_getguardsize_fn||!attr_setschedpolicy_fn||!attr_getschedpolicy_fn||!attr_setschedparam_fn||!attr_getschedparam_fn||!attr_setinheritsched_fn||!attr_getinheritsched_fn||!mutexattr_init_fn||!mutexattr_destroy_fn||!mutexattr_settype_fn||!mutexattr_gettype_fn||!mutexattr_setpshared_fn||!mutexattr_getpshared_fn||!condattr_init_fn||!condattr_destroy_fn||!condattr_setclock_fn||!condattr_getclock_fn||!condattr_setpshared_fn||!condattr_getpshared_fn||!rwlock_init_fn||!rwlock_destroy_fn||!rwlock_rdlock_fn||!rwlock_wrlock_fn||!rwlock_tryrdlock_fn||!rwlock_trywrlock_fn||!rwlock_timedrdlock_fn||!rwlock_timedwrlock_fn||!rwlock_unlock_fn)return 1;
+    if(!minit_fn||!mdestroy_fn||!mlock_fn||!munlock_fn||!mtimedlock_fn||!cinit_fn||!csignal_fn||!cdestroy_fn||!cwait_fn||!ctimedwait_fn||!create_fn||!join_fn||!once_fn||!key_create_fn||!setspecific_fn||!getspecific_fn||!key_delete_fn||!self_fn||!setname_fn||!getname_fn||!getschedparam_fn||!setschedparam_fn||!setschedprio_fn||!sched_yield_fn||!attr_init_fn||!attr_destroy_fn||!attr_setdetachstate_fn||!attr_getdetachstate_fn||!attr_setstacksize_fn||!attr_getstacksize_fn||!attr_setguardsize_fn||!attr_getguardsize_fn||!attr_setschedpolicy_fn||!attr_getschedpolicy_fn||!attr_setschedparam_fn||!attr_getschedparam_fn||!attr_setinheritsched_fn||!attr_getinheritsched_fn||!mutexattr_init_fn||!mutexattr_destroy_fn||!mutexattr_settype_fn||!mutexattr_gettype_fn||!mutexattr_setpshared_fn||!mutexattr_getpshared_fn||!condattr_init_fn||!condattr_destroy_fn||!condattr_setclock_fn||!condattr_getclock_fn||!condattr_setpshared_fn||!condattr_getpshared_fn||!rwlock_init_fn||!rwlock_destroy_fn||!rwlock_rdlock_fn||!rwlock_wrlock_fn||!rwlock_tryrdlock_fn||!rwlock_trywrlock_fn||!rwlock_timedrdlock_fn||!rwlock_timedwrlock_fn||!rwlock_unlock_fn)return 1;
     if(minit_fn(guest_mutex,NULL)||cinit_fn(guest_cond,NULL))return 2;
     if(mlock_fn(guest_mutex))return 3;
     struct timespec deadline; if(clock_gettime(CLOCK_REALTIME,&deadline)!=0)return 14;
@@ -249,6 +261,29 @@ int main(void){
                    sizeof(main_thread_name)) != 0 ||
         strcmp(main_thread_name, "titan-main") != 0) return 27;
     if (setname_fn(main_guest_tid, NULL) != EINVAL) return 28;
+    int main_sched_policy = -1;
+    struct sched_param main_sched_param;
+    memset(&main_sched_param, 0, sizeof(main_sched_param));
+    if (getschedparam_fn(main_guest_tid, &main_sched_policy,
+                         &main_sched_param) != 0 ||
+        main_sched_policy != SCHED_OTHER ||
+        main_sched_param.sched_priority != 0) return 123;
+    if (setschedparam_fn(main_guest_tid, SCHED_OTHER,
+                         &main_sched_param) != 0) return 124;
+    if (setschedparam_fn(main_guest_tid, -1, &main_sched_param) != EINVAL)
+        return 125;
+    if (setschedparam_fn(main_guest_tid, SCHED_OTHER, NULL) != EINVAL)
+        return 126;
+    if (getschedparam_fn(main_guest_tid, NULL, &main_sched_param) != EINVAL ||
+        getschedparam_fn(main_guest_tid, &main_sched_policy, NULL) != EINVAL)
+        return 127;
+    if (setschedprio_fn(main_guest_tid, 0) != 0 ||
+        setschedprio_fn(main_guest_tid, 1) != EINVAL) return 128;
+    if (getschedparam_fn(UINT32_MAX, &main_sched_policy,
+                         &main_sched_param) != ESRCH ||
+        setschedparam_fn(UINT32_MAX, SCHED_OTHER, &main_sched_param) != ESRCH ||
+        setschedprio_fn(UINT32_MAX, 0) != ESRCH) return 129;
+    if (sched_yield_fn() != 0) return 130;
     if (setname_fn(main_guest_tid, "thread-name-is-too-long") != ERANGE) return 29;
     if (getname_fn(main_guest_tid, main_thread_name, 0) != EINVAL) return 30;
     if (setname_fn(UINT32_MAX, "missing") != ESRCH) return 31;
