@@ -42,3 +42,20 @@ The classifier groups symbols into review buckets (JNI, Android native/asset, EG
 ## Current blocker
 
 The ARM AAPCS boundary is only one requirement. The guest still needs a compatible dynamic linker/Bionic symbol surface, Android framework services, JNI/ART, EGL/GLES, audio, threading, and lifecycle support. Import classification must precede implementation of individual shims.
+
+## Results from the official XAPK static audit
+
+The ARM32 `libg.so` has 499 unique undefined dynamic symbols. Comparing symbol names against global/weak exports from the other native libraries in the same official XAPK found 225 imports with sibling APK providers:
+
+| Provider library | `libg.so` imports matched |
+|---|---:|
+| `libc++_shared.so` | 143 |
+| `libfmod.so` | 29 |
+| `libfmodstudio.so` | 27 |
+| `libsentry.so` | 25 |
+| `libscid_sdk.so` | 1 |
+| **Total** | **225** |
+
+The remaining 274 names were not found among sibling APK exports. This is expected for Android platform imports such as `AAsset*`, `ANativeWindow_*`, EGL, Bionic/libc, pthread, and dynamic-loader functions; it does not mean that all 274 are missing. Some names need individual verification against the Android API level and symbol versions.
+
+The comparison is name-based and static. It does not yet verify symbol versions, relocation types, calling conventions of every function, or whether a provider is initialized at the correct time. It must not be used to start constructors or `JNI_OnLoad`.
