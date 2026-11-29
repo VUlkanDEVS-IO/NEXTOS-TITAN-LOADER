@@ -309,7 +309,12 @@ static ssize_t TITAN_GUEST_ABI guest_pwrite(int fd, const void *buffer,
  * and duplication are exposed; host descriptor numbers never cross the ABI. */
 static int TITAN_GUEST_ABI guest_fcntl(int fd, int command, ...) {
     int argument = 0;
-    if (command == F_SETFL || command == F_DUPFD) {
+    if (command == F_SETFL || command == F_SETFD ||
+        command == F_DUPFD
+#ifdef F_DUPFD_CLOEXEC
+        || command == F_DUPFD_CLOEXEC
+#endif
+       ) {
         va_list ap;
         va_start(ap, command);
         argument = va_arg(ap, int);
@@ -319,8 +324,8 @@ static int TITAN_GUEST_ABI guest_fcntl(int fd, int command, ...) {
     int host_fd = guest_host_fd_locked(fd);
     if (host_fd < 0) { fd_unlock(); errno = EBADF; return -1; }
     int result = -1;
-    if (command == F_GETFL) {
-        result = fcntl(host_fd, F_GETFL);
+    if (command == F_GETFL || command == F_GETFD) {
+        result = fcntl(host_fd, command);
     } else if (command == F_SETFL) {
         int current = fcntl(host_fd, F_GETFL);
         if (current >= 0) {
@@ -344,12 +349,25 @@ static int TITAN_GUEST_ABI guest_fcntl(int fd, int command, ...) {
                                (current & ~mutable_flags) | (argument & mutable_flags));
             }
         }
-    } else if (command == F_DUPFD) {
+    } else if (command == F_SETFD) {
+        if (argument & ~FD_CLOEXEC) errno = EINVAL;
+        else result = fcntl(host_fd, F_SETFD, argument);
+    } else if (command == F_DUPFD
+#ifdef F_DUPFD_CLOEXEC
+               || command == F_DUPFD_CLOEXEC
+#endif
+              ) {
         int minimum = argument < TITAN_GUEST_FD_BASE ? TITAN_GUEST_FD_BASE : argument;
         if (minimum >= TITAN_GUEST_FD_BASE + TITAN_GUEST_FD_CAPACITY) {
             errno = EINVAL;
         } else {
-            int copy = dup(host_fd);
+            int copy;
+#ifdef F_DUPFD_CLOEXEC
+            if (command == F_DUPFD_CLOEXEC)
+                copy = fcntl(host_fd, F_DUPFD_CLOEXEC, 0);
+            else
+#endif
+                copy = dup(host_fd);
             if (copy >= 0) {
                 int first = minimum - TITAN_GUEST_FD_BASE;
                 for (int i = first; i < TITAN_GUEST_FD_CAPACITY; ++i) {
