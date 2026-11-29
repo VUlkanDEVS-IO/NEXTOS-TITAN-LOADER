@@ -3,6 +3,7 @@
 #include "titan_platform_imports.h"
 #include "titan_abi_bridge.h"
 #include "titan_guest_fs.h"
+#include "titan_guest_pthread.h"
 
 #include <errno.h>
 #include <dlfcn.h>
@@ -384,6 +385,9 @@ DynLibFunction *titan_platform_base_symbols(size_t *count) {
         size_t added = titan_guest_fs_append_symbols(k_all_symbols,
             TITAN_PLATFORM_MAX_SYMBOLS, g_all_symbol_count);
         g_all_symbol_count += added;
+        size_t pthread_added = titan_guest_pthread_append_symbols(
+            k_all_symbols, TITAN_PLATFORM_MAX_SYMBOLS, g_all_symbol_count);
+        g_all_symbol_count += pthread_added;
     }
     if (count) *count = g_all_symbol_count;
     atomic_flag_clear_explicit(&g_symbol_table_lock, memory_order_release);
