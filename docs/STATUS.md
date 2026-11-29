@@ -3,6 +3,9 @@
 Atualizado em 2026-11-29.
 
 ## Concluído nesta etapa
+- Tela de seleção com cards para Clash Royale e Brawl Stars.
+- Tela de importação que detecta arquivos `.apk`, `.xapk` e `.apkm` em `./imports/`, associados pelo nome do arquivo (`clash`/`royale` e `brawl`/`stars`).
+- Diagnóstico somente leitura para detectar interfaces de rede Wi-Fi `wlan*`/`wl*`.
 - Interface SDL2 com tela inicial, detalhes por jogo e tela de controles.
 - Navegação SDL GameController por D-pad, A, B, START e BACK.
 - Adaptador de runtime separado: bloqueia a inicialização enquanto Android ART/runtime não estiver instalado.
