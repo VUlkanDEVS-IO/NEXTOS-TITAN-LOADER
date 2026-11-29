@@ -542,7 +542,7 @@
     }
   },
   "jni_strings": {
-    "status": "modified_utf8_and_utf16_string_objects_newstring_getstringlength_getstringchars_and_utf8_slots_host_armhf_qemu_ci_passed_not_device_tested",
+    "status": "modified_utf8_passed_ci_225_utf16_implementation_added_ci_pending_not_device_tested",
     "functions": [
       "NewString",
       "GetStringLength",
@@ -567,10 +567,11 @@
       "This is a partial JNI string ABI implementation, not a complete JNI or Android runtime"
     ],
     "validation": {
-      "host_test": "pass",
-      "armhf_qemu_test": "pass",
-      "device_test": "not_tested",
-      "ci_run": 225
+      "utf8_host_test": "pass",
+      "utf8_armhf_qemu_test": "pass",
+      "utf16_host_test": "pending_new_ci",
+      "utf16_armhf_qemu_test": "pending_new_ci",
+      "device_test": "not_tested"
     }
   }
 }
