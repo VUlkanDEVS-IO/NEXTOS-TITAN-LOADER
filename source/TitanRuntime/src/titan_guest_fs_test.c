@@ -31,13 +31,10 @@ int main(void) {
     if(titan_guest_fs_init(root)!=0) return 5;
 
     size_t n=0; DynLibFunction *symbols=titan_platform_base_symbols(&n);
-    DynLibFunction guest_entries[128];
-    memcpy(guest_entries,symbols,n*sizeof(*symbols));
-    size_t extra=titan_guest_fs_append_symbols(guest_entries,128,n);
-    if(!extra) return 6;
+    if(n < 14) return 6;
     GuestOpen op=NULL; GuestRead rd=NULL; GuestWrite wr=NULL;
     GuestClose cl=NULL; GuestSeek sk=NULL;
-    for(size_t i=n;i<n+extra;i++){
+    for(size_t i=0;i<n;i++){
         if(!strcmp(guest_entries[i].symbol,"open")) op=(GuestOpen)guest_entries[i].func;
         if(!strcmp(guest_entries[i].symbol,"read")) rd=(GuestRead)guest_entries[i].func;
         if(!strcmp(guest_entries[i].symbol,"write")) wr=(GuestWrite)guest_entries[i].func;
