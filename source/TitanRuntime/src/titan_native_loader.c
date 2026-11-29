@@ -3,6 +3,7 @@
 #include "titan_native_loader.h"
 #include "titan_platform_imports.h"
 #include <elf.h>
+#include <dlfcn.h>
 #include <errno.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -185,7 +186,7 @@ static uintptr_t titan_dl_sym_backend(void *opaque, void *handle,
 }
 static int titan_dl_close_backend(void *opaque, void *handle) {
     TitanNativeLoader *loader = (TitanNativeLoader *)opaque;
-    if (!loader || !loader->initialized || !handle ||
+    if (!loader || !loader->initialized || !handle || handle == RTLD_NEXT ||
         !titan_dl_valid_handle(loader, handle)) return -1;
     /* Titan owns mappings until process teardown; dlclose only releases the
      * guest handle reference and never unmaps code under live guest pointers. */
