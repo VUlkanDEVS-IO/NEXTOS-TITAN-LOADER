@@ -1,11 +1,13 @@
-#include "titan_abi_bridge.h"
+/* Freestanding guest object: intentionally no host libc/system headers. */
+typedef signed int titan_i32;
+typedef unsigned int titan_uptr;
+#define TITAN_GUEST_ABI __attribute__((pcs("aapcs")))
 
-/* Compiled as a separate softfp object to model the APK's base AAPCS ABI. */
-int32_t TITAN_GUEST_ABI guest_i32(int32_t a, int32_t b) {
+titan_i32 TITAN_GUEST_ABI guest_i32(titan_i32 a, titan_i32 b) {
     return a * 3 + b;
 }
-uintptr_t TITAN_GUEST_ABI guest_ptr(uintptr_t p, int32_t n) {
-    return p + (uintptr_t)n;
+titan_uptr TITAN_GUEST_ABI guest_ptr(titan_uptr p, titan_i32 n) {
+    return p + (titan_uptr)n;
 }
 float TITAN_GUEST_ABI guest_f32(float a, float b) {
     return a * 1.5f + b;
