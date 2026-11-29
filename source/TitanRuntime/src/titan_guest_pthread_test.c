@@ -43,6 +43,8 @@ typedef int (TITAN_GUEST_ABI *AttrSetDetachStateFn)(void *, int);
 typedef int (TITAN_GUEST_ABI *AttrGetDetachStateFn)(const void *, int *);
 typedef int (TITAN_GUEST_ABI *AttrSetSizeFn)(void *, size_t);
 typedef int (TITAN_GUEST_ABI *AttrGetSizeFn)(const void *, size_t *);
+typedef int (TITAN_GUEST_ABI *AttrSetStackFn)(void *, void *, size_t);
+typedef int (TITAN_GUEST_ABI *AttrGetStackFn)(const void *, void **, size_t *);
 typedef int (TITAN_GUEST_ABI *AttrSetPolicyFn)(void *, int);
 typedef int (TITAN_GUEST_ABI *AttrGetPolicyFn)(const void *, int *);
 typedef int (TITAN_GUEST_ABI *AttrSetSchedParamFn)(void *, const struct sched_param *);
@@ -117,6 +119,8 @@ static AttrSetDetachStateFn attr_setdetachstate_fn;
 static AttrGetDetachStateFn attr_getdetachstate_fn;
 static AttrSetSizeFn attr_setstacksize_fn, attr_setguardsize_fn;
 static AttrGetSizeFn attr_getstacksize_fn, attr_getguardsize_fn;
+static AttrSetStackFn attr_setstack_fn;
+static AttrGetStackFn attr_getstack_fn;
 static AttrSetPolicyFn attr_setschedpolicy_fn;
 static AttrGetPolicyFn attr_getschedpolicy_fn;
 static AttrSetSchedParamFn attr_setschedparam_fn;
@@ -164,6 +168,7 @@ static unsigned char guest_mutex[64],guest_cond[64],guest_once[64],guest_rwlock[
 static unsigned char guest_recursive_mutex[64], guest_errorcheck_mutex[64], guest_invalid_attr_mutex[64], guest_robust_mutex[64], guest_prio_mutex[64];
 static unsigned char guest_spinlock[64], guest_barrier[64], guest_semaphore[64];
 static unsigned char guest_worker_attr_storage[64];
+static _Alignas(4096) unsigned char guest_custom_stack[65536];
 static atomic_int ready,once_count,destructor_count;
 static atomic_int name_ready,name_release;
 static atomic_int detached_started,detached_release,detached_completed;
@@ -285,6 +290,8 @@ int main(void){
     FIND("pthread_attr_setdetachstate",attr_setdetachstate_fn,AttrSetDetachStateFn);
     FIND("pthread_attr_getdetachstate",attr_getdetachstate_fn,AttrGetDetachStateFn);
     FIND("pthread_attr_setstacksize",attr_setstacksize_fn,AttrSetSizeFn);
+    FIND("pthread_attr_setstack",attr_setstack_fn,AttrSetStackFn);
+    FIND("pthread_attr_getstack",attr_getstack_fn,AttrGetStackFn);
     FIND("pthread_attr_getstacksize",attr_getstacksize_fn,AttrGetSizeFn);
     FIND("pthread_attr_setguardsize",attr_setguardsize_fn,AttrSetSizeFn);
     FIND("pthread_attr_getguardsize",attr_getguardsize_fn,AttrGetSizeFn);
@@ -343,7 +350,7 @@ int main(void){
     FIND("pthread_rwlock_timedrdlock",rwlock_timedrdlock_fn,RwlockTimedFn);
     FIND("pthread_rwlock_timedwrlock",rwlock_timedwrlock_fn,RwlockTimedFn);
     FIND("pthread_rwlock_unlock",rwlock_unlock_fn,RwlockOpFn);
-    if(!minit_fn||!mdestroy_fn||!mlock_fn||!munlock_fn||!mtimedlock_fn||!cinit_fn||!csignal_fn||!cdestroy_fn||!cwait_fn||!ctimedwait_fn||!create_fn||!join_fn||!cancel_fn||!testcancel_fn||!setcancelstate_fn||!setcanceltype_fn||!once_fn||!key_create_fn||!setspecific_fn||!getspecific_fn||!key_delete_fn||!self_fn||!setname_fn||!getname_fn||!getschedparam_fn||!setschedparam_fn||!setschedprio_fn||!sched_yield_fn||!spin_init_fn||!spin_destroy_fn||!spin_lock_fn||!spin_trylock_fn||!spin_unlock_fn||!barrierattr_init_fn||!barrierattr_destroy_fn||!barrierattr_setpshared_fn||!barrierattr_getpshared_fn||!barrier_init_fn||!barrier_destroy_fn||!barrier_wait_fn||!sem_init_fn||!sem_destroy_fn||!sem_wait_fn||!sem_trywait_fn||!sem_timedwait_fn||!sem_post_fn||!sem_getvalue_fn||!getattr_np_fn||!attr_init_fn||!attr_destroy_fn||!attr_setdetachstate_fn||!attr_getdetachstate_fn||!attr_setstacksize_fn||!attr_getstacksize_fn||!attr_setguardsize_fn||!attr_getguardsize_fn||!attr_setschedpolicy_fn||!attr_getschedpolicy_fn||!attr_setschedparam_fn||!attr_getschedparam_fn||!attr_setinheritsched_fn||!attr_getinheritsched_fn||!mutexattr_init_fn||!mutexattr_destroy_fn||!mutexattr_settype_fn||!mutexattr_gettype_fn||!mutexattr_setrobust_fn||!mutexattr_getrobust_fn||!mutex_consistent_fn||!mutexattr_setprotocol_fn||!mutexattr_getprotocol_fn||!mutexattr_setprioceiling_fn||!mutexattr_getprioceiling_fn||!mutex_getprioceiling_fn||!mutex_setprioceiling_fn||!mutexattr_setpshared_fn||!mutexattr_getpshared_fn||!condattr_init_fn||!condattr_destroy_fn||!condattr_setclock_fn||!condattr_getclock_fn||!condattr_setpshared_fn||!condattr_getpshared_fn||!rwlock_init_fn||!rwlock_destroy_fn||!rwlock_rdlock_fn||!rwlock_wrlock_fn||!rwlock_tryrdlock_fn||!rwlock_trywrlock_fn||!rwlock_timedrdlock_fn||!rwlock_timedwrlock_fn||!rwlock_unlock_fn)return 1;
+    if(!minit_fn||!mdestroy_fn||!mlock_fn||!munlock_fn||!mtimedlock_fn||!cinit_fn||!csignal_fn||!cdestroy_fn||!cwait_fn||!ctimedwait_fn||!create_fn||!join_fn||!cancel_fn||!testcancel_fn||!setcancelstate_fn||!setcanceltype_fn||!once_fn||!key_create_fn||!setspecific_fn||!getspecific_fn||!key_delete_fn||!self_fn||!setname_fn||!getname_fn||!getschedparam_fn||!setschedparam_fn||!setschedprio_fn||!sched_yield_fn||!spin_init_fn||!spin_destroy_fn||!spin_lock_fn||!spin_trylock_fn||!spin_unlock_fn||!barrierattr_init_fn||!barrierattr_destroy_fn||!barrierattr_setpshared_fn||!barrierattr_getpshared_fn||!barrier_init_fn||!barrier_destroy_fn||!barrier_wait_fn||!sem_init_fn||!sem_destroy_fn||!sem_wait_fn||!sem_trywait_fn||!sem_timedwait_fn||!sem_post_fn||!sem_getvalue_fn||!getattr_np_fn||!attr_init_fn||!attr_destroy_fn||!attr_setdetachstate_fn||!attr_getdetachstate_fn||!attr_setstack_fn||!attr_getstack_fn||!attr_setstacksize_fn||!attr_getstacksize_fn||!attr_setguardsize_fn||!attr_getguardsize_fn||!attr_setschedpolicy_fn||!attr_getschedpolicy_fn||!attr_setschedparam_fn||!attr_getschedparam_fn||!attr_setinheritsched_fn||!attr_getinheritsched_fn||!mutexattr_init_fn||!mutexattr_destroy_fn||!mutexattr_settype_fn||!mutexattr_gettype_fn||!mutexattr_setrobust_fn||!mutexattr_getrobust_fn||!mutex_consistent_fn||!mutexattr_setprotocol_fn||!mutexattr_getprotocol_fn||!mutexattr_setprioceiling_fn||!mutexattr_getprioceiling_fn||!mutex_getprioceiling_fn||!mutex_setprioceiling_fn||!mutexattr_setpshared_fn||!mutexattr_getpshared_fn||!condattr_init_fn||!condattr_destroy_fn||!condattr_setclock_fn||!condattr_getclock_fn||!condattr_setpshared_fn||!condattr_getpshared_fn||!rwlock_init_fn||!rwlock_destroy_fn||!rwlock_rdlock_fn||!rwlock_wrlock_fn||!rwlock_tryrdlock_fn||!rwlock_trywrlock_fn||!rwlock_timedrdlock_fn||!rwlock_timedwrlock_fn||!rwlock_unlock_fn)return 1;
     if(minit_fn(guest_mutex,NULL)||cinit_fn(guest_cond,NULL))return 2;
     if(mlock_fn(guest_mutex))return 3;
     struct timespec deadline; if(clock_gettime(CLOCK_REALTIME,&deadline)!=0)return 14;
@@ -407,6 +414,32 @@ int main(void){
         main_stack_size == 0 ||
         attr_getguardsize_fn(guest_main_attr_storage, &main_guard_size) != 0)
         return 206;
+    void *main_stack_address = NULL;
+    size_t main_stack_range = 0;
+    if (attr_getstack_fn(guest_main_attr_storage, &main_stack_address,
+                         &main_stack_range) != 0 ||
+        main_stack_address == NULL || main_stack_range == 0 ||
+        main_stack_range != main_stack_size) return 212;
+    if (attr_getstack_fn(guest_main_attr_storage, NULL,
+                         &main_stack_range) != EINVAL ||
+        attr_getstack_fn(guest_main_attr_storage, &main_stack_address,
+                         NULL) != EINVAL) return 213;
+    unsigned char guest_custom_attr[64] = {0};
+    if (attr_init_fn(guest_custom_attr) != 0) return 214;
+    if (attr_setstack_fn(guest_custom_attr, guest_custom_stack,
+                         sizeof(guest_custom_stack)) != 0) return 215;
+    void *custom_stack_address = NULL;
+    size_t custom_stack_size = 0;
+    if (attr_getstack_fn(guest_custom_attr, &custom_stack_address,
+                         &custom_stack_size) != 0 ||
+        custom_stack_address != guest_custom_stack ||
+        custom_stack_size != sizeof(guest_custom_stack)) return 216;
+    if (attr_setstack_fn(guest_custom_attr, NULL,
+                         sizeof(guest_custom_stack)) != EINVAL ||
+        attr_setstack_fn(guest_custom_attr, guest_custom_stack, 1024) != EINVAL)
+        return 217;
+    if (attr_destroy_fn(guest_custom_attr) != 0) return 218;
+
     if (getattr_np_fn(UINT32_MAX, guest_main_attr_storage) != ESRCH ||
         getattr_np_fn(main_guest_tid, NULL) != EINVAL) return 207;
     /* Reusing the same opaque guest attr token refreshes its host snapshot. */

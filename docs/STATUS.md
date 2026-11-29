@@ -1,9 +1,9 @@
 # Estado do projeto
 
-Atualizado em 2026-11-29. Progresso incremental: Builds 1–66/100 aprovadas; Build 67/100 em validação. As Builds 49–51 passaram na suíte host/JNI, cross-compile ARMHF, testes ARMHF/QEMU e empacotamento DarkLauncher. A execução no R36S físico continua pendente.
+Atualizado em 2026-11-29. Progresso incremental: Builds 1–67/100 aprovadas; Build 68/100 em validação. As Builds 49–51 passaram na suíte host/JNI, cross-compile ARMHF, testes ARMHF/QEMU e empacotamento DarkLauncher. A execução no R36S físico continua pendente.
 
 ## Em validação
-- Build 67/100: adicionado `pthread_getattr_np` com tradução do ID guest para thread host e armazenamento do resultado na tabela de atributos guest; testes de stack size, guard size, thread principal, worker, thread inexistente e atributo inválido. CI pendente.
+- Build 68/100: adicionados `pthread_attr_getstack` e `pthread_attr_setstack`; teste consulta a região de stack/size da thread principal obtida via `pthread_getattr_np`, configura stack externa alinhada e valida endereço/tamanho e entradas inválidas. CI pendente.
 
 
 
@@ -25,6 +25,7 @@ Atualizado em 2026-11-29. Progresso incremental: Builds 1–66/100 aprovadas; Bu
 - Build 24/100: ampliado `fcntl` para aceitar stdin/stdout/stderr diretamente, preservando duplicação para o espaço de FDs virtuais; testes de `F_GETFL`, `F_GETFD` e `F_DUPFD` no stdout. CI #46318867932, #46318887664 e #46318896756 aprovados.
 
 ## Concluído nesta etapa
+- Build 67/100: adicionado `pthread_getattr_np` para threads guest gerenciadas, preenchendo a tabela de atributos host; testes de stack size e guard size na thread principal e worker, thread inexistente e reutilização do objeto guest; CI #46325432285 aprovado.
 - Build 66/100: adicionadas `pthread_mutexattr_set/getprotocol`, `pthread_mutexattr_set/getprioceiling`, `pthread_mutex_getprioceiling` e `pthread_mutex_setprioceiling`; testes de protocolo padrão, ceiling, argumentos inválidos e mutex sem protocolo PROTECT; CI #46325175914 aprovado.
 - Build 65/100: adicionados `sem_init/destroy/wait/trywait/timedwait/post/getvalue`; semáforos guest mapeados para tabela host, `pshared` rejeitado com `ENOTSUP` e espera fora do registry lock; testes de EAGAIN, timeout, contador e sincronização de worker; CI final #46324977562 aprovado após correção do código de erro para objeto nulo.
 - Build 64/100: adicionados `pthread_cancel`, `pthread_testcancel`, `pthread_setcancelstate` e `pthread_setcanceltype`; cleanup handler libera o slot guest em retorno, `pthread_exit` ou cancelamento; testes de cancelamento cooperativo, estados/tipos, `PTHREAD_CANCELED` e ID inexistente; CI #46324750426 aprovado.

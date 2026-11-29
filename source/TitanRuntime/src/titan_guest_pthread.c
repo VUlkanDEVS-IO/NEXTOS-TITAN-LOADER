@@ -733,6 +733,27 @@ static OnceEntry *once_entry(const void *guest, int create) {
     return free_entry;
 }
 
+static int TITAN_GUEST_ABI guest_pthread_attr_setstack(void *object,
+        void *stack_address, size_t stack_size) {
+    if (!object || !stack_address) return EINVAL;
+    registry_lock();
+    AttrEntry *entry = attr_entry(object, 0);
+    int result = entry ? pthread_attr_setstack(&entry->host, stack_address,
+                                                stack_size) : EINVAL;
+    registry_unlock();
+    return result;
+}
+static int TITAN_GUEST_ABI guest_pthread_attr_getstack(const void *object,
+        void **stack_address, size_t *stack_size) {
+    if (!object || !stack_address || !stack_size) return EINVAL;
+    registry_lock();
+    AttrEntry *entry = attr_entry(object, 0);
+    int result = entry ? pthread_attr_getstack(&entry->host, stack_address,
+                                                stack_size) : EINVAL;
+    registry_unlock();
+    return result;
+}
+
 static int TITAN_GUEST_ABI guest_pthread_attr_setstacksize(void *object,
         size_t stack_size) {
     if (!object) return EINVAL;
@@ -1331,6 +1352,8 @@ static DynLibFunction g_symbols[] = {
     PENTRY("pthread_attr_destroy",guest_pthread_attr_destroy),
     PENTRY("pthread_attr_setdetachstate",guest_pthread_attr_setdetachstate),
     PENTRY("pthread_attr_getdetachstate",guest_pthread_attr_getdetachstate),
+    PENTRY("pthread_attr_setstack",guest_pthread_attr_setstack),
+    PENTRY("pthread_attr_getstack",guest_pthread_attr_getstack),
     PENTRY("pthread_attr_setstacksize",guest_pthread_attr_setstacksize),
     PENTRY("pthread_attr_getstacksize",guest_pthread_attr_getstacksize),
     PENTRY("pthread_attr_setguardsize",guest_pthread_attr_setguardsize),
