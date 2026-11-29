@@ -1,8 +1,8 @@
 # Estado do projeto
 
-Atualizado em 2026-11-29. Progresso incremental: Build 9/100 (CI pendente).
+Atualizado em 2026-11-29. Progresso incremental: Build 9/100 aprovada; Build 10/100 em validação.
 
-## Concluído nesta etapa
+## Em validação\n- Build 10/100: adicionados `truncate/truncate64` para truncar arquivos por caminho dentro do sandbox, com `O_NOFOLLOW`, rejeição de caminhos fora da raiz e testes de tamanho, comprimento negativo, traversal e symlink final. CI pendente.\n\n## Concluído nesta etapa
 - Build 1/100: `access()` agora abre o objeto final com `O_PATH|O_NOFOLLOW`, rejeita symlink final e usa `faccessat2(AT_EMPTY_PATH)` para verificar o descritor fixado, evitando seguir um link trocado após a validação. Em kernels sem suporte a essa interface, falha fechado com `EOPNOTSUPP`.
 - Build 1/100: autoteste do filesystem cobre symlink final apontando para fora do sandbox; CI #285 aprovado, incluindo teste ARMHF/QEMU.
 - Build 2/100: adicionados `pread/pread64/pwrite/pwrite64` com FD virtual isolado e testes para leitura/escrita posicional sem alterar o offset compartilhado; execuções de CI concluídas com sucesso.
@@ -10,7 +10,7 @@ Atualizado em 2026-11-29. Progresso incremental: Build 9/100 (CI pendente).
 - Build 4/100: adicionados `fdatasync/fchmod` restritos a FDs virtuais, com validação de máscara de permissões e testes de descritor inválido; quatro execuções de CI aprovadas.
 - Build 5/100: adicionada estrutura explícita `TitanAndroidStat32` baseada no ABI Bionic ARM32 e exports `stat/stat64/lstat/lstat64/fstat/fstat64`; testes de conversão, sandbox, symlink e FD inválido; cinco execuções corrigidas de CI aprovadas.
 - Build 6/100: adicionados `opendir/readdir/readdir64/closedir` com handles virtuais geracionais, conversão para `TitanAndroidDirent32`, limite de 32 streams e fechamento no shutdown; testes de enumeração, EOF, traversal e handles stale; CI #46308981627 aprovado; ainda não testado no R36S físico.
-- Build 7/100: adicionados `rewinddir/telldir/seekdir` sobre handles virtuais; testes de cookies de posição, rewind, seek e rejeição de handles stale; CI #46310040550 aprovado (host JNI, ARMHF cross-compile e pacote DarkLauncher); ainda não testado no R36S físico.\n- Build 8/100 (em validação): adicionado `fcntl` limitado a FDs virtuais, com `F_GETFL`, `F_SETFL` (somente flags mutáveis) e `F_DUPFD`; testes de flags, duplicação a partir do menor FD solicitado, FD inválido e comando não suportado.
+- Build 7/100: adicionados `rewinddir/telldir/seekdir` sobre handles virtuais; testes de cookies de posição, rewind, seek e rejeição de handles stale; CI #46310040550 aprovado (host JNI, ARMHF cross-compile e pacote DarkLauncher); ainda não testado no R36S físico.\n- Build 8/100: adicionado `fcntl` limitado a FDs virtuais, com `F_GETFL`, `F_SETFL` (somente flags mutáveis) e `F_DUPFD`; CI #46310669750 aprovado.\n- Build 9/100: ampliado `fcntl` com `F_GETFD`, `F_SETFD` (somente `FD_CLOEXEC`) e `F_DUPFD_CLOEXEC`; testes de flags e duplicação CLOEXEC; CI #46311317580 aprovado.
 - Tela de seleção com cards para Clash Royale e Brawl Stars.
 - Tela de importação que detecta arquivos `.apk`, `.xapk` e `.apkm` em `./imports/`, associados pelo nome do arquivo (`clash`/`royale` e `brawl`/`stars`).
 - Diagnóstico somente leitura para detectar interfaces de rede Wi-Fi `wlan*`/`wl*`.
