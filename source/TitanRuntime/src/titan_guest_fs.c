@@ -63,6 +63,11 @@ static int g_root_fd = -1;
 static int g_guest_fds[TITAN_GUEST_FD_CAPACITY];
 static atomic_flag g_fd_lock = ATOMIC_FLAG_INIT;
 
+/* Forward declarations used by the epoll wrappers defined before the
+ * descriptor-table helpers. */
+static int guest_host_fd_locked(int guest_fd);
+static int duplicate_guest_fd(int guest_fd);
+
 static void fd_lock(void) {
     while (atomic_flag_test_and_set_explicit(&g_fd_lock, memory_order_acquire)) {}
 }
