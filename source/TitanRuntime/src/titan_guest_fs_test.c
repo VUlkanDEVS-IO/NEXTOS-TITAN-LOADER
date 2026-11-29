@@ -25,6 +25,8 @@ typedef int (TITAN_GUEST_ABI *GuestFdOp)(int);
 typedef int (TITAN_GUEST_ABI *GuestFchmod)(int, mode_t);
 typedef int (TITAN_GUEST_ABI *GuestStat)(const char *, TitanAndroidStat32 *);
 typedef int (TITAN_GUEST_ABI *GuestFstat)(int, TitanAndroidStat32 *);
+typedef int (TITAN_GUEST_ABI *GuestTruncate)(const char *, off_t);
+typedef int (TITAN_GUEST_ABI *GuestTruncate64)(const char *, int64_t);
 typedef void *(TITAN_GUEST_ABI *GuestOpendir)(const char *);
 typedef TitanAndroidDirent32 *(TITAN_GUEST_ABI *GuestReaddir)(void *);
 typedef int (TITAN_GUEST_ABI *GuestClosedir)(void *);
@@ -53,7 +55,7 @@ int main(void) {
     if(n < 18) return 6;
     GuestOpen op=NULL; GuestRead rd=NULL; GuestWrite wr=NULL;
     GuestClose cl=NULL; GuestFcntl fcntl_guest=NULL; GuestSeek sk=NULL; GuestAccess ac=NULL;
-    GuestPread pr=NULL; GuestPwrite pw=NULL; GuestDup du=NULL; GuestDup2 du2=NULL; GuestFdOp fdsync=NULL; GuestFchmod fchmod_guest=NULL; GuestStat stat_guest=NULL; GuestFstat fstat_guest=NULL; GuestOpendir dir_open=NULL; GuestReaddir dir_read=NULL; GuestClosedir dir_close=NULL; GuestTelldir dir_tell=NULL; GuestSeekdir dir_seek=NULL; GuestRewinddir dir_rewind=NULL;
+    GuestPread pr=NULL; GuestPwrite pw=NULL; GuestDup du=NULL; GuestDup2 du2=NULL; GuestFdOp fdsync=NULL; GuestFchmod fchmod_guest=NULL; GuestStat stat_guest=NULL; GuestFstat fstat_guest=NULL; GuestTruncate truncate_guest=NULL; GuestTruncate64 truncate64_guest=NULL; GuestOpendir dir_open=NULL; GuestReaddir dir_read=NULL; GuestClosedir dir_close=NULL; GuestTelldir dir_tell=NULL; GuestSeekdir dir_seek=NULL; GuestRewinddir dir_rewind=NULL;
     for(size_t i=0;i<n;i++){
         if(!strcmp(symbols[i].symbol,"open")) op=(GuestOpen)symbols[i].func;
         if(!strcmp(symbols[i].symbol,"read")) rd=(GuestRead)symbols[i].func;
@@ -70,6 +72,8 @@ int main(void) {
         if(!strcmp(symbols[i].symbol,"fchmod")) fchmod_guest=(GuestFchmod)symbols[i].func;
         if(!strcmp(symbols[i].symbol,"stat")) stat_guest=(GuestStat)symbols[i].func;
         if(!strcmp(symbols[i].symbol,"fstat")) fstat_guest=(GuestFstat)symbols[i].func;
+        if(!strcmp(symbols[i].symbol,"truncate")) truncate_guest=(GuestTruncate)symbols[i].func;
+        if(!strcmp(symbols[i].symbol,"truncate64")) truncate64_guest=(GuestTruncate64)symbols[i].func;
         if(!strcmp(symbols[i].symbol,"opendir")) dir_open=(GuestOpendir)symbols[i].func;
         if(!strcmp(symbols[i].symbol,"readdir")) dir_read=(GuestReaddir)symbols[i].func;
         if(!strcmp(symbols[i].symbol,"closedir")) dir_close=(GuestClosedir)symbols[i].func;
@@ -77,7 +81,7 @@ int main(void) {
         if(!strcmp(symbols[i].symbol,"seekdir")) dir_seek=(GuestSeekdir)symbols[i].func;
         if(!strcmp(symbols[i].symbol,"rewinddir")) dir_rewind=(GuestRewinddir)symbols[i].func;
     }
-    if(!op||!rd||!wr||!cl||!fcntl_guest||!sk||!ac||!pr||!pw||!du||!du2||!fdsync||!fchmod_guest||!stat_guest||!fstat_guest||!dir_open||!dir_read||!dir_close||!dir_tell||!dir_seek||!dir_rewind) return 7;
+    if(!op||!rd||!wr||!cl||!fcntl_guest||!sk||!ac||!pr||!pw||!du||!du2||!fdsync||!fchmod_guest||!stat_guest||!fstat_guest||!truncate_guest||!truncate64_guest||!dir_open||!dir_read||!dir_close||!dir_tell||!dir_seek||!dir_rewind) return 7;
     int fd=op("/data/save.bin",O_CREAT|O_RDWR|O_TRUNC,(mode_t)0600);
     if(fd<3||titan_guest_fs_virtual_fd_count()!=1) return 8;
     if(fchmod_guest(fd,0600)!=0) return 32;
@@ -111,6 +115,16 @@ int main(void) {
     memset(&guest_st,0xA5,sizeof(guest_st));
     if(fstat_guest(fd,&guest_st)!=0 || guest_st.st_size!=0 || (guest_st.st_mode & 0777)!=0600) return 35;
     if(stat_guest("/data/save.bin",&guest_st)!=0 || guest_st.st_size!=0 || (guest_st.st_mode & 0777)!=0600) return 36;
+    if (truncate_guest("/data/save.bin", 4) != 0) return 81;
+    if (fstat_guest(fd, &guest_st) != 0 || guest_st.st_size != 4) return 82;
+    if (truncate64_guest("/data/save.bin", 0) != 0) return 83;
+    if (fstat_guest(fd, &guest_st) != 0 || guest_st.st_size != 0) return 84;
+    errno = 0;
+    if (truncate64_guest("/data/save.bin", -1) == 0 || errno != EINVAL) return 85;
+    errno = 0;
+    if (truncate_guest("../secret", 0) == 0 || errno != EACCES) return 86;
+    errno = 0;
+    if (truncate_guest("/final-escape", 0) == 0 || errno != ELOOP) return 87;
     if(guest_st.st_ino==0 || guest_st.st_dev==0) return 37;
     errno=0;
     if(stat_guest("../secret",&guest_st)==0 || errno!=EACCES) return 38;
