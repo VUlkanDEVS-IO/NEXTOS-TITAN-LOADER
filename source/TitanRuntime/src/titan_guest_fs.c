@@ -862,6 +862,32 @@ static int TITAN_GUEST_ABI guest_rename(const char *old_path, const char *new_pa
     return result;
 }
 
+/* *at filesystem calls accept only AT_FDCWD; guest directory FDs are not
+ * host descriptors. All paths still pass through sandbox resolution. */
+static int TITAN_GUEST_ABI guest_mkdirat(int dirfd, const char *path, mode_t mode) {
+    if (dirfd != AT_FDCWD) { errno = EBADF; return -1; }
+    return guest_mkdir(path, mode);
+}
+
+static int TITAN_GUEST_ABI guest_unlinkat(int dirfd, const char *path, int flags) {
+    char leaf[PATH_MAX];
+    int parent, result, saved_errno;
+    if (dirfd != AT_FDCWD) { errno = EBADF; return -1; }
+    if (flags != 0 && flags != AT_REMOVEDIR) { errno = EINVAL; return -1; }
+    if (resolve_parent(path, &parent, leaf) != 0) return -1;
+    result = unlinkat(parent, leaf, flags);
+    saved_errno = errno; close(parent); errno = saved_errno;
+    return result;
+}
+
+static int TITAN_GUEST_ABI guest_renameat(int old_dirfd, const char *old_path,
+                                           int new_dirfd, const char *new_path) {
+    if (old_dirfd != AT_FDCWD || new_dirfd != AT_FDCWD) {
+        errno = EBADF; return -1;
+    }
+    return guest_rename(old_path, new_path);
+}
+
 size_t titan_guest_fs_append_symbols(DynLibFunction *symbols, size_t capacity,
                                      size_t offset) {
     static DynLibFunction entries[] = {
@@ -908,6 +934,9 @@ size_t titan_guest_fs_append_symbols(DynLibFunction *symbols, size_t capacity,
         { (char *)"rmdir", (uintptr_t)&guest_rmdir },
         { (char *)"mkdir", (uintptr_t)&guest_mkdir },
         { (char *)"rename", (uintptr_t)&guest_rename },
+        { (char *)"mkdirat", (uintptr_t)&guest_mkdirat },
+        { (char *)"unlinkat", (uintptr_t)&guest_unlinkat },
+        { (char *)"renameat", (uintptr_t)&guest_renameat },
         { (char *)"access", (uintptr_t)&guest_access },
         { (char *)"faccessat", (uintptr_t)&guest_faccessat },
         { (char *)"readlink", (uintptr_t)&guest_readlink },
