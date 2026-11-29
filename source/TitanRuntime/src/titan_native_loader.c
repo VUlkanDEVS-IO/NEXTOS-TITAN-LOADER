@@ -12,8 +12,17 @@
 #ifndef MAP_ANONYMOUS
 #define MAP_ANONYMOUS MAP_ANON
 #endif
-static const char *const k_titan_modules[3] = {
+static const char *const k_legacy_modules[3] = {
     "libfmod.so", "libg.so", "liboffline.so"
+};
+static const char *const k_clash_royale_modules[7] = {
+    "libc++_shared.so",
+    "libfmod.so",
+    "libfmodstudio.so",
+    "libsentry.so",
+    "libsentry-android.so",
+    "libscid_sdk.so",
+    "libg.so"
 };
 /* so_util maps each PT_LOAD at base + p_vaddr and sizes through the final
  * non-executable segment. Calculate that span from the actual ELF. */
@@ -89,7 +98,7 @@ static int load_one(TitanNativeLoader *loader, const char *directory,
     void *mapping;
     TitanNativeModule *module;
     int written;
-    if (loader->module_count >= 3) return -1;
+    if (loader->module_count >= sizeof(loader->modules) / sizeof(loader->modules[0])) return -1;
     written = snprintf(path, sizeof(path), "%s/%s", directory, soname);
     if (written < 0 || (size_t)written >= sizeof(path)) return -1;
     if (titan_elf32_mapping_size(path, &map_size) != 0) {
@@ -141,13 +150,17 @@ static int load_one(TitanNativeLoader *loader, const char *directory,
             soname, loader->symbol_count);
     return 0;
 }
-int titan_native_loader_init(TitanNativeLoader *loader,
-                             DynLibFunction *base_symbols,
-                             size_t base_symbol_count,
-                             const char *native_lib_dir,
-                             int run_elf_constructors) {
+static int titan_native_loader_init_list(TitanNativeLoader *loader,
+                                           DynLibFunction *base_symbols,
+                                           size_t base_symbol_count,
+                                           const char *native_lib_dir,
+                                           const char *const *modules,
+                                           size_t module_count,
+                                           int run_elf_constructors) {
     if (!loader || !base_symbols || base_symbol_count == 0 ||
-        !native_lib_dir || !native_lib_dir[0] || base_symbol_count > INT32_MAX)
+        !native_lib_dir || !native_lib_dir[0] || base_symbol_count > INT32_MAX ||
+        !modules || module_count == 0 ||
+        module_count > sizeof(loader->modules) / sizeof(loader->modules[0]))
         return -1;
     memset(loader, 0, sizeof(*loader));
     loader->symbols = (DynLibFunction *)malloc(
@@ -156,9 +169,8 @@ int titan_native_loader_init(TitanNativeLoader *loader,
     memcpy(loader->symbols, base_symbols,
            sizeof(DynLibFunction) * base_symbol_count);
     loader->symbol_count = (int)base_symbol_count;
-    /* Match the APK's System.loadLibrary order. */
-    for (size_t i = 0; i < 3; ++i) {
-        if (load_one(loader, native_lib_dir, k_titan_modules[i],
+    for (size_t i = 0; i < module_count; ++i) {
+        if (load_one(loader, native_lib_dir, modules[i],
                      run_elf_constructors) != 0) {
             titan_native_loader_dispose(loader);
             return -1;
@@ -166,6 +178,25 @@ int titan_native_loader_init(TitanNativeLoader *loader,
     }
     loader->initialized = 1;
     return 0;
+}
+
+int titan_native_loader_init(TitanNativeLoader *loader,
+                             DynLibFunction *base_symbols,
+                             size_t base_symbol_count,
+                             const char *native_lib_dir,
+                             int run_elf_constructors) {
+    return titan_native_loader_init_list(loader, base_symbols,
+        base_symbol_count, native_lib_dir, k_legacy_modules, 3,
+        run_elf_constructors);
+}
+
+int titan_native_loader_init_clash_royale(TitanNativeLoader *loader,
+                                         DynLibFunction *base_symbols,
+                                         size_t base_symbol_count,
+                                         const char *native_lib_dir) {
+    /* Strictly map/relocate/resolve only. No constructors or JNI_OnLoad. */
+    return titan_native_loader_init_list(loader, base_symbols,
+        base_symbol_count, native_lib_dir, k_clash_royale_modules, 7, 0);
 }
 uintptr_t titan_native_loader_find(TitanNativeLoader *loader,
                                    const char *symbol_name) {
