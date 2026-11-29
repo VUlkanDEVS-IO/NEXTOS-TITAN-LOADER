@@ -411,7 +411,7 @@ static int open_guest_directory(const char *path) {
         return -1;
     }
     memcpy(normalized, path, length + 1);
-    while (length > 1 && normalized[length - 1] == '/') normalized[--length] = '\\0';
+    while (length > 1 && normalized[length - 1] == '/') normalized[--length] = '\0';
     if (!strcmp(normalized, "/") || !strcmp(normalized, ".")) {
         fd_lock();
         if (g_root_fd < 0) { fd_unlock(); errno = ENODEV; return -1; }
