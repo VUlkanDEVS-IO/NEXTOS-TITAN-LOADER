@@ -407,6 +407,21 @@ static int TITAN_GUEST_ABI guest_fdatasync(int fd) {
     return result;
 }
 
+/* Path chmod pins the final non-symlink object before changing mode. */
+static int TITAN_GUEST_ABI guest_chmod(const char *path, mode_t mode) {
+    char leaf[PATH_MAX];
+    int parent = -1, target = -1, result = -1, saved_errno;
+    if (mode & ~(mode_t)07777) { errno = EINVAL; return -1; }
+    if (resolve_parent(path, &parent, leaf) != 0) return -1;
+    target = openat(parent, leaf, O_RDONLY | O_NOFOLLOW | O_CLOEXEC);
+    if (target >= 0) result = fchmod(target, mode & 0777);
+    saved_errno = errno;
+    if (target >= 0) close(target);
+    close(parent);
+    errno = saved_errno;
+    return result;
+}
+
 static int TITAN_GUEST_ABI guest_fchmod(int fd, mode_t mode) {
     int result;
     if (mode & ~07777) { errno = EINVAL; return -1; }
@@ -855,6 +870,7 @@ size_t titan_guest_fs_append_symbols(DynLibFunction *symbols, size_t capacity,
         { (char *)"truncate64", (uintptr_t)&guest_truncate64 },
         { (char *)"fdatasync", (uintptr_t)&guest_fdatasync },
         { (char *)"fchmod", (uintptr_t)&guest_fchmod },
+        { (char *)"chmod", (uintptr_t)&guest_chmod },
         { (char *)"opendir", (uintptr_t)&guest_opendir },
         { (char *)"readdir", (uintptr_t)&guest_readdir },
         { (char *)"readdir64", (uintptr_t)&guest_readdir },
