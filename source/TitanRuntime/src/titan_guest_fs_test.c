@@ -163,6 +163,18 @@ int main(void) {
     int standard_copy = fcntl_guest(1, F_DUPFD, 3);
     if (standard_copy < 3 || fcntl_guest(standard_copy, F_GETFL) < 0) return 167;
     if (cl(standard_copy) != 0) return 168;
+    int standard_dup = du(1);
+    if (standard_dup < 3) return 170;
+    errno = 0;
+    off_t standard_position = sk(standard_dup, 0, SEEK_CUR);
+    if (standard_position == (off_t)-1 && errno == EBADF) return 171;
+    if (cl(standard_dup) != 0) return 172;
+    int standard_dup2_target = op("/data/stdio-dup2.bin", O_CREAT | O_RDWR | O_TRUNC, (mode_t)0600);
+    if (standard_dup2_target < 3 || du2(1, standard_dup2_target) != standard_dup2_target) return 173;
+    errno = 0;
+    standard_position = sk(standard_dup2_target, 0, SEEK_CUR);
+    if (standard_position == (off_t)-1 && errno == EBADF) return 174;
+    if (cl(standard_dup2_target) != 0) return 175;
     if (fcntl_guest(fd, F_SETFL, O_APPEND) != 0) return 66;
     status_flags = fcntl_guest(fd, F_GETFL);
     if (status_flags < 0 || !(status_flags & O_APPEND)) return 67;
