@@ -107,5 +107,3 @@ jobs:
           path: royale-offline-nextos-armhf-stage1.zip
           if-no-files-found: error
           retention-days: 14
-
-[executed on device: SnyX-PC (cde0589c-0418-41c7-a0c5-371e66fb4eb6)]
