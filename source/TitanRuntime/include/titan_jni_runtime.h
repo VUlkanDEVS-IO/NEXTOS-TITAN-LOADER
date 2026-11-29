@@ -25,6 +25,10 @@
 #define TITAN_JNI_SLOT_DELETE_LOCAL_REF 23
 #define TITAN_JNI_SLOT_IS_SAME_OBJECT 24
 #define TITAN_JNI_SLOT_NEW_LOCAL_REF 25
+#define TITAN_JNI_SLOT_NEW_STRING 163
+#define TITAN_JNI_SLOT_GET_STRING_LENGTH 164
+#define TITAN_JNI_SLOT_GET_STRING_CHARS 165
+#define TITAN_JNI_SLOT_RELEASE_STRING_CHARS 166
 #define TITAN_JNI_SLOT_NEW_STRING_UTF 167
 #define TITAN_JNI_SLOT_GET_STRING_UTF_LENGTH 168
 #define TITAN_JNI_SLOT_GET_STRING_UTF_CHARS 169
@@ -61,6 +65,7 @@ TitanJNIEnv *titan_jni_runtime_env(void);
 
 /* Create JNI string/byte[] handles for bridge code; caller owns each local ref. */
 TitanJString titan_jni_runtime_new_string_utf(const char *modified_utf8);
+TitanJString titan_jni_runtime_new_string_utf16(const uint16_t *chars, int32_t length);
 TitanJByteArray titan_jni_runtime_new_byte_array(int32_t length);
 
 /* Exercises the exact JNI slots used by the audited JNI_OnLoad/FM0D paths. */
