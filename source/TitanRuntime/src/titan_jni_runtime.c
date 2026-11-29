@@ -279,10 +279,25 @@ TitanJNIEnv *titan_jni_runtime_env(void) {
         ? &g_env_handle : NULL;
 }
 
+
+static int valid_modified_utf8(const unsigned char *s) {
+    while (*s) {
+        if (*s <= 0x7f) { ++s; continue; }
+        if (*s == 0xc0 && s[1] == 0x80) { s += 2; continue; }
+        if (*s >= 0xc2 && *s <= 0xdf && (s[1] & 0xc0) == 0x80) { s += 2; continue; }
+        if (*s >= 0xe0 && *s <= 0xef && s[1] && s[2] &&
+            (s[2] & 0xc0) == 0x80 &&
+            (( *s == 0xe0 && s[1] >= 0xa0 && s[1] <= 0xbf) ||
+             ( *s != 0xe0 && (s[1] & 0xc0) == 0x80))) { s += 3; continue; }
+        return 0;
+    }
+    return 1;
+}
+
 TitanJString titan_jni_runtime_new_string_utf(const char *modified_utf8) {
     struct TitanJObjectRef *ref;
     size_t length;
-    if (!g_initialized || !modified_utf8) return NULL;
+    if (!g_initialized || !modified_utf8 || !valid_modified_utf8((const unsigned char *)modified_utf8)) return NULL;
     length = strlen(modified_utf8);
     if (length > INT32_MAX) return NULL;
     ref = (struct TitanJObjectRef *)calloc(1, sizeof(*ref));
