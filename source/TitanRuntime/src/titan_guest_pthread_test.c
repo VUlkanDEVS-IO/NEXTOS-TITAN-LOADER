@@ -37,6 +37,7 @@ static void *TITAN_GUEST_ABI worker(void *unused){
     (void)unused;
     if(!self_fn())return (void *)1;
     if(setspecific_fn(tls_key,(void *)(uintptr_t)0x1234)!=0)return (void *)2;
+    if(getspecific_fn(tls_key)!=(void *)(uintptr_t)0x1234)return (void *)4;
     if(mlock_fn(guest_mutex)!=0)return (void *)3;
     atomic_store(&ready,1);
     csignal_fn(guest_cond);
