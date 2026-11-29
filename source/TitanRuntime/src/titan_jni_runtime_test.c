@@ -31,6 +31,33 @@ int main(void) {
         fputs("JNI runtime initialization failed\n", stderr);
         return 1;
     }
+    {
+        TitanJNIEnv *env = titan_jni_runtime_env();
+        typedef TitanJClass (TITAN_GUEST_ABI *FindClassFn)(TitanJNIEnv *, const char *);
+        typedef TitanJClass (TITAN_GUEST_ABI *GetObjectClassFn)(TitanJNIEnv *, TitanJObject);
+        typedef TitanJBoolean (TITAN_GUEST_ABI *IsInstanceOfFn)(TitanJNIEnv *, TitanJObject, TitanJClass);
+        FindClassFn find = (FindClassFn)(uintptr_t)(*env)->slots[TITAN_JNI_SLOT_FIND_CLASS];
+        GetObjectClassFn get_class = (GetObjectClassFn)(uintptr_t)(*env)->slots[TITAN_JNI_SLOT_GET_OBJECT_CLASS];
+        IsInstanceOfFn is_instance = (IsInstanceOfFn)(uintptr_t)(*env)->slots[TITAN_JNI_SLOT_IS_INSTANCE_OF];
+        TitanJClass string_class = find(env, "java/lang/String");
+        TitanJClass object_class = find(env, "java/lang/Object");
+        TitanJClass byte_array_class = find(env, "[B");
+        TitanJString string = titan_jni_runtime_new_string_utf("class-check");
+        TitanJByteArray bytes = titan_jni_runtime_new_byte_array(4);
+        if (!find || !get_class || !is_instance || !string_class || !object_class ||
+            !byte_array_class || !string || !bytes ||
+            get_class(env, (TitanJObject)string) != string_class ||
+            get_class(env, (TitanJObject)bytes) != byte_array_class ||
+            !is_instance(env, (TitanJObject)string, string_class) ||
+            !is_instance(env, (TitanJObject)string, object_class) ||
+            is_instance(env, (TitanJObject)string, byte_array_class) ||
+            !is_instance(env, (TitanJObject)bytes, byte_array_class) ||
+            !is_instance(env, NULL, string_class)) {
+            fputs("JNI object class/type self-test failed\\n", stderr);
+            return 1;
+        }
+    }
+
     g_vm = titan_jni_runtime_vm();
     g_main_env = titan_jni_runtime_env();
     pthread_t worker;
