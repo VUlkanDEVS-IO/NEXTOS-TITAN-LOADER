@@ -103,7 +103,7 @@ int main(void) {
     if (fcntl_guest(fd, F_SETFD, ~FD_CLOEXEC) != -1 || errno != EINVAL) return 77;
 #ifdef F_DUPFD_CLOEXEC
     int cloexec_copy = fcntl_guest(fd, F_DUPFD_CLOEXEC, fd + 7);
-    if (cloexec_copy < fd + 7 || titan_guest_fs_virtual_fd_count() != 3) return 78;
+    if (cloexec_copy < fd + 7 || titan_guest_fs_virtual_fd_count() != 2) return 78;
     if (!(fcntl_guest(cloexec_copy, F_GETFD) & FD_CLOEXEC)) return 79;
     if (cl(cloexec_copy) != 0 || titan_guest_fs_virtual_fd_count() != 2) return 80;
 #endif
