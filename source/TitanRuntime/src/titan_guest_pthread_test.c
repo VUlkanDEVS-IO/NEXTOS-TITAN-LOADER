@@ -87,7 +87,7 @@ static RwlockOpFn rwlock_destroy_fn, rwlock_rdlock_fn, rwlock_wrlock_fn;
 static RwlockOpFn rwlock_tryrdlock_fn, rwlock_trywrlock_fn, rwlock_unlock_fn;
 static RwlockTimedFn rwlock_timedrdlock_fn, rwlock_timedwrlock_fn;
 static unsigned char guest_mutex[64],guest_cond[64],guest_once[64],guest_rwlock[128];
-static unsigned char guest_recursive_mutex[64], guest_errorcheck_mutex[64];
+static unsigned char guest_recursive_mutex[64], guest_errorcheck_mutex[64], guest_invalid_attr_mutex[64];
 static atomic_int ready,once_count,destructor_count;
 static atomic_int name_ready,name_release;
 static atomic_int detached_started,detached_release,detached_completed;
@@ -316,7 +316,7 @@ int main(void){
     if (munlock_fn(guest_errorcheck_mutex) != 0 ||
         mdestroy_fn(guest_errorcheck_mutex) != 0) return 100;
     if (minit_fn(guest_errorcheck_mutex, guest_mutex_attr) != 0) return 101;
-    if (minit_fn(guest_errorcheck_mutex, (const void *)0x1234) != EINVAL)
+    if (minit_fn(guest_invalid_attr_mutex, (const void *)0x1234) != EINVAL)
         return 102;
     if (mdestroy_fn(guest_errorcheck_mutex) != 0) return 103;
     if (mutexattr_destroy_fn(guest_mutex_attr) != 0 ||
