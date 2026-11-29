@@ -14,6 +14,9 @@
 #ifndef MAP_ANONYMOUS
 #define MAP_ANONYMOUS MAP_ANON
 #endif
+#ifndef PT_ARM_EXIDX
+#define PT_ARM_EXIDX 0x70000001
+#endif
 static const char *const k_legacy_modules[3] = {
     "libfmod.so", "libg.so", "liboffline.so"
 };
@@ -29,12 +32,17 @@ static const char *const k_clash_royale_modules[7] = {
 /* so_util maps each PT_LOAD at base + p_vaddr and sizes through the final
  * non-executable segment. Calculate that span from the actual ELF. */
 static int titan_elf32_mapping_size(const char *path, size_t *out_size,
+                                    uintptr_t *out_min_vaddr,
+                                    uint32_t *out_exidx_vaddr,
+                                    int *out_exidx_count,
                                     int require_android_soft_abi) {
     FILE *fp = NULL;
     Elf32_Ehdr eh;
     Elf32_Phdr *ph = NULL;
     long file_size;
-    uint64_t max_end = 0;
+    uint64_t max_end = 0, min_start = UINT64_MAX;
+    uint32_t exidx_vaddr = 0;
+    int exidx_count = 0;
     int load_count = 0, text_seen = 0, data_seen = 0, result = -1;
     if (!path || !out_size) return -1;
     fp = fopen(path, "rb");
@@ -59,8 +67,17 @@ static int titan_elf32_mapping_size(const char *path, size_t *out_size,
         fread(ph, sizeof(*ph), eh.e_phnum, fp) != eh.e_phnum) goto done;
     for (unsigned i = 0; i < eh.e_phnum; ++i) {
         uint64_t end, align, memsz;
+        if (ph[i].p_type == PT_ARM_EXIDX) {
+            if (exidx_count || ph[i].p_memsz == 0 ||
+                (ph[i].p_memsz % 8u) != 0 || (ph[i].p_vaddr & 3u) != 0 ||
+                ph[i].p_memsz / 8u > INT32_MAX) goto done;
+            exidx_vaddr = ph[i].p_vaddr;
+            exidx_count = (int)(ph[i].p_memsz / 8u);
+            continue;
+        }
         if (ph[i].p_type != PT_LOAD) continue;
         load_count++;
+        if (ph[i].p_vaddr < min_start) min_start = ph[i].p_vaddr;
         if (ph[i].p_flags & PF_X) text_seen = 1; else data_seen = 1;
         align = ph[i].p_align;
         if (align < 1) align = 1;
@@ -71,19 +88,35 @@ static int titan_elf32_mapping_size(const char *path, size_t *out_size,
     }
     /* Matches this so_util's two-segment text/data assumptions. */
     if (load_count < 2 || !text_seen || !data_seen || max_end == 0 ||
-        max_end > SIZE_MAX - 4095) goto done;
+        min_start == UINT64_MAX || max_end > SIZE_MAX - 4095) goto done;
+    if (exidx_count) {
+        uint64_t exidx_end = (uint64_t)exidx_vaddr + (uint64_t)exidx_count * 8u;
+        int covered = 0;
+        for (unsigned i = 0; i < eh.e_phnum; ++i) {
+            uint64_t seg_end = (uint64_t)ph[i].p_vaddr + ph[i].p_memsz;
+            if (ph[i].p_type == PT_LOAD && (ph[i].p_flags & PF_R) &&
+                exidx_vaddr >= ph[i].p_vaddr && exidx_end <= seg_end) {
+                covered = 1; break;
+            }
+        }
+        if (!covered || exidx_end > max_end) goto done;
+    }
     max_end = (max_end + 4095) & ~(uint64_t)4095;
     *out_size = (size_t)max_end;
+    if (out_min_vaddr) *out_min_vaddr = (uintptr_t)min_start;
+    if (out_exidx_vaddr) *out_exidx_vaddr = exidx_vaddr;
+    if (out_exidx_count) *out_exidx_count = exidx_count;
     result = 0;
 done:
     free(ph);
     fclose(fp);
     return result;
 }
-static int append_module_symbols(TitanNativeLoader *loader) {
+static int append_module_symbols(TitanNativeLoader *loader,
+                                 size_t *out_start, size_t *out_count) {
     int count = 0;
     DynLibFunction *snapshot = so_snapshot_symbols(&count);
-    if (!snapshot || count <= 0) { free(snapshot); return 0; }
+    if (!snapshot || count <= 0) { free(snapshot); if(out_start)*out_start=(size_t)loader->symbol_count; if(out_count)*out_count=0; return 0; }
     if ((size_t)loader->symbol_count + (size_t)count >
         (size_t)INT32_MAX / sizeof(DynLibFunction)) {
         free(snapshot); return -1;
@@ -94,6 +127,8 @@ static int append_module_symbols(TitanNativeLoader *loader) {
     loader->symbols = grown;
     memcpy(loader->symbols + loader->symbol_count, snapshot,
            sizeof(DynLibFunction) * (size_t)count);
+    if(out_start)*out_start=(size_t)loader->symbol_count;
+    if(out_count)*out_count=(size_t)count;
     loader->symbol_count += count;
     free(snapshot);
     return count;
@@ -103,13 +138,19 @@ static int load_one(TitanNativeLoader *loader, const char *directory,
                     int require_android_soft_abi) {
     char path[1024];
     size_t map_size = 0;
+    uintptr_t min_vaddr = 0;
+    uint32_t exidx_vaddr = 0;
+    int exidx_count = 0;
+    size_t symbol_start = 0, symbol_count = 0;
     void *mapping;
     TitanNativeModule *module;
     int written;
     if (loader->module_count >= sizeof(loader->modules) / sizeof(loader->modules[0])) return -1;
     written = snprintf(path, sizeof(path), "%s/%s", directory, soname);
     if (written < 0 || (size_t)written >= sizeof(path)) return -1;
-    if (titan_elf32_mapping_size(path, &map_size, require_android_soft_abi) != 0) {
+    if (titan_elf32_mapping_size(path, &map_size, &min_vaddr,
+                                &exidx_vaddr, &exidx_count,
+                                require_android_soft_abi) != 0) {
         fprintf(stderr, "[TitanLoader] invalid/unsupported ELF: %s\n", path);
         return -1;
     }
@@ -143,7 +184,7 @@ static int load_one(TitanNativeLoader *loader, const char *directory,
     so_finalize();
     so_flush_caches();
     if (run_constructors) so_execute_init_array();
-    if (append_module_symbols(loader) < 0) {
+    if (append_module_symbols(loader, &symbol_start, &symbol_count) < 0) {
         fprintf(stderr, "[TitanLoader] export snapshot failed: %s\n", soname);
         so_free_temp(); munmap(mapping, map_size); return -1;
     }
@@ -154,6 +195,12 @@ static int load_one(TitanNativeLoader *loader, const char *directory,
     module->mapping_size = map_size;
     module->loaded = 1;
     module->constructors_ran = !!run_constructors;
+    module->load_start = (uintptr_t)mapping + min_vaddr;
+    module->load_end = (uintptr_t)mapping + map_size;
+    module->symbol_start = symbol_start;
+    module->symbol_count = symbol_count;
+    module->arm_exidx = exidx_count ? (const uint32_t *)((uintptr_t)mapping + exidx_vaddr) : NULL;
+    module->arm_exidx_count = exidx_count;
     fprintf(stderr, "[TitanLoader] ready: %s (%d symbols available)\n",
             soname, loader->symbol_count);
     return 0;
@@ -240,10 +287,14 @@ int titan_native_loader_init_clash_royale(TitanNativeLoader *loader,
     /* Strictly map/relocate/resolve only. No constructors or JNI_OnLoad. */
     int result = titan_native_loader_init_list(loader, base_symbols,
         base_symbol_count, native_lib_dir, k_clash_royale_modules, 7, 0, 1);
-    if (result == 0)
+    if (result == 0) {
         titan_platform_set_dl_backend(loader, titan_dl_open_backend,
                                       titan_dl_sym_backend,
                                       titan_dl_close_backend);
+        titan_platform_set_dl_addr_backend(
+            (TitanHostDlAddr)titan_native_loader_dladdr,
+            (TitanHostDlUnwindFindExidx)titan_native_loader_dl_unwind_find_exidx);
+    }
     return result;
 }
 int titan_native_loader_init_clash_royale_platform(TitanNativeLoader *loader,
@@ -277,9 +328,51 @@ uintptr_t titan_native_loader_find(TitanNativeLoader *loader,
             return loader->symbols[i].func;
     return 0;
 }
+int titan_native_loader_dladdr(TitanNativeLoader *loader, const void *address,
+                               TitanGuestDlInfo *info) {
+    if (!loader || !address || !info) return 0;
+    memset(info, 0, sizeof(*info));
+    uintptr_t pc = (uintptr_t)address & ~(uintptr_t)1u;
+    for (size_t i = 0; i < loader->module_count; ++i) {
+        TitanNativeModule *module = &loader->modules[i];
+        if (!module->loaded || pc < module->load_start || pc >= module->load_end)
+            continue;
+        info->dli_fname = module->soname;
+        info->dli_fbase = module->mapping;
+        uintptr_t best = 0;
+        for (size_t j = 0; j < module->symbol_count; ++j) {
+            size_t index = module->symbol_start + j;
+            if (index >= (size_t)loader->symbol_count) break;
+            uintptr_t symbol = loader->symbols[index].func & ~(uintptr_t)1u;
+            if (symbol >= module->load_start && symbol <= pc && symbol >= best) {
+                best = symbol;
+                info->dli_sname = loader->symbols[index].symbol;
+                info->dli_saddr = (void *)loader->symbols[index].func;
+            }
+        }
+        return 1;
+    }
+    return 0;
+}
+const uint32_t *titan_native_loader_dl_unwind_find_exidx(
+    TitanNativeLoader *loader, const void *pc, int *count) {
+    if (count) *count = 0;
+    if (!loader || !pc || !count) return NULL;
+    uintptr_t address = (uintptr_t)pc & ~(uintptr_t)1u;
+    for (size_t i = 0; i < loader->module_count; ++i) {
+        TitanNativeModule *module = &loader->modules[i];
+        if (module->loaded && address >= module->load_start &&
+            address < module->load_end) {
+            *count = module->arm_exidx_count;
+            return module->arm_exidx;
+        }
+    }
+    return NULL;
+}
 void titan_native_loader_dispose(TitanNativeLoader *loader) {
     if (!loader) return;
     titan_platform_set_dl_backend(NULL, NULL, NULL, NULL);
+    titan_platform_set_dl_addr_backend(NULL, NULL);
     /* The current so_util implementation has single-module global state.
      * Mappings stay resident until teardown to keep snapshot strings valid. */
     for (size_t i = 0; i < loader->module_count; ++i)
