@@ -1,9 +1,9 @@
 # Estado do projeto
 
-Atualizado em 2026-11-29. Progresso incremental: Build 14/100 aprovada; Build 15/100 em validação.
+Atualizado em 2026-11-29. Progresso incremental: Build 15/100 aprovada; Build 16/100 em validação.
 
 ## Em validação
-- Build 15/100: exports `symlink` e `symlinkat` para criar links simbólicos em destinos resolvidos dentro do sandbox; `symlinkat` restrito a `AT_FDCWD`. O alvo é armazenado como texto e não é seguido pela operação. Testes de leitura posterior, destino duplicado, traversal e dirfd inválido. CI pendente.
+- Build 16/100: export `chmod` para alterar permissões por caminho; o destino final é aberto com `O_NOFOLLOW` antes de aplicar `fchmod`, mantendo a operação dentro do sandbox e rejeitando symlinks finais. Máscara de modo validada e testes de permissões, traversal, symlink e argumento inválido. CI pendente.
 
 ## Concluído nesta etapa
 - Build 1/100: `access()` agora abre o objeto final com `O_PATH|O_NOFOLLOW`, rejeita symlink final e usa `faccessat2(AT_EMPTY_PATH)` para verificar o descritor fixado, evitando seguir um link trocado após a validação. Em kernels sem suporte a essa interface, falha fechado com `EOPNOTSUPP`.
@@ -21,6 +21,7 @@ Atualizado em 2026-11-29. Progresso incremental: Build 14/100 aprovada; Build 15
 - Build 12/100: adicionado `ftruncate64` para ABI guest ARM32 e testes de truncamento por descritor, incluindo tamanho acima de 2 GiB, tamanho negativo e FD inválido; CI #46312276818 aprovado.
 - Build 13/100: adicionado `faccessat` restrito a `AT_FDCWD` e flags zero, reutilizando a validação de permissões e o confinamento do sandbox; testes de acesso, traversal, symlink final e argumentos inválidos; CI #46312540469 aprovado.
 - Build 14/100: adicionados `readlink` e `readlinkat`, com resolução confinada ao sandbox e teste de leitura do destino textual sem seguir o link; CI #46312908190 aprovado.
+- Build 15/100: adicionados `symlink` e `symlinkat` para criar links simbólicos em destinos dentro do sandbox; o alvo é armazenado literalmente e `symlinkat` aceita somente `AT_FDCWD`. Testes de leitura posterior, duplicidade, traversal e dirfd inválido; CI #46313475905 aprovado.
 - Tela de seleção com cards para Clash Royale e Brawl Stars.
 - Tela de importação que detecta arquivos `.apk`, `.xapk` e `.apkm` em `./imports/`, associados pelo nome do arquivo (`clash`/`royale` e `brawl`/`stars`).
 - Diagnóstico somente leitura para detectar interfaces de rede Wi-Fi `wlan*`/`wl*`.
