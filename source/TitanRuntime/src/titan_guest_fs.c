@@ -444,6 +444,18 @@ static int TITAN_GUEST_ABI guest_fdatasync(int fd) {
     return result;
 }
 
+/* Preserve guest descriptor translation for terminal detection. */
+static int TITAN_GUEST_ABI guest_isatty(int fd) {
+    int result;
+    if (fd >= 0 && fd <= 2) return isatty(fd);
+    fd_lock();
+    int host_fd = guest_host_fd_locked(fd);
+    if (host_fd < 0) { fd_unlock(); errno = EBADF; return 0; }
+    result = isatty(host_fd);
+    fd_unlock();
+    return result;
+}
+
 /* Path chmod pins the final non-symlink object before changing mode. */
 static int TITAN_GUEST_ABI guest_chmod(const char *path, mode_t mode) {
     char leaf[PATH_MAX];
@@ -985,6 +997,7 @@ size_t titan_guest_fs_append_symbols(DynLibFunction *symbols, size_t capacity,
         { (char *)"truncate", (uintptr_t)&guest_truncate },
         { (char *)"truncate64", (uintptr_t)&guest_truncate64 },
         { (char *)"fdatasync", (uintptr_t)&guest_fdatasync },
+        { (char *)"isatty", (uintptr_t)&guest_isatty },
         { (char *)"fchmod", (uintptr_t)&guest_fchmod },
         { (char *)"chmod", (uintptr_t)&guest_chmod },
         { (char *)"fchmodat", (uintptr_t)&guest_fchmodat },
