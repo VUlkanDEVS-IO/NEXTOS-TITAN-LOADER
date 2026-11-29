@@ -458,6 +458,6 @@ const char *titan_platform_imports_status(void) {
            "checked memory/string fortify, time/random, scalar libm, Android "
            "log write/print, errno, sandboxed virtual-FD filesystem subset, and "
            "Bionic pthread mutex/condition/thread/once/TLS subset. Remaining filesystem, "
-           "advanced pthread features, ARM EHABI unwind backend, Android assets/windows, "
+           "advanced pthread features, full ARM EHABI unwinder, Android assets/windows, "
            "and EGL/GLES remain unresolved.";
 }
