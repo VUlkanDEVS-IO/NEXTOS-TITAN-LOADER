@@ -419,7 +419,7 @@ static int open_guest_directory(const char *path) {
         fd_unlock();
         return fd;
     }
-    if (resolve_parent(path, &parent, leaf) != 0) return -1;
+    if (resolve_parent(normalized, &parent, leaf) != 0) return -1;
     fd = openat(parent, leaf, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC);
     saved_errno = errno;
     close(parent);
