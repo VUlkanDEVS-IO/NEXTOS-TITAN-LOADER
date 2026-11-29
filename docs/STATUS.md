@@ -1,9 +1,9 @@
 # Estado do projeto
 
-Atualizado em 2026-11-29. Progresso incremental: Builds 1–54/100 aprovadas; Build 55/100 em validação. As Builds 49–51 passaram na suíte host/JNI, cross-compile ARMHF, testes ARMHF/QEMU e empacotamento DarkLauncher. A execução no R36S físico continua pendente.
+Atualizado em 2026-11-29. Progresso incremental: Builds 1–55/100 aprovadas; Build 56/100 em validação. As Builds 49–51 passaram na suíte host/JNI, cross-compile ARMHF, testes ARMHF/QEMU e empacotamento DarkLauncher. A execução no R36S físico continua pendente.
 
 ## Em validação
-- Build 55/100: adicionada tabela guest para `pthread_attr_t`, com `pthread_attr_init`, `pthread_attr_destroy`, `pthread_attr_setdetachstate` e `pthread_attr_getdetachstate`; `pthread_create` passa a aceitar atributos guest já inicializados. Testes de estado padrão, transição detached, thread criada detached e atributos/estados inválidos. CI pendente.
+- Build 56/100: ampliadas as APIs guest de `pthread_attr_t` com stack size, guard size, scheduling policy/parameters e inherit-sched; testes de valores padrão, set/get, limites e argumentos inválidos. CI pendente.
 
 
 
@@ -25,6 +25,7 @@ Atualizado em 2026-11-29. Progresso incremental: Builds 1–54/100 aprovadas; Bu
 - Build 24/100: ampliado `fcntl` para aceitar stdin/stdout/stderr diretamente, preservando duplicação para o espaço de FDs virtuais; testes de `F_GETFL`, `F_GETFD` e `F_DUPFD` no stdout. CI #46318867932, #46318887664 e #46318896756 aprovados.
 
 ## Concluído nesta etapa
+- Build 55/100: adicionada tabela guest de `pthread_attr_t` com init/destroy e get/set detach state; `pthread_create` aceita atributos inicializados, incluindo threads detached; testes de estado padrão, estado detached, criação e entradas inválidas; CI de código #46322481220 e suíte host/ARMHF/QEMU #46322549516 aprovados.
 - Build 54/100: adicionados `pthread_setname_np` e `pthread_getname_np`; IDs guest traduzidos para threads host, incluindo thread atual e workers gerenciados; testes de nome principal, nome de worker, buffer curto, nome longo e ID inexistente; CI de código #46322309171 e suíte host/ARMHF/QEMU #46322329649 aprovados.
 - Build 53/100: adicionados `mlock`, `munlock` e `mincore`; testes de bloqueio de página mapeada, residência da página, alinhamento inválido e vetor nulo; CI de código #46322139361 e suíte host/ARMHF/QEMU #46322152274 aprovados.
 - Build 52/100: adicionado `mremap` com suporte validado a `MREMAP_MAYMOVE` e `MREMAP_FIXED`; testes de crescimento preservando conteúdo, relocação fixa e rejeição de flags/argumentos inválidos; CI de código #46322013996 e suíte host/ARMHF/QEMU #46322028557 aprovados.
