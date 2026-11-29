@@ -24,6 +24,9 @@ typedef int (TITAN_GUEST_ABI *GuestFdOp)(int);
 typedef int (TITAN_GUEST_ABI *GuestFchmod)(int, mode_t);
 typedef int (TITAN_GUEST_ABI *GuestStat)(const char *, TitanAndroidStat32 *);
 typedef int (TITAN_GUEST_ABI *GuestFstat)(int, TitanAndroidStat32 *);
+typedef void *(TITAN_GUEST_ABI *GuestOpendir)(const char *);
+typedef TitanAndroidDirent32 *(TITAN_GUEST_ABI *GuestReaddir)(void *);
+typedef int (TITAN_GUEST_ABI *GuestClosedir)(void *);
 
 int main(void) {
     char root[]="/tmp/titan-fs-root-XXXXXX";
@@ -46,7 +49,7 @@ int main(void) {
     if(n < 18) return 6;
     GuestOpen op=NULL; GuestRead rd=NULL; GuestWrite wr=NULL;
     GuestClose cl=NULL; GuestSeek sk=NULL; GuestAccess ac=NULL;
-    GuestPread pr=NULL; GuestPwrite pw=NULL; GuestDup du=NULL; GuestDup2 du2=NULL; GuestFdOp fdsync=NULL; GuestFchmod fchmod_guest=NULL; GuestStat stat_guest=NULL; GuestFstat fstat_guest=NULL;
+    GuestPread pr=NULL; GuestPwrite pw=NULL; GuestDup du=NULL; GuestDup2 du2=NULL; GuestFdOp fdsync=NULL; GuestFchmod fchmod_guest=NULL; GuestStat stat_guest=NULL; GuestFstat fstat_guest=NULL; GuestOpendir dir_open=NULL; GuestReaddir dir_read=NULL; GuestClosedir dir_close=NULL;
     for(size_t i=0;i<n;i++){
         if(!strcmp(symbols[i].symbol,"open")) op=(GuestOpen)symbols[i].func;
         if(!strcmp(symbols[i].symbol,"read")) rd=(GuestRead)symbols[i].func;
@@ -62,8 +65,11 @@ int main(void) {
         if(!strcmp(symbols[i].symbol,"fchmod")) fchmod_guest=(GuestFchmod)symbols[i].func;
         if(!strcmp(symbols[i].symbol,"stat")) stat_guest=(GuestStat)symbols[i].func;
         if(!strcmp(symbols[i].symbol,"fstat")) fstat_guest=(GuestFstat)symbols[i].func;
+        if(!strcmp(symbols[i].symbol,"opendir")) dir_open=(GuestOpendir)symbols[i].func;
+        if(!strcmp(symbols[i].symbol,"readdir")) dir_read=(GuestReaddir)symbols[i].func;
+        if(!strcmp(symbols[i].symbol,"closedir")) dir_close=(GuestClosedir)symbols[i].func;
     }
-    if(!op||!rd||!wr||!cl||!sk||!ac||!pr||!pw||!du||!du2||!fdsync||!fchmod_guest||!stat_guest||!fstat_guest) return 7;
+    if(!op||!rd||!wr||!cl||!sk||!ac||!pr||!pw||!du||!du2||!fdsync||!fchmod_guest||!stat_guest||!fstat_guest||!dir_open||!dir_read||!dir_close) return 7;
     int fd=op("/data/save.bin",O_CREAT|O_RDWR|O_TRUNC,(mode_t)0600);
     if(fd<3||titan_guest_fs_virtual_fd_count()!=1) return 8;
     if(fchmod_guest(fd,0600)!=0) return 32;
@@ -80,6 +86,36 @@ int main(void) {
     if(fstat_guest(-1,&guest_st)==0 || errno!=EBADF) return 40;
     errno=0;
     if(fstat_guest(fd,NULL)==0 || errno!=EFAULT) return 41;
+    void *dir = dir_open("/data");
+    if (!dir) { fprintf(stderr,"opendir failed errno=%d\\n",errno); return 42; }
+    int saw_save = 0;
+    TitanAndroidDirent32 *entry = NULL;
+    for (int i=0; i<64; ++i) {
+        errno = 0;
+        entry = dir_read(dir);
+        if (!entry) {
+            if (errno != 0) return 43;
+            break;
+        }
+        if (entry->d_reclen != sizeof(*entry) || entry->d_name[255] != '\\0') return 44;
+        if (!strcmp(entry->d_name,"save.bin")) saw_save = 1;
+    }
+    if (!saw_save) return 45;
+    void *stale_dir = dir;
+    if (dir_close(dir) != 0) return 46;
+    errno = 0;
+    if (dir_read(stale_dir) != NULL || errno != EBADF) return 47;
+    errno = 0;
+    if (dir_close(stale_dir) == 0 || errno != EBADF) return 48;
+    void *root_dir = dir_open("/");
+    if (!root_dir) return 49;
+    if (dir_close(root_dir) != 0) return 50;
+    errno = 0;
+    if (dir_open("../") != NULL || errno != EACCES) return 51;
+    errno = 0;
+    if (dir_open("/final-escape") != NULL || !(errno==ENOTDIR || errno==ELOOP)) return 52;
+    errno = 0;
+    if (dir_read((void *)(uintptr_t)0x1234) != NULL || errno != EBADF) return 53;
     if(fdsync(fd)!=0) return 33;
     errno=0;
     if(fchmod_guest(-1,0600)==0 || errno!=EBADF) return 34;
