@@ -101,8 +101,9 @@ int main(void) {
     if (!first_entry) return 57;
     char first_name[256];
     snprintf(first_name, sizeof(first_name), "%s", first_entry->d_name);
+    errno = 0;
     long after_first_cookie = dir_tell(dir);
-    if (after_first_cookie < 0) return 58;
+    if (after_first_cookie == -1L && errno != 0) { fprintf(stderr, "telldir after readdir failed errno=%d\\n", errno); return 58; }
     dir_rewind(dir);
     long rewound_cookie = dir_tell(dir);
     if (rewound_cookie != start_cookie) return 59;
@@ -111,6 +112,7 @@ int main(void) {
     dir_seek(dir, after_first_cookie);
     long sought_cookie = dir_tell(dir);
     if (sought_cookie != after_first_cookie) return 61;
+    dir_rewind(dir); /* Restore the stream before the original full enumeration test. */
     int saw_save = 0;
     TitanAndroidDirent32 *entry = NULL;
     for (int i=0; i<64; ++i) {
