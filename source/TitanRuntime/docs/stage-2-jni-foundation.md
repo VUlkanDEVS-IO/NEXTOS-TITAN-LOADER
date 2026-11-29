@@ -96,3 +96,8 @@ The host and ARMHF/QEMU self-tests cover a string containing an embedded zero an
 The JNI table now provides PushLocalFrame (slot 19), PopLocalFrame (slot 20), and EnsureLocalCapacity (slot 26), alongside tracked NewLocalRef and DeleteLocalRef. Local references are tracked per attached native thread in a bounded registry (512 entries, 32 nested frames). Popping a frame releases its tracked references; a non-null result is retained in the parent frame. Detaching a thread releases its remaining local references.
 
 The self-test covers capacity validation, nested frames, automatic cleanup, result preservation across a pop, and rejection of popping the base frame. This is not ART: object handles are still opaque pointers, class handles are static descriptors, local/global handles are not distinct wrapper types, and there is no garbage collector or Java heap integration. Host and ARMHF/QEMU CI validation is pending.
+
+
+## JNI object class checks — first slice
+
+The JNI table now includes `GetObjectClass` (slot 31) and `IsInstanceOf` (slot 32) for the opaque object kinds currently represented by Titan: class descriptors, UTF-16 strings, and byte arrays. `FindClass` recognizes `java/lang/Class`, `java/lang/String`, `java/lang/Object`, and `[B`. The limited `IsInstanceOf` implementation handles exact supported types, the `Object` supertype, and JNI's null-reference rule. It is not a class loader or Java type system: inheritance beyond `Object`, arbitrary classes, interfaces, reflection, and ART objects remain unsupported. Host and ARMHF/QEMU validation is being added; device execution has not been tested.
