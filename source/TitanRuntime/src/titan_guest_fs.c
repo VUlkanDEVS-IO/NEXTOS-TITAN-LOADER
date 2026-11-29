@@ -434,6 +434,12 @@ static void *TITAN_GUEST_ABI guest_opendir(const char *path) {
     stream = fdopendir(fd);
     if (!stream) { int saved = errno; close(fd); errno = saved; return NULL; }
     fd_lock();
+    if (g_root_fd < 0) {
+        fd_unlock();
+        closedir(stream);
+        errno = ENODEV;
+        return NULL;
+    }
     for (size_t i = 0; i < TITAN_GUEST_DIR_CAPACITY; ++i) {
         if (!g_guest_dirs[i].host_dir) {
             memset(&g_guest_dirs[i].entry, 0, sizeof(g_guest_dirs[i].entry));
