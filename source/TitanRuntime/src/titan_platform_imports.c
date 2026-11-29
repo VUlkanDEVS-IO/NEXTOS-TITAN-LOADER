@@ -12,6 +12,8 @@
 #include <math.h>
 #include <stdarg.h>
 #include <stdatomic.h>
+#include <sched.h>
+#include <sys/time.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -132,6 +134,15 @@ GUEST_RET(difftime, double, (time_t a, time_t b), (a,b))
 GUEST_RET(rand, int, (void), ())
 GUEST_VOID(srand, (unsigned int s), (s))
 GUEST_RET(getpid, pid_t, (void), ())
+GUEST_RET(getuid, uid_t, (void), ())
+GUEST_RET(getgid, gid_t, (void), ())
+GUEST_RET(geteuid, uid_t, (void), ())
+GUEST_RET(getegid, gid_t, (void), ())
+GUEST_RET(clock_gettime, int, (clockid_t id, struct timespec *ts), (id,ts))
+GUEST_RET(gettimeofday, int, (struct timeval *tv, void *tz), (tv,tz))
+GUEST_RET(nanosleep, int, (const struct timespec *req, struct timespec *rem), (req,rem))
+GUEST_RET(sched_yield, int, (void), ())
+
 
 GUEST_RET(acos, double, (double x), (x))
 GUEST_RET(asin, double, (double x), (x))
@@ -350,7 +361,9 @@ static DynLibFunction k_base_symbols[] = {
     ENTRY(atoi), ENTRY(atof), ENTRY(atoll), ENTRY(strtod), ENTRY(strtof),
     ENTRY(strtol), ENTRY(strtoll), ENTRY(strtoul),
     ENTRY(time), ENTRY(difftime),
-    ENTRY(rand), ENTRY(srand), ENTRY(getpid),
+    ENTRY(rand), ENTRY(srand), ENTRY(getpid), ENTRY(getuid), ENTRY(getgid),
+    ENTRY(geteuid), ENTRY(getegid), ENTRY(clock_gettime), ENTRY(gettimeofday),
+    ENTRY(nanosleep), ENTRY(sched_yield),
     ENTRY(acos), ENTRY(asin), ENTRY(atan), ENTRY(atan2), ENTRY(ceil), ENTRY(cos),
     ENTRY(cosh), ENTRY(exp), ENTRY(fabs), ENTRY(floor), ENTRY(fmod), ENTRY(ldexp),
     ENTRY(log), ENTRY(log10), ENTRY(log2), ENTRY(pow), ENTRY(round), ENTRY(sin),
