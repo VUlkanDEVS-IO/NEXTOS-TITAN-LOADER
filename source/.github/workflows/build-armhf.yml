@@ -1,0 +1,111 @@
+name: Build ARMHF Titan stage-1 runtime
+
+on:
+  push:
+    branches: [main, stage2-jni-foundation]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-armhf:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Build host JNI ABI self-test
+        run: |
+          set -euo pipefail
+          cc -std=c11 -Wall -Wextra -Werror -O2 \
+            -ITitanRuntime/include \
+            TitanRuntime/src/titan_jni_runtime.c \
+            TitanRuntime/src/titan_jni_runtime_test.c \
+            -o titan-jni-runtime-selftest
+          ./titan-jni-runtime-selftest
+
+      - name: Build host ABI smoke test
+        run: |
+          cc -std=c11 -Wall -Wextra -Werror -O2 src/titan_abi_probe.c -o titan-abi-probe-host
+          ./titan-abi-probe-host
+
+      - name: Build Titan ARMHF executable with GLIBC 2.28 baseline
+        shell: bash
+        run: |
+          set -euo pipefail
+          docker run --rm \
+            -v "$GITHUB_WORKSPACE:/work" -w /work \
+            debian:buster-slim bash -euxo pipefail -c '
+              sed -i "s|deb.debian.org|archive.debian.org|g; s|security.debian.org|archive.debian.org|g" /etc/apt/sources.list
+              apt-get -o Acquire::Check-Valid-Until=false update
+              apt-get install -y --no-install-recommends gcc-arm-linux-gnueabihf binutils-arm-linux-gnueabihf libc6-dev-armhf-cross unzip file
+              base64 -d TitanRuntime/vendor/armhf-stage1-support.zip.b64 > /tmp/titan-support.zip
+              echo "767c586e62808144139c3ff410d74311ceab222f367bf5ee6f69caf904ebf8a0  /tmp/titan-support.zip" | sha256sum -c -
+              mkdir -p /tmp/titan-support
+              unzip -q /tmp/titan-support.zip -d /tmp/titan-support
+              test -s /tmp/titan-support/so_util_armhf.o
+              test -s /tmp/titan-support/titan_android_compat.o
+
+              CFLAGS="-std=c11 -Wall -Wextra -Werror -O2 -march=armv7-a -mfpu=vfpv3-d16 -mfloat-abi=hard -fPIC"
+              arm-linux-gnueabihf-gcc $CFLAGS -ITitanRuntime/include \
+                -c TitanRuntime/src/titan_native_loader.c -o /tmp/titan_native_loader.o
+              arm-linux-gnueabihf-gcc $CFLAGS -ITitanRuntime/include \
+                -c TitanRuntime/src/royale_offline_nextos_main.c -o /tmp/royale_offline_nextos_main.o
+              arm-linux-gnueabihf-gcc $CFLAGS -ITitanRuntime/include \
+                -c TitanRuntime/src/titan_jni_runtime.c -o /tmp/titan_jni_runtime.o
+              arm-linux-gnueabihf-gcc $CFLAGS -ITitanRuntime/include \
+                -c TitanRuntime/src/titan_jni_abi_probe.c -o /tmp/titan_jni_abi_probe.o
+
+              arm-linux-gnueabihf-gcc -march=armv7-a -mfpu=vfpv3-d16 -mfloat-abi=hard -fPIE -pie \
+                -Wl,--no-undefined -Wl,-z,relro -Wl,-z,now \
+                /tmp/royale_offline_nextos_main.o /tmp/titan_native_loader.o \
+                /tmp/titan_jni_runtime.o \
+                /tmp/titan-support/so_util_armhf.o \
+                /tmp/titan-support/titan_android_compat.o \
+                -ldl -lpthread -lm -o /work/royale-offline-nextos
+
+              arm-linux-gnueabihf-readelf -h /work/royale-offline-nextos
+              arm-linux-gnueabihf-readelf -l /work/royale-offline-nextos
+              arm-linux-gnueabihf-readelf -A /work/royale-offline-nextos
+              arm-linux-gnueabihf-readelf --version-info /work/royale-offline-nextos > /tmp/versions.txt
+              max_glibc=$(grep -o "GLIBC_[0-9.]*" /tmp/versions.txt | sort -Vu | tail -n 1 || true)
+              echo "Maximum required GLIBC symbol version: ${max_glibc:-none}"
+              if [ -n "$max_glibc" ] && [ "$(printf "%s\n" "$max_glibc" GLIBC_2.30 | sort -V | tail -n 1)" != "GLIBC_2.30" ]; then
+                echo "Binary exceeds ArkOS GLIBC 2.30 ceiling"
+                exit 1
+              fi
+              file /work/royale-offline-nextos
+              chmod 755 /work/royale-offline-nextos
+            '
+
+      - name: Verify executable metadata and JNI declarations
+        run: |
+          test -x royale-offline-nextos
+          test -s TitanRuntime/docs/stage-2-jni-foundation.md
+          test -s TitanRuntime/src/titan_jni_runtime.c
+          file royale-offline-nextos
+          grep -q "partial JNI" TitanRuntime/docs/stage-1-executable.md
+          test "$(grep -o 'Java_[A-Za-z0-9_]*(' TitanRuntime/include/titan_native_methods.h | wc -l)" -eq 62
+
+      - name: Assemble stage-1 test package
+        run: |
+          mkdir -p dist/royale-offline-nextos
+          cp royale-offline-nextos dist/royale-offline-nextos/
+          cp README.md dist/royale-offline-nextos/
+          cp TitanRuntime/docs/stage-1-executable.md dist/royale-offline-nextos/
+          cp TitanRuntime/docs/stage-2-jni-foundation.md dist/royale-offline-nextos/
+          cp TitanRuntime/docs/apk-beta3-native-audit.md dist/royale-offline-nextos/
+          printf '%s\n' 'STAGE 1 ONLY: native ARMHF loader and partial JNI ABI foundation. This is not a complete JVM/ART or a playable port. It does not yet initialize EGL/GLES2, FMOD audio output, or the Titan GameApp lifecycle.' > dist/royale-offline-nextos/STATUS.txt
+          cd dist
+          zip -r ../royale-offline-nextos-armhf-stage1.zip royale-offline-nextos
+
+      - name: Upload ARMHF stage-1 runtime
+        uses: actions/upload-artifact@v4
+        with:
+          name: royale-offline-nextos-armhf-stage1
+          path: royale-offline-nextos-armhf-stage1.zip
+          if-no-files-found: error
+          retention-days: 14
+
+[executed on device: SnyX-PC (cde0589c-0418-41c7-a0c5-371e66fb4eb6)]
