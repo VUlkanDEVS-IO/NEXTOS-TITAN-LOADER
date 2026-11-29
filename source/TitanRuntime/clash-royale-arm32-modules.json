@@ -355,6 +355,22 @@
         "dlsym",
         "dlclose",
         "dlerror"
+      ],
+      "libc_sandboxed_filesystem": [
+        "open",
+        "open64",
+        "__open_2",
+        "read",
+        "write",
+        "close",
+        "lseek",
+        "lseek64",
+        "fsync",
+        "ftruncate",
+        "unlink",
+        "rmdir",
+        "mkdir",
+        "rename"
       ]
     },
     "intentionally_unresolved": [
@@ -370,18 +386,20 @@
       "__stack_chk_guard",
       "__register_atfork",
       "__system_property_get",
-      "read",
-      "write",
-      "close",
-      "open",
       "__read_chk",
-      "__open_2",
       "access",
-      "unlink",
-      "rename",
-      "rmdir",
       "getcwd",
-      "dladdr"
+      "dladdr",
+      "stat",
+      "fstat",
+      "opendir",
+      "readdir",
+      "chdir",
+      "openat",
+      "socket",
+      "connect",
+      "poll",
+      "select"
     ],
     "rule": "Unimplemented imports remain unresolved; loader stops before ELF constructors and JNI_OnLoad. No host dlopen or guessed Android-success stubs.",
     "backend_extension": {
@@ -407,6 +425,14 @@
         "limited Titan-backed libdl dispatch"
       ],
       "limitation": "Synthetic ELF fixtures and stubbed so_util only; no official APK module was loaded or relocated."
+    },
+    "filesystem_sandbox": {
+      "status": "implemented_host_and_qemu_tests_pending",
+      "virtual_fd_range": "3..258",
+      "root_directory": "configured_by_host_runtime_before guest execution",
+      "path_policy": "absolute Android paths become root-relative; dot and parent traversal rejected; intermediate and final symlinks are not followed",
+      "host_fd_exposure": "guest receives virtual descriptors only; descriptors 0..2 are standard streams",
+      "unsupported": "stat/fstat, directory enumeration, cwd/chdir, mmap, poll/select, sockets, openat and Android-specific app-data mount mapping"
     }
   }
 }
