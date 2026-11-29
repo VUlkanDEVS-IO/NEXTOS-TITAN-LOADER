@@ -216,7 +216,8 @@ static SemEntry *sem_entry(const void *guest, int create,
         if (!g_semaphores[i].used && !free_entry)
             free_entry = &g_semaphores[i];
     }
-    if (!create || !free_entry) return NULL;
+    if (!create) return NULL;
+    if (!free_entry) { errno = ENOSPC; return NULL; }
     if (sem_init(&free_entry->host, 0, initial_value) != 0) return NULL;
     free_entry->guest = guest;
     free_entry->used = 1;
@@ -390,7 +391,8 @@ static int TITAN_GUEST_ABI guest_sem_post(void *object) {
     return sem_post(host_semaphore);
 }
 static int TITAN_GUEST_ABI guest_sem_getvalue(void *object, int *value) {
-    if (!object || !value) { errno = EFAULT; return -1; }
+    if (!object) { errno = EINVAL; return -1; }
+    if (!value) { errno = EFAULT; return -1; }
     sem_t *host_semaphore = sem_host_ptr(object);
     if (!host_semaphore) { errno = EINVAL; return -1; }
     return sem_getvalue(host_semaphore, value);
