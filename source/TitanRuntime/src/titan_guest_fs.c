@@ -327,6 +327,59 @@ static int TITAN_GUEST_ABI guest_connect(int fd, const struct sockaddr *address,
     return result;
 }
 
+static int TITAN_GUEST_ABI guest_listen(int fd, int backlog) {
+    int host_fd, result, saved_errno;
+    host_fd = duplicate_guest_fd(fd);
+    if (host_fd < 0) return -1;
+    result = listen(host_fd, backlog);
+    saved_errno = errno;
+    close(host_fd);
+    errno = saved_errno;
+    return result;
+}
+
+static int TITAN_GUEST_ABI guest_accept4(int fd, struct sockaddr *address,
+        socklen_t *address_length, int flags) {
+    int host_fd, accepted_fd, saved_errno;
+    if (flags & ~(SOCK_CLOEXEC | SOCK_NONBLOCK)) { errno = EINVAL; return -1; }
+    if (address && !address_length) { errno = EFAULT; return -1; }
+    host_fd = duplicate_guest_fd(fd);
+    if (host_fd < 0) return -1;
+    accepted_fd = accept4(host_fd, address, address_length, flags);
+    saved_errno = errno;
+    close(host_fd);
+    errno = saved_errno;
+    if (accepted_fd < 0) return -1;
+    return allocate_guest_fd(accepted_fd);
+}
+
+static int TITAN_GUEST_ABI guest_accept(int fd, struct sockaddr *address,
+        socklen_t *address_length) {
+    return guest_accept4(fd, address, address_length, 0);
+}
+
+static int guest_socket_name(int fd, struct sockaddr *address,
+                             socklen_t *address_length, int peer) {
+    int host_fd, result, saved_errno;
+    if (!address || !address_length) { errno = EFAULT; return -1; }
+    host_fd = duplicate_guest_fd(fd);
+    if (host_fd < 0) return -1;
+    result = peer ? getpeername(host_fd, address, address_length) :
+                    getsockname(host_fd, address, address_length);
+    saved_errno = errno;
+    close(host_fd);
+    errno = saved_errno;
+    return result;
+}
+static int TITAN_GUEST_ABI guest_getsockname(int fd, struct sockaddr *address,
+                                             socklen_t *address_length) {
+    return guest_socket_name(fd, address, address_length, 0);
+}
+static int TITAN_GUEST_ABI guest_getpeername(int fd, struct sockaddr *address,
+                                             socklen_t *address_length) {
+    return guest_socket_name(fd, address, address_length, 1);
+}
+
 static ssize_t TITAN_GUEST_ABI guest_send(int fd, const void *buffer,
                                                 size_t length, int flags) {
     int host_fd, saved_errno;
@@ -1280,6 +1333,11 @@ size_t titan_guest_fs_append_symbols(DynLibFunction *symbols, size_t capacity,
         { (char *)"recv", (uintptr_t)&guest_recv },
         { (char *)"sendto", (uintptr_t)&guest_sendto },
         { (char *)"recvfrom", (uintptr_t)&guest_recvfrom },
+        { (char *)"listen", (uintptr_t)&guest_listen },
+        { (char *)"accept", (uintptr_t)&guest_accept },
+        { (char *)"accept4", (uintptr_t)&guest_accept4 },
+        { (char *)"getsockname", (uintptr_t)&guest_getsockname },
+        { (char *)"getpeername", (uintptr_t)&guest_getpeername },
         { (char *)"socketpair", (uintptr_t)&guest_socketpair },
         { (char *)"close", (uintptr_t)&guest_close },
         { (char *)"fcntl", (uintptr_t)&guest_fcntl },
