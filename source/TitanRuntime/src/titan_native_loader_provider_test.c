@@ -64,6 +64,7 @@ int main(void) {
     };
     char dir[] = "/tmp/titan-cr-provider-XXXXXX";
     TitanNativeLoader loader;
+    DynLibFunction base = { (char *)"platform_stub", (uintptr_t)0x1234 };
     if (!mkdtemp(dir)) return 1;
     for (size_t i = 0; i < sizeof(expected) / sizeof(expected[0]); ++i) {
         char path[512];
