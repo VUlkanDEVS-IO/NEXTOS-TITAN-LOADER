@@ -442,6 +442,7 @@ static int TITAN_GUEST_ABI guest_poll(struct pollfd *guest_fds,
     uint8_t *invalid = NULL;
     int result = -1;
     int saved_errno = 0;
+    int has_invalid = 0;
     size_t count = (size_t)nfds;
 
     if (nfds > 0 && !guest_fds) { errno = EFAULT; return -1; }
@@ -490,7 +491,10 @@ static int TITAN_GUEST_ABI guest_poll(struct pollfd *guest_fds,
     fd_unlock();
 
     if (saved_errno == 0) {
-        result = poll(host_fds, (nfds_t)nfds, timeout);
+        for (size_t i = 0; i < count; ++i)
+            if (invalid[i]) { has_invalid = 1; break; }
+        /* POLLNVAL is immediately reportable, even for an infinite timeout. */
+        result = poll(host_fds, (nfds_t)nfds, has_invalid ? 0 : timeout);
         if (result >= 0) {
             int invalid_count = 0;
             for (size_t i = 0; i < count; ++i) {
