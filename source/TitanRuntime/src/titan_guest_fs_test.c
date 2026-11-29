@@ -27,6 +27,9 @@ typedef int (TITAN_GUEST_ABI *GuestStat)(const char *, TitanAndroidStat32 *);
 typedef int (TITAN_GUEST_ABI *GuestFstat)(int, TitanAndroidStat32 *);
 typedef int (TITAN_GUEST_ABI *GuestTruncate)(const char *, off_t);
 typedef int (TITAN_GUEST_ABI *GuestTruncate64)(const char *, int64_t);
+typedef int (TITAN_GUEST_ABI *GuestPathOp)(const char *);
+typedef int (TITAN_GUEST_ABI *GuestMkdir)(const char *, mode_t);
+typedef int (TITAN_GUEST_ABI *GuestRename)(const char *, const char *);
 typedef void *(TITAN_GUEST_ABI *GuestOpendir)(const char *);
 typedef TitanAndroidDirent32 *(TITAN_GUEST_ABI *GuestReaddir)(void *);
 typedef int (TITAN_GUEST_ABI *GuestClosedir)(void *);
@@ -55,7 +58,7 @@ int main(void) {
     if(n < 18) return 6;
     GuestOpen op=NULL; GuestRead rd=NULL; GuestWrite wr=NULL;
     GuestClose cl=NULL; GuestFcntl fcntl_guest=NULL; GuestSeek sk=NULL; GuestAccess ac=NULL;
-    GuestPread pr=NULL; GuestPwrite pw=NULL; GuestDup du=NULL; GuestDup2 du2=NULL; GuestFdOp fdsync=NULL; GuestFchmod fchmod_guest=NULL; GuestStat stat_guest=NULL; GuestFstat fstat_guest=NULL; GuestTruncate truncate_guest=NULL; GuestTruncate64 truncate64_guest=NULL; GuestOpendir dir_open=NULL; GuestReaddir dir_read=NULL; GuestClosedir dir_close=NULL; GuestTelldir dir_tell=NULL; GuestSeekdir dir_seek=NULL; GuestRewinddir dir_rewind=NULL;
+    GuestPread pr=NULL; GuestPwrite pw=NULL; GuestDup du=NULL; GuestDup2 du2=NULL; GuestFdOp fdsync=NULL; GuestFchmod fchmod_guest=NULL; GuestStat stat_guest=NULL; GuestFstat fstat_guest=NULL; GuestTruncate truncate_guest=NULL; GuestTruncate64 truncate64_guest=NULL; GuestPathOp unlink_guest=NULL; GuestPathOp rmdir_guest=NULL; GuestMkdir mkdir_guest=NULL; GuestRename rename_guest=NULL; GuestOpendir dir_open=NULL; GuestReaddir dir_read=NULL; GuestClosedir dir_close=NULL; GuestTelldir dir_tell=NULL; GuestSeekdir dir_seek=NULL; GuestRewinddir dir_rewind=NULL;
     for(size_t i=0;i<n;i++){
         if(!strcmp(symbols[i].symbol,"open")) op=(GuestOpen)symbols[i].func;
         if(!strcmp(symbols[i].symbol,"read")) rd=(GuestRead)symbols[i].func;
@@ -74,6 +77,10 @@ int main(void) {
         if(!strcmp(symbols[i].symbol,"fstat")) fstat_guest=(GuestFstat)symbols[i].func;
         if(!strcmp(symbols[i].symbol,"truncate")) truncate_guest=(GuestTruncate)symbols[i].func;
         if(!strcmp(symbols[i].symbol,"truncate64")) truncate64_guest=(GuestTruncate64)symbols[i].func;
+        if(!strcmp(symbols[i].symbol,"unlink")) unlink_guest=(GuestPathOp)symbols[i].func;
+        if(!strcmp(symbols[i].symbol,"rmdir")) rmdir_guest=(GuestPathOp)symbols[i].func;
+        if(!strcmp(symbols[i].symbol,"mkdir")) mkdir_guest=(GuestMkdir)symbols[i].func;
+        if(!strcmp(symbols[i].symbol,"rename")) rename_guest=(GuestRename)symbols[i].func;
         if(!strcmp(symbols[i].symbol,"opendir")) dir_open=(GuestOpendir)symbols[i].func;
         if(!strcmp(symbols[i].symbol,"readdir")) dir_read=(GuestReaddir)symbols[i].func;
         if(!strcmp(symbols[i].symbol,"closedir")) dir_close=(GuestClosedir)symbols[i].func;
@@ -81,7 +88,7 @@ int main(void) {
         if(!strcmp(symbols[i].symbol,"seekdir")) dir_seek=(GuestSeekdir)symbols[i].func;
         if(!strcmp(symbols[i].symbol,"rewinddir")) dir_rewind=(GuestRewinddir)symbols[i].func;
     }
-    if(!op||!rd||!wr||!cl||!fcntl_guest||!sk||!ac||!pr||!pw||!du||!du2||!fdsync||!fchmod_guest||!stat_guest||!fstat_guest||!truncate_guest||!truncate64_guest||!dir_open||!dir_read||!dir_close||!dir_tell||!dir_seek||!dir_rewind) return 7;
+    if(!op||!rd||!wr||!cl||!fcntl_guest||!sk||!ac||!pr||!pw||!du||!du2||!fdsync||!fchmod_guest||!stat_guest||!fstat_guest||!truncate_guest||!truncate64_guest||!unlink_guest||!rmdir_guest||!mkdir_guest||!rename_guest||!dir_open||!dir_read||!dir_close||!dir_tell||!dir_seek||!dir_rewind) return 7;
     int fd=op("/data/save.bin",O_CREAT|O_RDWR|O_TRUNC,(mode_t)0600);
     if(fd<3||titan_guest_fs_virtual_fd_count()!=1) return 8;
     if(fchmod_guest(fd,0600)!=0) return 32;
@@ -237,6 +244,18 @@ int main(void) {
     if(op("/escape/secret",O_RDONLY)>=0||!(errno==ELOOP||errno==ENOTDIR)) return 13;
     errno=0;
     if(op("/final-escape",O_RDONLY)>=0||errno!=ELOOP) return 21;
+    if (mkdir_guest("/data/ops", 0700) != 0) return 88;
+    int ops_fd = op("/data/ops/source.bin", O_CREAT | O_WRONLY | O_TRUNC, (mode_t)0600);
+    if (ops_fd < 3 || wr(ops_fd, "ops", 3) != 3 || cl(ops_fd) != 0) return 89;
+    if (rename_guest("/data/ops/source.bin", "/data/ops/renamed.bin") != 0) return 90;
+    if (ac("/data/ops/source.bin", F_OK) == 0 || errno != ENOENT) return 91;
+    if (ac("/data/ops/renamed.bin", F_OK) != 0) return 92;
+    if (unlink_guest("/data/ops/renamed.bin") != 0) return 93;
+    if (rmdir_guest("/data/ops") != 0) return 94;
+    errno = 0;
+    if (mkdir_guest("../escape", 0700) == 0 || errno != EACCES) return 95;
+    errno = 0;
+    if (unlink_guest("/final-escape") == 0 || errno != ELOOP) return 96;
     if(titan_guest_fs_virtual_fd_count()!=0) return 14;
     titan_guest_fs_shutdown();
     unlink(outside_file); rmdir(outside); unlink(linkpath); unlink(final_link);
