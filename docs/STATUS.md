@@ -3,7 +3,7 @@
 Atualizado em 2026-11-29. Progresso incremental: Builds 1–62/100 aprovadas; Build 63/100 em validação. As Builds 49–51 passaram na suíte host/JNI, cross-compile ARMHF, testes ARMHF/QEMU e empacotamento DarkLauncher. A execução no R36S físico continua pendente.
 
 ## Em validação
-- Build 63/100: adicionados `pthread_mutexattr_setrobust/getrobust` e `pthread_mutex_consistent`; mutex robusto guest traduzido para o host. Testes simulam a saída do proprietário sem unlock, verificam `EOWNERDEAD`, recuperação com `pthread_mutex_consistent` e bloqueio normal após a recuperação. CI pendente.
+- Build 63/100: adicionados `pthread_mutexattr_setrobust/getrobust` e `pthread_mutex_consistent`; mutex robusto guest traduzido para o host. Testes simulam a saída do proprietário sem unlock, verificam `EOWNERDEAD` por timed-lock com deadline, recuperação com `pthread_mutex_consistent` e bloqueio normal após a recuperação. CI pendente.
 
 
 

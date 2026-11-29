@@ -489,7 +489,15 @@ int main(void){
     void *robust_worker_result = NULL;
     if (join_fn(robust_tid, &robust_worker_result) != 0 ||
         robust_worker_result != (void *)(uintptr_t)0xBB) return 162;
-    if (mlock_fn(guest_robust_mutex) != EOWNERDEAD) return 163;
+    struct timespec robust_deadline;
+    if (clock_gettime(CLOCK_REALTIME, &robust_deadline) != 0) return 163;
+    robust_deadline.tv_sec += 3;
+    int robust_lock_result = mtimedlock_fn(guest_robust_mutex, &robust_deadline);
+    if (robust_lock_result != EOWNERDEAD) {
+        fprintf(stderr, "robust mutex recovery returned %d, expected EOWNERDEAD=%d\\n",
+                robust_lock_result, EOWNERDEAD);
+        return 169;
+    }
     if (mutex_consistent_fn(guest_robust_mutex) != 0) return 164;
     if (munlock_fn(guest_robust_mutex) != 0) return 165;
     if (mlock_fn(guest_robust_mutex) != 0 ||
