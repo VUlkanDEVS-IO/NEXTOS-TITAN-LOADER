@@ -17,6 +17,11 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
+      - name: APK and Android runtime audit tool self-tests
+        run: |
+          set -euo pipefail
+          python3 scripts/analyze-apks.py --self-test
+          python3 scripts/probe-android-runtime.py --self-test
       - name: Host JNI ABI self-test
         run: |
           set -euo pipefail
