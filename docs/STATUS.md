@@ -3,10 +3,11 @@
 Atualizado em 2026-11-29. Progresso incremental: Build 23/100 aprovada; Builds 24 e 25/100 aprovadas; Builds 26, 27 e 28/100 aprovadas; Builds 29 e 30/100 aprovadas; Build 31/100 aprovada; Build 32/100 em validação.
 
 ## Em validação
+- Build 37/100: adicionados `getaddrinfo`, `freeaddrinfo`, `getnameinfo` e `gai_strerror`, encaminhando resolução de nomes ao resolver do host; teste de resolução `localhost` e conversão numérica sem depender de DNS externo. CI pendente.
 - Build 36/100: adicionados `setsockopt`, `getsockopt` e `shutdown` com tradução dos FDs guest; testes de `SO_KEEPALIVE`, `TCP_NODELAY`, validação do ponteiro de tamanho e encerramento de meia conexão TCP. CI pendente.
-- Build 35/100: adicionados `listen`, `accept`, `accept4`, `getsockname` e `getpeername`; testes de servidor TCP loopback, conexão local, socket aceito com `SOCK_NONBLOCK|SOCK_CLOEXEC` e transferência de dados. CI pendente.
-- Build 34/100: adicionados `send`, `recv`, `sendto` e `recvfrom`; testes de comunicação stream/datagrama por `socketpair`, `MSG_DONTWAIT`, FD inválido e argumentos nulos. CI pendente.
-- Build 33/100: adicionados `bind` e `connect` para sockets IPv4/IPv6 e sockets Unix abstratos; sockets Unix com caminho no filesystem são rejeitados (`EOPNOTSUPP`) para manter isolamento do sandbox. Testes de bind UDP loopback, connect UDP, FD inválido, endereço nulo e caminho Unix rejeitado. CI pendente.
+
+
+
 
 - Build 31/100: adicionado `socketpair` restrito a `AF_UNIX`, usando alocação atômica de dois descritores virtuais reutilizável com `pipe`/`pipe2`; testes de comunicação bidirecional, `SOCK_NONBLOCK`, `SOCK_CLOEXEC` e rejeição de domínio/tipo/ponteiro inválidos. CI pendente.
 
