@@ -434,7 +434,10 @@ static int TITAN_GUEST_ABI guest_inotify_add_watch(int fd,
     if (notify_fd >= 0) {
         /* We pinned a non-symlink object beneath the sandbox; the host procfd
          * path refers to that exact object, not a guest-controlled pathname. */
-        result = inotify_add_watch(notify_fd, proc_path, mask);
+        /* IN_DONT_FOLLOW is redundant after pinning and would apply to the
+         * procfd magic link instead of the already-validated guest object. */
+        result = inotify_add_watch(notify_fd, proc_path,
+                                   mask & ~((uint32_t)IN_DONT_FOLLOW));
         saved_errno = errno;
     } else {
         saved_errno = errno;
