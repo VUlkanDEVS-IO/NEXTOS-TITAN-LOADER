@@ -161,6 +161,7 @@ static DynLibFunction k_base_symbols[] = {
     ENTRY(strspn), ENTRY(strstr), ENTRY(wmemchr),
     ENTRY(malloc), ENTRY(calloc), ENTRY(realloc), ENTRY(free), ENTRY(posix_memalign),
     ENTRY(atoi), ENTRY(atof), ENTRY(atoll), ENTRY(strtod), ENTRY(strtof),
+    ENTRY(strtol), ENTRY(strtoll), ENTRY(strtoul),
     ENTRY(read), ENTRY(write), ENTRY(close), ENTRY(access), ENTRY(unlink),
     ENTRY(rename), ENTRY(rmdir), ENTRY(getcwd), ENTRY(time), ENTRY(difftime),
     ENTRY(rand), ENTRY(srand), ENTRY(getpid),
