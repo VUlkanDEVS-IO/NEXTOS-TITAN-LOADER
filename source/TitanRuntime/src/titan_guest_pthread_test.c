@@ -290,7 +290,7 @@ int main(void){
     if (mutexattr_init_fn(guest_mutex_attr) != 0 ||
         mutexattr_init_fn(guest_mutex_attr) != EBUSY) return 86;
     if (mutexattr_gettype_fn(guest_mutex_attr, &mutex_attr_type) != 0 ||
-        mutex_attr_type != PTHREAD_MUTEX_NORMAL) return 87;
+        mutex_attr_type != PTHREAD_MUTEX_TIMED_NP) return 87;
     if (mutexattr_getpshared_fn(guest_mutex_attr, &mutex_attr_pshared) != 0 ||
         mutex_attr_pshared != PTHREAD_PROCESS_PRIVATE) return 88;
     if (mutexattr_setpshared_fn(guest_mutex_attr, PTHREAD_PROCESS_SHARED) !=
@@ -301,15 +301,15 @@ int main(void){
     if (mutexattr_settype_fn(guest_mutex_attr, -1) != EINVAL) return 91;
     if (mutexattr_gettype_fn(guest_mutex_attr, NULL) != EINVAL) return 92;
 
-    if (mutexattr_settype_fn(guest_mutex_attr, PTHREAD_MUTEX_RECURSIVE) != 0 ||
-        mutex_init_fn(guest_recursive_mutex, guest_mutex_attr) != 0) return 93;
+    if (mutexattr_settype_fn(guest_mutex_attr, PTHREAD_MUTEX_RECURSIVE_NP) != 0 ||
+        minit_fn(guest_recursive_mutex, guest_mutex_attr) != 0) return 93;
     if (mlock_fn(guest_recursive_mutex) != 0 ||
         mlock_fn(guest_recursive_mutex) != 0) return 94;
     if (munlock_fn(guest_recursive_mutex) != 0 ||
         munlock_fn(guest_recursive_mutex) != 0) return 95;
     if (mdestroy_fn(guest_recursive_mutex) != 0) return 96;
 
-    if (mutexattr_settype_fn(guest_mutex_attr, PTHREAD_MUTEX_ERRORCHECK) != 0 ||
+    if (mutexattr_settype_fn(guest_mutex_attr, PTHREAD_MUTEX_ERRORCHECK_NP) != 0 ||
         mutex_init_fn(guest_errorcheck_mutex, guest_mutex_attr) != 0) return 97;
     if (mlock_fn(guest_errorcheck_mutex) != 0) return 98;
     if (mlock_fn(guest_errorcheck_mutex) != EDEADLK) return 99;
@@ -322,7 +322,7 @@ int main(void){
     if (mutexattr_destroy_fn(guest_mutex_attr) != 0 ||
         mutexattr_destroy_fn(guest_mutex_attr) != EINVAL) return 104;
 
-    if (rwlock_init_fn(NULL, NULL) != EINVAL) return 65;    if (rwlock_init_fn(NULL, NULL) != EINVAL) return 65;
+    if (rwlock_init_fn(NULL, NULL) != EINVAL) return 65;
     if (rwlock_init_fn(guest_rwlock, guest_mutex) != ENOTSUP) return 66;
     if (rwlock_init_fn(guest_rwlock, NULL) != 0) return 67;
     if (rwlock_init_fn(guest_rwlock, NULL) != EBUSY) return 68;
