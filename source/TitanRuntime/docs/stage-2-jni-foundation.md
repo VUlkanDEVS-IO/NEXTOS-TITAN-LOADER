@@ -101,3 +101,8 @@ The self-test covers capacity validation, nested frames, automatic cleanup, resu
 ## JNI object class checks — first slice
 
 The JNI table now includes `GetObjectClass` (slot 31) and `IsInstanceOf` (slot 32) for the opaque object kinds currently represented by Titan: class descriptors, UTF-16 strings, and byte arrays. `FindClass` recognizes `java/lang/Class`, `java/lang/String`, `java/lang/Object`, and `[B`. The limited `IsInstanceOf` implementation handles exact supported types, the `Object` supertype, and JNI's null-reference rule. It is not a class loader or Java type system: inheritance beyond `Object`, arbitrary classes, interfaces, reflection, and ART objects remain unsupported. Host and ARMHF/QEMU validation is being added; device execution has not been tested.
+
+
+## Sandboxed filesystem access() — first slice
+
+The guest filesystem provider now exports `access(path, mode)`. It resolves the parent directory beneath the preconfigured sandbox root, rejects parent traversal and symlinked intermediate components using the existing `O_NOFOLLOW` policy, and calls `faccessat` relative to the validated parent descriptor. Only `F_OK`, `R_OK`, `W_OK`, and `X_OK` mode bits are accepted. Tests cover existing-file checks, missing-file `ENOENT`, parent traversal rejection, and a symlink escape attempt. Host and ARMHF/QEMU validation is pending for this change; this does not implement `stat/fstat`, directory iteration, or runtime initialization by the launcher.
