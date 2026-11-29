@@ -20,6 +20,13 @@ int titan_platform_compose_symbols(const DynLibFunction *additional,
                                    size_t *out_count);
 void titan_platform_free_symbols(DynLibFunction *symbols);
 
+typedef void *(*TitanHostDlOpen)(void *opaque, const char *name, int flags);
+typedef uintptr_t (*TitanHostDlsym)(void *opaque, void *handle, const char *symbol);
+typedef int (*TitanHostDlClose)(void *opaque, void *handle);
+void titan_platform_set_dl_backend(void *opaque, TitanHostDlOpen open_fn,
+                                   TitanHostDlsym sym_fn,
+                                   TitanHostDlClose close_fn);
+
 /* Explicitly report what this layer does NOT emulate yet. */
 const char *titan_platform_imports_status(void);
 
