@@ -18,6 +18,8 @@ typedef size_t (TITAN_GUEST_ABI *GuestStrlenChk)(const char *, size_t);
 typedef void (TITAN_GUEST_ABI *GuestDestructor)(void *);
 typedef int (TITAN_GUEST_ABI *GuestCxaAtexit)(GuestDestructor, void *, void *);
 typedef void (TITAN_GUEST_ABI *GuestCxaFinalize)(void *);
+static int TITAN_GUEST_ABI test_backend_symbol(int value) { return value + 7; }
+typedef int (TITAN_GUEST_ABI *GuestBackendFn)(int);
 static int destructor_sum;
 static void TITAN_GUEST_ABI test_destructor(void *value) {
     destructor_sum += (int)(intptr_t)value;
@@ -63,6 +65,23 @@ int main(void) {
     if(destructor_sum!=21) return 9;
     cf((void *)0x11);
     if(destructor_sum!=21) return 10;
+    {
+        DynLibFunction extra = { (char *)"test_backend", (uintptr_t)&test_backend_symbol };
+        DynLibFunction *combined = NULL;
+        size_t combined_count = 0;
+        if (titan_platform_compose_symbols(&extra, 1, &combined, &combined_count) != 0)
+            return 14;
+        GuestBackendFn backend = NULL;
+        for (size_t i = 0; i < combined_count; ++i)
+            if (strcmp(combined[i].symbol, "test_backend") == 0)
+                backend = (GuestBackendFn)combined[i].func;
+        if (!backend || backend(5) != 12) return 15;
+        titan_platform_free_symbols(combined);
+        extra.symbol = (char *)"memcpy";
+        if (titan_platform_compose_symbols(&extra, 1, &combined, &combined_count) == 0)
+            return 16;
+        if (combined != NULL || combined_count != 0) return 17;
+    }
     puts("Titan platform guest-PCS libc/libm/log provider test: PASS");
     return 0;
 }
