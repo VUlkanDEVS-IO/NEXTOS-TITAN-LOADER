@@ -401,10 +401,18 @@ static int TITAN_GUEST_ABI guest_fstat(int fd, TitanAndroidStat32 *out) {
 
 
 static int open_guest_directory(const char *path) {
-    char leaf[PATH_MAX];
+    char leaf[PATH_MAX], normalized[PATH_MAX];
     int parent = -1, fd, saved_errno;
+    size_t length;
     if (!path) { errno = EFAULT; return -1; }
-    if (!strcmp(path, "/") || !strcmp(path, ".")) {
+    length = strnlen(path, sizeof(normalized));
+    if (length == 0 || length >= sizeof(normalized)) {
+        errno = length ? ENAMETOOLONG : EINVAL;
+        return -1;
+    }
+    memcpy(normalized, path, length + 1);
+    while (length > 1 && normalized[length - 1] == '/') normalized[--length] = '\\0';
+    if (!strcmp(normalized, "/") || !strcmp(normalized, ".")) {
         fd_lock();
         if (g_root_fd < 0) { fd_unlock(); errno = ENODEV; return -1; }
         fd = openat(g_root_fd, ".", O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC);
@@ -476,7 +484,7 @@ static TitanAndroidDirent32 *TITAN_GUEST_ABI guest_readdir(void *guest_dir) {
     memset(&slot->entry, 0, sizeof(slot->entry));
     slot->entry.d_ino = (uint64_t)host_entry->d_ino;
     slot->entry.d_off = (int64_t)host_entry->d_off;
-    slot->entry.d_reclen = (uint16_t)sizeof(slot->entry);
+    slot->entry.d_reclen = (uint16_t)host_entry->d_reclen;
     slot->entry.d_type = host_entry->d_type;
     memcpy(slot->entry.d_name, host_entry->d_name,
            strnlen(host_entry->d_name, sizeof(slot->entry.d_name) - 1));
