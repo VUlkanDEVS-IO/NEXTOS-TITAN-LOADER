@@ -290,7 +290,7 @@
     "unresolved_external_platform_imports_must_be_supplied_by_base_symbols": true
   },
   "platform_import_implementation": {
-    "status": "partial_guest_pcs_provider_implemented_ci_validation_pending_latest_fortify_and_backend_changes",
+    "status": "partial_guest_pcs_provider_implemented_ci_136_passed",
     "source": "source/TitanRuntime/src/titan_platform_imports.c",
     "header": "source/TitanRuntime/include/titan_platform_imports.h",
     "loader_entrypoint": "titan_native_loader_init_clash_royale_platform",
@@ -392,6 +392,21 @@
     },
     "base_symbol_entries": 109,
     "security_policy": "No direct host filesystem or descriptor forwarding; those imports remain unresolved until sandboxed guest path/FD virtualization exists. No predictable stack canary is exported.",
-    "libdl_scope": "Limited: only already-mapped Titan modules and built-in libc/libm/libdl/liblog namespaces; dlsym uses process-global symbol table; dlclose does not unmap."
+    "libdl_scope": "Limited: only already-mapped Titan modules and built-in libc/libm/libdl/liblog namespaces; dlsym uses process-global symbol table; dlclose does not unmap.",
+    "validation": {
+      "ci_run": 136,
+      "result": "success",
+      "tests": [
+        "host guest-PCS provider test",
+        "ARMHF cross-compile",
+        "QEMU ARM guest-PCS provider test",
+        "fortify checks",
+        "ARM EABI memory helper",
+        "C++ destructor callback registry",
+        "external backend composition",
+        "limited Titan-backed libdl dispatch"
+      ],
+      "limitation": "Synthetic ELF fixtures and stubbed so_util only; no official APK module was loaded or relocated."
+    }
   }
 }
