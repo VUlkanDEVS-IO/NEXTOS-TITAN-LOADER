@@ -646,6 +646,11 @@ static int TITAN_GUEST_ABI guest_ftruncate(int fd, off_t length) {
     return result;
 }
 
+static int TITAN_GUEST_ABI guest_ftruncate64(int fd, int64_t length) {
+    if (length < 0) { errno = EINVAL; return -1; }
+    return guest_ftruncate(fd, (off_t)length);
+}
+
 static int truncate_guest_path(const char *path, int64_t length) {
     char leaf[PATH_MAX];
     int parent = -1, target = -1, result = -1, saved_errno;
@@ -784,6 +789,7 @@ size_t titan_guest_fs_append_symbols(DynLibFunction *symbols, size_t capacity,
         { (char *)"pwrite64", (uintptr_t)&guest_pwrite },
         { (char *)"fsync", (uintptr_t)&guest_fsync },
         { (char *)"ftruncate", (uintptr_t)&guest_ftruncate },
+        { (char *)"ftruncate64", (uintptr_t)&guest_ftruncate64 },
         { (char *)"truncate", (uintptr_t)&guest_truncate },
         { (char *)"truncate64", (uintptr_t)&guest_truncate64 },
         { (char *)"fdatasync", (uintptr_t)&guest_fdatasync },
