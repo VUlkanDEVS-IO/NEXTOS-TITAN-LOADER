@@ -141,6 +141,43 @@ static int TITAN_GUEST_ABI guest_mutexattr_gettype(const void *object, int *type
     return result;
 }
 
+static int TITAN_GUEST_ABI guest_mutexattr_setprotocol(void *object,
+        int protocol) {
+    if (!object) return EINVAL;
+    registry_lock();
+    MutexAttrEntry *entry = mutex_attr_entry(object, 0);
+    int result = entry ? pthread_mutexattr_setprotocol(&entry->host, protocol) : EINVAL;
+    registry_unlock();
+    return result;
+}
+static int TITAN_GUEST_ABI guest_mutexattr_getprotocol(const void *object,
+        int *protocol) {
+    if (!object || !protocol) return EINVAL;
+    registry_lock();
+    MutexAttrEntry *entry = mutex_attr_entry(object, 0);
+    int result = entry ? pthread_mutexattr_getprotocol(&entry->host, protocol) : EINVAL;
+    registry_unlock();
+    return result;
+}
+static int TITAN_GUEST_ABI guest_mutexattr_setprioceiling(void *object,
+        int ceiling) {
+    if (!object) return EINVAL;
+    registry_lock();
+    MutexAttrEntry *entry = mutex_attr_entry(object, 0);
+    int result = entry ? pthread_mutexattr_setprioceiling(&entry->host, ceiling) : EINVAL;
+    registry_unlock();
+    return result;
+}
+static int TITAN_GUEST_ABI guest_mutexattr_getprioceiling(const void *object,
+        int *ceiling) {
+    if (!object || !ceiling) return EINVAL;
+    registry_lock();
+    MutexAttrEntry *entry = mutex_attr_entry(object, 0);
+    int result = entry ? pthread_mutexattr_getprioceiling(&entry->host, ceiling) : EINVAL;
+    registry_unlock();
+    return result;
+}
+
 static int TITAN_GUEST_ABI guest_mutexattr_setrobust(void *object, int robust) {
     if (!object) return EINVAL;
     registry_lock();
@@ -980,6 +1017,28 @@ static int TITAN_GUEST_ABI guest_mutex_unlock(void *obj) {
     registry_lock(); MutexEntry *e=mutex_entry(obj,0); registry_unlock();
     return e?pthread_mutex_unlock(&e->host):EINVAL;
 }
+static pthread_mutex_t *guest_mutex_host_ptr(const void *object) {
+    pthread_mutex_t *host_mutex = NULL;
+    registry_lock();
+    MutexEntry *entry = mutex_entry(object, 0);
+    if (entry) host_mutex = &entry->host;
+    registry_unlock();
+    return host_mutex;
+}
+static int TITAN_GUEST_ABI guest_mutex_getprioceiling(void *object,
+        int *ceiling) {
+    if (!object || !ceiling) return EINVAL;
+    pthread_mutex_t *host_mutex = guest_mutex_host_ptr(object);
+    return host_mutex ? pthread_mutex_getprioceiling(host_mutex, ceiling) : EINVAL;
+}
+static int TITAN_GUEST_ABI guest_mutex_setprioceiling(void *object,
+        int ceiling, int *old_ceiling) {
+    if (!object || !old_ceiling) return EINVAL;
+    pthread_mutex_t *host_mutex = guest_mutex_host_ptr(object);
+    return host_mutex ? pthread_mutex_setprioceiling(host_mutex, ceiling,
+                                                      old_ceiling) : EINVAL;
+}
+
 static int TITAN_GUEST_ABI guest_mutex_consistent(void *obj) {
     if (!obj) return EINVAL;
     registry_lock();
@@ -1262,6 +1321,10 @@ static DynLibFunction g_symbols[] = {
     PENTRY("pthread_mutexattr_destroy",guest_mutexattr_destroy),
     PENTRY("pthread_mutexattr_settype",guest_mutexattr_settype),
     PENTRY("pthread_mutexattr_gettype",guest_mutexattr_gettype),
+    PENTRY("pthread_mutexattr_setprotocol",guest_mutexattr_setprotocol),
+    PENTRY("pthread_mutexattr_getprotocol",guest_mutexattr_getprotocol),
+    PENTRY("pthread_mutexattr_setprioceiling",guest_mutexattr_setprioceiling),
+    PENTRY("pthread_mutexattr_getprioceiling",guest_mutexattr_getprioceiling),
     PENTRY("pthread_mutexattr_setrobust",guest_mutexattr_setrobust),
     PENTRY("pthread_mutexattr_getrobust",guest_mutexattr_getrobust),
     PENTRY("pthread_mutexattr_setpshared",guest_mutexattr_setpshared),
@@ -1273,6 +1336,8 @@ static DynLibFunction g_symbols[] = {
     PENTRY("pthread_mutex_unlock",guest_mutex_unlock),
     PENTRY("pthread_mutex_timedlock",guest_mutex_timedlock),
     PENTRY("pthread_mutex_consistent",guest_mutex_consistent),
+    PENTRY("pthread_mutex_getprioceiling",guest_mutex_getprioceiling),
+    PENTRY("pthread_mutex_setprioceiling",guest_mutex_setprioceiling),
     PENTRY("pthread_condattr_init",guest_condattr_init),
     PENTRY("pthread_condattr_destroy",guest_condattr_destroy),
     PENTRY("pthread_condattr_setclock",guest_condattr_setclock),
