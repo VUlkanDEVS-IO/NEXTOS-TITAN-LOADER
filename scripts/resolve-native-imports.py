@@ -38,7 +38,7 @@ def self_test():
     sample = {"libraries": [
         {"name": "libg.so", "undefined_symbols": ["JNI_OnLoad", "fmod", "unknown"]},
         {"name": "libfmod.so", "defined_symbols": ["fmod"]},
-        {"name": "libandroid.so", "defined_symbols": ["JNI_OnLoad"]}
+        {"name": "libother.so", "defined_symbols": ["unused_export"]}
     ]}
     result = resolve(sample, "libg.so")
     assert result["provided_by_sibling_apks"] == 1
