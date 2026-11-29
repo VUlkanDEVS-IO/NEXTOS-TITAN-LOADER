@@ -33,5 +33,3 @@ SHA-256-checked by CI. They contain:
 They are compiled objects, not source. Do not enable constructors, call
 `JNI_OnLoad`, or enter Titan's lifecycle until all imports and interfaces
 have been implemented and tested on the target device.
-
-[executed on device: SnyX-PC (cde0589c-0418-41c7-a0c5-371e66fb4eb6)]
