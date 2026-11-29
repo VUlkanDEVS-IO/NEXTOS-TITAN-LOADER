@@ -43,9 +43,9 @@ int main(void) {
         if(!strcmp(symbols[i].symbol,"lseek")) sk=(GuestSeek)symbols[i].func;
     }
     if(!op||!rd||!wr||!cl||!sk) return 7;
-    int fd=op("/data/save.bin",O_CREAT|O_RDWR|O_TRUNC,0600);
+    int fd=op("/data/save.bin",O_CREAT|O_RDWR|O_TRUNC,(mode_t)0600);
     if(fd<3||titan_guest_fs_virtual_fd_count()!=1) return 8;
-    if(wr(fd,"hello",5)!=5||sk(fd,0,SEEK_SET)!=0) return 9;
+    ssize_t wrote=wr(fd,"hello",5);\n    if(wrote!=5){fprintf(stderr,"guest write=%ld errno=%d\\n",(long)wrote,errno);return 9;}\n    off_t pos=sk(fd,0,SEEK_SET);\n    if(pos!=0){fprintf(stderr,"guest lseek=%lld errno=%d\\n",(long long)pos,errno);return 9;}
     char buf[8]={0};
     if(rd(fd,buf,5)!=5||strcmp(buf,"hello")!=0) return 10;
     if(cl(fd)!=0||cl(fd)==0) return 11;
