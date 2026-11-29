@@ -7,6 +7,8 @@ on:
       - "profiles/**"
       - "scripts/**"
       - "source/**"
+      - "DARKLAUNCHER.sh"
+      - "install-game.sh"
       - ".github/workflows/build-launcher-armhf.yml"
 permissions:
   contents: read
