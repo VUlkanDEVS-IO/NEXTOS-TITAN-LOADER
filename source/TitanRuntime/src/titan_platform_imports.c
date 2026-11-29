@@ -439,6 +439,8 @@ const char *titan_platform_imports_status(void) {
     return "Implemented guest-PCS libc memory/string, allocation, conversions, "
            "ARM EABI memory helpers, bounded C++ destructor registration, "
            "checked memory/string fortify, time/random, scalar libm, Android "
-           "log write/print, errno and sandboxed virtual-FD filesystem subset. Remaining filesystem, pthread, dladdr/ARM unwind, "
-           "Android assets/windows, Bionic TLS and EGL/GLES remain unresolved." ;
+           "log write/print, errno, sandboxed virtual-FD filesystem subset, and "
+           "Bionic pthread mutex/condition/thread/once/TLS subset. Remaining filesystem, "
+           "advanced pthread features, dladdr/ARM unwind, Android assets/windows, "
+           "and EGL/GLES remain unresolved.";
 }
