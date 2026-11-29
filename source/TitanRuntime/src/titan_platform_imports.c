@@ -364,9 +364,9 @@ void titan_platform_free_symbols(DynLibFunction *symbols) {
     free(symbols);
 }
 const char *titan_platform_imports_status(void) {
-    return "Implemented guest-PCS libc memory/string, allocation, basic file I/O, "
-           "ARM EABI memory helpers, process-wide C++ destructor registration, "
-           "time/random, libm scalar functions and Android log write/print. "
-           "pthread, dlopen/dlsym, Android assets/windows, Bionic-specific TLS/"
-           "fortify, and EGL/GLES remain intentionally unresolved.";
+    return "Implemented guest-PCS libc memory/string, allocation, conversions, "
+           "ARM EABI memory helpers, bounded C++ destructor registration, "
+           "checked memory/string fortify, time/random, scalar libm, Android "
+           "log write/print and errno. Filesystem/FD, pthread, dlopen/dlsym, "
+           "Android assets/windows, Bionic TLS and EGL/GLES remain unresolved.;
 }
