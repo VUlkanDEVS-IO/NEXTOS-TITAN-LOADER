@@ -408,7 +408,7 @@
       "duplicate_symbols": "rejected",
       "purpose": "Accept only explicitly supplied guest-PCS symbols from future Android Native, EGL and GLES backends; no such backend is bundled yet."
     },
-    "base_symbol_entries": 109,
+    "base_symbol_entries": 123,
     "security_policy": "No direct host filesystem or descriptor forwarding; those imports remain unresolved until sandboxed guest path/FD virtualization exists. No predictable stack canary is exported.",
     "libdl_scope": "Limited: only already-mapped Titan modules and built-in libc/libm/libdl/liblog namespaces; dlsym uses process-global symbol table; dlclose does not unmap.",
     "validation": {
@@ -427,7 +427,7 @@
       "limitation": "Synthetic ELF fixtures and stubbed so_util only; no official APK module was loaded or relocated."
     },
     "filesystem_sandbox": {
-      "status": "implemented_host_and_qemu_tests_pending",
+      "status": "implemented_host_and_qemu_ci_validation_pending",
       "virtual_fd_range": "3..258",
       "root_directory": "configured_by_host_runtime_before guest execution",
       "path_policy": "absolute Android paths become root-relative; dot and parent traversal rejected; intermediate and final symlinks are not followed",
