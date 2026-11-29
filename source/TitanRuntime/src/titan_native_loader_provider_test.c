@@ -1,6 +1,7 @@
 #define _GNU_SOURCE
 #include "titan_native_loader.h"
 #include "titan_platform_imports.h"
+#include "titan_abi_bridge.h"
 #include <elf.h>
 #include <dlfcn.h>
 #include <stdio.h>
