@@ -32,9 +32,6 @@ typedef struct TitanGuestDlInfo {
 } TitanGuestDlInfo;
 typedef int (*TitanHostDlAddr)(void *opaque, const void *address, TitanGuestDlInfo *info);
 typedef const uint32_t *(*TitanHostDlUnwindFindExidx)(void *opaque, const void *pc, int *count);
-typedef struct TitanGuestDlInfo { const char *dli_fname; void *dli_fbase; const char *dli_sname; void *dli_saddr; } TitanGuestDlInfo;
-typedef int (*TitanHostDlAddr)(void *opaque, const void *address, TitanGuestDlInfo *info);
-typedef const uint32_t *(*TitanHostDlUnwindFindExidx)(void *opaque, const void *pc, int *count);
 void titan_platform_set_dl_backend(void *opaque, TitanHostDlOpen open_fn,
                                    TitanHostDlsym sym_fn,
                                    TitanHostDlClose close_fn);
