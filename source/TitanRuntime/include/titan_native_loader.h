@@ -3,6 +3,7 @@
 #include <stddef.h>
 #include <stdint.h>
 #include "nextos_so_util_api.h"
+#include "titan_platform_imports.h"
 #ifdef __cplusplus
 extern "C" {
 #endif
