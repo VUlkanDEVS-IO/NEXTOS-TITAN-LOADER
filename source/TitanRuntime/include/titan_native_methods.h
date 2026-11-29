@@ -11,6 +11,7 @@
 #include <stdint.h>
 
 typedef uint8_t  TitanJBoolean;
+typedef uint16_t TitanJChar;
 typedef int32_t  TitanJInt;
 typedef int64_t  TitanJLong;
 typedef float    TitanJFloat;
