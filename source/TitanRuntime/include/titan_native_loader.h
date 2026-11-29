@@ -22,9 +22,9 @@ typedef struct TitanNativeLoader {
 } TitanNativeLoader;
 /* Clash Royale modules are mapped and relocated in dependency order. This
  * API NEVER runs ELF constructors; the caller must not invoke JNI_OnLoad. */
-/* base_symbols must remain valid for the loader lifetime.
- * Call only after Android/Bionic/GLES/audio imports are prepared.
- * JNI_OnLoad is intentionally deferred until Titan-compatible JNI exists. */
+/* base_symbols are copied during initialization. They must describe a
+ * complete platform import surface for the selected modules. The loader
+ * stops on unresolved imports. JNI_OnLoad is never called by this API. */
 int titan_native_loader_init_clash_royale(TitanNativeLoader *loader,
                                          DynLibFunction *base_symbols,
                                          size_t base_symbol_count,
