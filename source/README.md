@@ -54,5 +54,3 @@ A workflow **Build ARMHF Titan stage-1 runtime** faz primeiro o autoteste JNI no
 ## APK e direitos
 
 Não coloque APKs, chaves, dumps privados ou bibliotecas de terceiros sem autorização no repositório. O workflow não baixa APK de fontes desconhecidas.
-
-[executed on device: SnyX-PC (cde0589c-0418-41c7-a0c5-371e66fb4eb6)]
