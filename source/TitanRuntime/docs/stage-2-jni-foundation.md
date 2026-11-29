@@ -89,3 +89,10 @@ The host and ARMHF/QEMU self-tests cover both conversion directions, embedded mo
 The JNI table now also implements `NewString`, `GetStringLength`, `GetStringChars`, and `ReleaseStringChars` at slots 163–166. The implementation copies exact UTF-16 code units into an opaque, reference-counted runtime object. It preserves embedded U+0000 and surrogate code units without normalization. Both string constructors share this canonical representation: `NewStringUTF` decodes modified UTF-8, and `GetStringUTFChars` encodes it back on demand. `GetStringChars` returns immutable object-owned UTF-16 storage and reports `isCopy = JNI_FALSE`.
 
 The host and ARMHF/QEMU self-tests cover a string containing an embedded zero and a surrogate pair, exact length and round-trip code-unit equality, plus negative-length and null-input rejection. CI run 46298004088 passed. This does not create an ART `java.lang.String` or implement Java heap semantics. No official APK native library has yet been executed against this table. This does not create an ART `java.lang.String`, implement Java heap semantics, or provide conversion between UTF-16 and modified UTF-8. No official APK native library has yet been executed against this table.
+
+
+## JNI local-reference frames — first slice
+
+The JNI table now provides PushLocalFrame (slot 19), PopLocalFrame (slot 20), and EnsureLocalCapacity (slot 26), alongside tracked NewLocalRef and DeleteLocalRef. Local references are tracked per attached native thread in a bounded registry (512 entries, 32 nested frames). Popping a frame releases its tracked references; a non-null result is retained in the parent frame. Detaching a thread releases its remaining local references.
+
+The self-test covers capacity validation, nested frames, automatic cleanup, result preservation across a pop, and rejection of popping the base frame. This is not ART: object handles are still opaque pointers, class handles are static descriptors, local/global handles are not distinct wrapper types, and there is no garbage collector or Java heap integration. Host and ARMHF/QEMU CI validation is pending.
