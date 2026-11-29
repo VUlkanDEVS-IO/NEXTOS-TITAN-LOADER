@@ -30,6 +30,14 @@ typedef int (TITAN_GUEST_ABI *AttrInitFn)(void *);
 typedef int (TITAN_GUEST_ABI *AttrDestroyFn)(void *);
 typedef int (TITAN_GUEST_ABI *AttrSetDetachStateFn)(void *, int);
 typedef int (TITAN_GUEST_ABI *AttrGetDetachStateFn)(const void *, int *);
+typedef int (TITAN_GUEST_ABI *AttrSetSizeFn)(void *, size_t);
+typedef int (TITAN_GUEST_ABI *AttrGetSizeFn)(const void *, size_t *);
+typedef int (TITAN_GUEST_ABI *AttrSetPolicyFn)(void *, int);
+typedef int (TITAN_GUEST_ABI *AttrGetPolicyFn)(const void *, int *);
+typedef int (TITAN_GUEST_ABI *AttrSetSchedParamFn)(void *, const struct sched_param *);
+typedef int (TITAN_GUEST_ABI *AttrGetSchedParamFn)(const void *, struct sched_param *);
+typedef int (TITAN_GUEST_ABI *AttrSetInheritFn)(void *, int);
+typedef int (TITAN_GUEST_ABI *AttrGetInheritFn)(const void *, int *);
 static MutexFn mlock_fn,munlock_fn,mdestroy_fn;
 static MutexTimedLockFn mtimedlock_fn;
 static InitFn minit_fn;
@@ -51,6 +59,14 @@ static AttrInitFn attr_init_fn;
 static AttrDestroyFn attr_destroy_fn;
 static AttrSetDetachStateFn attr_setdetachstate_fn;
 static AttrGetDetachStateFn attr_getdetachstate_fn;
+static AttrSetSizeFn attr_setstacksize_fn, attr_setguardsize_fn;
+static AttrGetSizeFn attr_getstacksize_fn, attr_getguardsize_fn;
+static AttrSetPolicyFn attr_setschedpolicy_fn;
+static AttrGetPolicyFn attr_getschedpolicy_fn;
+static AttrSetSchedParamFn attr_setschedparam_fn;
+static AttrGetSchedParamFn attr_getschedparam_fn;
+static AttrSetInheritFn attr_setinheritsched_fn;
+static AttrGetInheritFn attr_getinheritsched_fn;
 static unsigned char guest_mutex[64],guest_cond[64],guest_once[64];
 static atomic_int ready,once_count,destructor_count;
 static atomic_int name_ready,name_release;
@@ -104,7 +120,17 @@ int main(void){
     FIND("pthread_attr_destroy",attr_destroy_fn,AttrDestroyFn);
     FIND("pthread_attr_setdetachstate",attr_setdetachstate_fn,AttrSetDetachStateFn);
     FIND("pthread_attr_getdetachstate",attr_getdetachstate_fn,AttrGetDetachStateFn);
-    if(!minit_fn||!mdestroy_fn||!mlock_fn||!munlock_fn||!mtimedlock_fn||!cinit_fn||!csignal_fn||!cdestroy_fn||!cwait_fn||!ctimedwait_fn||!create_fn||!join_fn||!once_fn||!key_create_fn||!setspecific_fn||!getspecific_fn||!key_delete_fn||!self_fn||!setname_fn||!getname_fn||!attr_init_fn||!attr_destroy_fn||!attr_setdetachstate_fn||!attr_getdetachstate_fn)return 1;
+    FIND("pthread_attr_setstacksize",attr_setstacksize_fn,AttrSetSizeFn);
+    FIND("pthread_attr_getstacksize",attr_getstacksize_fn,AttrGetSizeFn);
+    FIND("pthread_attr_setguardsize",attr_setguardsize_fn,AttrSetSizeFn);
+    FIND("pthread_attr_getguardsize",attr_getguardsize_fn,AttrGetSizeFn);
+    FIND("pthread_attr_setschedpolicy",attr_setschedpolicy_fn,AttrSetPolicyFn);
+    FIND("pthread_attr_getschedpolicy",attr_getschedpolicy_fn,AttrGetPolicyFn);
+    FIND("pthread_attr_setschedparam",attr_setschedparam_fn,AttrSetSchedParamFn);
+    FIND("pthread_attr_getschedparam",attr_getschedparam_fn,AttrGetSchedParamFn);
+    FIND("pthread_attr_setinheritsched",attr_setinheritsched_fn,AttrSetInheritFn);
+    FIND("pthread_attr_getinheritsched",attr_getinheritsched_fn,AttrGetInheritFn);
+    if(!minit_fn||!mdestroy_fn||!mlock_fn||!munlock_fn||!mtimedlock_fn||!cinit_fn||!csignal_fn||!cdestroy_fn||!cwait_fn||!ctimedwait_fn||!create_fn||!join_fn||!once_fn||!key_create_fn||!setspecific_fn||!getspecific_fn||!key_delete_fn||!self_fn||!setname_fn||!getname_fn||!attr_init_fn||!attr_destroy_fn||!attr_setdetachstate_fn||!attr_getdetachstate_fn||!attr_setstacksize_fn||!attr_getstacksize_fn||!attr_setguardsize_fn||!attr_getguardsize_fn||!attr_setschedpolicy_fn||!attr_getschedpolicy_fn||!attr_setschedparam_fn||!attr_getschedparam_fn||!attr_setinheritsched_fn||!attr_getinheritsched_fn)return 1;
     if(minit_fn(guest_mutex,NULL)||cinit_fn(guest_cond,NULL))return 2;
     if(mlock_fn(guest_mutex))return 3;
     struct timespec deadline; if(clock_gettime(CLOCK_REALTIME,&deadline)!=0)return 14;
@@ -164,6 +190,40 @@ int main(void){
                                PTHREAD_CREATE_DETACHED) != 0) return 41;
     if (attr_getdetachstate_fn(guest_attr_storage, &guest_detach_state) != 0 ||
         guest_detach_state != PTHREAD_CREATE_DETACHED) return 42;
+    size_t guest_stack_size = 0, guest_guard_size = 0;
+    if (attr_getstacksize_fn(guest_attr_storage, &guest_stack_size) != 0 ||
+        guest_stack_size == 0) return 51;
+    if (attr_setstacksize_fn(guest_attr_storage, 1024u * 1024u) != 0 ||
+        attr_getstacksize_fn(guest_attr_storage, &guest_stack_size) != 0 ||
+        guest_stack_size != 1024u * 1024u) return 52;
+    if (attr_setstacksize_fn(guest_attr_storage, 0) != EINVAL) return 53;
+    if (attr_getstacksize_fn(guest_attr_storage, NULL) != EINVAL) return 54;
+    if (attr_setguardsize_fn(guest_attr_storage, 4096) != 0 ||
+        attr_getguardsize_fn(guest_attr_storage, &guest_guard_size) != 0 ||
+        guest_guard_size != 4096) return 55;
+    if (attr_getguardsize_fn(guest_attr_storage, NULL) != EINVAL) return 56;
+    int guest_policy = -1;
+    if (attr_getschedpolicy_fn(guest_attr_storage, &guest_policy) != 0 ||
+        guest_policy != SCHED_OTHER) return 57;
+    if (attr_setschedpolicy_fn(guest_attr_storage, SCHED_OTHER) != 0 ||
+        attr_setschedpolicy_fn(guest_attr_storage, -1) != EINVAL) return 58;
+    struct sched_param guest_sched_param;
+    memset(&guest_sched_param, 0, sizeof(guest_sched_param));
+    if (attr_getschedparam_fn(guest_attr_storage, &guest_sched_param) != 0 ||
+        guest_sched_param.sched_priority != 0) return 59;
+    if (attr_setschedparam_fn(guest_attr_storage, &guest_sched_param) != 0)
+        return 60;
+    guest_sched_param.sched_priority = 1;
+    if (attr_setschedparam_fn(guest_attr_storage, &guest_sched_param) != EINVAL)
+        return 61;
+    int guest_inherit = -1;
+    if (attr_getinheritsched_fn(guest_attr_storage, &guest_inherit) != 0 ||
+        guest_inherit != PTHREAD_INHERIT_SCHED) return 62;
+    if (attr_setinheritsched_fn(guest_attr_storage, PTHREAD_EXPLICIT_SCHED) != 0 ||
+        attr_getinheritsched_fn(guest_attr_storage, &guest_inherit) != 0 ||
+        guest_inherit != PTHREAD_EXPLICIT_SCHED) return 63;
+    if (attr_setinheritsched_fn(guest_attr_storage, PTHREAD_INHERIT_SCHED) != 0 ||
+        attr_setinheritsched_fn(guest_attr_storage, -1) != EINVAL) return 64;
     if (attr_setdetachstate_fn(guest_attr_storage, -1) != EINVAL) return 43;
     if (attr_getdetachstate_fn(guest_attr_storage, NULL) != EINVAL) return 44;
     uint32_t detached_tid = 0;
