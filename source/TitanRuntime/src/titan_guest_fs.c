@@ -15,6 +15,7 @@
 #include <sys/stat.h>
 #include <sys/syscall.h>
 #include <sys/types.h>
+#include <sys/uio.h>
 #include <unistd.h>
 
 #ifndef O_CLOEXEC
@@ -384,6 +385,28 @@ static int TITAN_GUEST_ABI guest_fcntl(int fd, int command, ...) {
     } else {
         errno = EINVAL;
     }
+    fd_unlock();
+    return result;
+}
+
+/* Vector I/O is confined to virtual guest descriptors; host FDs never cross the ABI. */
+static ssize_t TITAN_GUEST_ABI guest_readv(int fd, const struct iovec *iov, int iovcnt) {
+    ssize_t result;
+    if (fd >= 0 && fd <= 2) return readv(fd, iov, iovcnt);
+    fd_lock();
+    int host_fd = guest_host_fd_locked(fd);
+    if (host_fd < 0) { fd_unlock(); errno = EBADF; return -1; }
+    result = readv(host_fd, iov, iovcnt);
+    fd_unlock();
+    return result;
+}
+static ssize_t TITAN_GUEST_ABI guest_writev(int fd, const struct iovec *iov, int iovcnt) {
+    ssize_t result;
+    if (fd >= 0 && fd <= 2) return writev(fd, iov, iovcnt);
+    fd_lock();
+    int host_fd = guest_host_fd_locked(fd);
+    if (host_fd < 0) { fd_unlock(); errno = EBADF; return -1; }
+    result = writev(host_fd, iov, iovcnt);
     fd_unlock();
     return result;
 }
@@ -930,6 +953,8 @@ size_t titan_guest_fs_append_symbols(DynLibFunction *symbols, size_t capacity,
         { (char *)"__open_2", (uintptr_t)&guest_open_2 },
         { (char *)"read", (uintptr_t)&guest_read },
         { (char *)"write", (uintptr_t)&guest_write },
+        { (char *)"readv", (uintptr_t)&guest_readv },
+        { (char *)"writev", (uintptr_t)&guest_writev },
         { (char *)"close", (uintptr_t)&guest_close },
         { (char *)"fcntl", (uintptr_t)&guest_fcntl },
         { (char *)"dup", (uintptr_t)&guest_dup },
