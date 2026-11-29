@@ -675,6 +675,13 @@ static ssize_t TITAN_GUEST_ABI guest_getrandom(void *buffer, size_t length,
     return getrandom(buffer, length, flags);
 }
 
+static long TITAN_GUEST_ABI guest_sysconf(int name) {
+    return sysconf(name);
+}
+static int TITAN_GUEST_ABI guest_getpagesize(void) {
+    return getpagesize();
+}
+
 static int TITAN_GUEST_ABI guest_uname(struct utsname *information) {
     if (!information) { errno = EFAULT; return -1; }
     return uname(information);
@@ -1805,6 +1812,8 @@ size_t titan_guest_fs_append_symbols(DynLibFunction *symbols, size_t capacity,
         { (char *)"getsockopt", (uintptr_t)&guest_getsockopt },
         { (char *)"shutdown", (uintptr_t)&guest_shutdown },
         { (char *)"getrandom", (uintptr_t)&guest_getrandom },
+        { (char *)"sysconf", (uintptr_t)&guest_sysconf },
+        { (char *)"getpagesize", (uintptr_t)&guest_getpagesize },
         { (char *)"uname", (uintptr_t)&guest_uname },
         { (char *)"gethostname", (uintptr_t)&guest_gethostname },
         { (char *)"mmap", (uintptr_t)&guest_mmap },
