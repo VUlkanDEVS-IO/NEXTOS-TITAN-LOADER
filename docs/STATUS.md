@@ -3,7 +3,7 @@
 Atualizado em 2026-11-29. Progresso incremental: Build 22/100 aprovada; Build 23/100 em validação.
 
 ## Em validação
-- Build 23/100: adicionada a função `isatty` para descritores padrão e virtuais; teste de descritor de arquivo regular e descritor inválido. CI pendente.
+- Build 23/100: adicionada a função `isatty` para descritores padrão e virtuais, traduzindo FDs guest para host sem expor descritores internos; testes para arquivo regular (`ENOTTY`) e descritor inválido (`EBADF`). CI pendente.
 
 ## Concluído nesta etapa
 - Build 22/100: endurecida a validação de `readv` e `writev`: rejeita `iovcnt` negativo ou acima de `IOV_MAX` (`EINVAL`) e vetor nulo com contagem positiva (`EFAULT`); testes para contagem zero, limites e argumentos inválidos; CI #46318419432, #46318435402 e #46318448614 aprovados.
