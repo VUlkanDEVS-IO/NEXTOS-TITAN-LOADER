@@ -376,8 +376,9 @@ int main(void) {
     errno = 0;
     if (link_guest("../secret", "/data/escape-link") != -1 || errno != EACCES) return 150;
     errno = 0;
-    if (renameat2_guest(AT_FDCWD, "/data/ops-at/old.bin", AT_FDCWD, "/data/ops-at/new.bin", 1) != -1 || errno != EINVAL) return 151;
-    if (renameat2_guest(AT_FDCWD, "/data/ops-at/old.bin", AT_FDCWD, "/data/ops-at/new.bin", 0) != 0) return 152;
+    if (renameat2_guest(AT_FDCWD, "/data/ops-at/new.bin", AT_FDCWD, "/data/ops-at/final.bin", 1) != -1 || errno != EINVAL) return 151;
+    if (renameat2_guest(AT_FDCWD, "/data/ops-at/new.bin", AT_FDCWD, "/data/ops-at/final.bin", 0) != 0) return 152;
+    if (renameat2_guest(AT_FDCWD, "/data/ops-at/final.bin", AT_FDCWD, "/data/ops-at/new.bin", 0) != 0) return 153;
     if (unlinkat_guest(AT_FDCWD, "/data/ops-at/new.bin", 0) != 0) return 138;
     if (unlinkat_guest(AT_FDCWD, "/data/ops-at", AT_REMOVEDIR) != 0) return 139;
     errno = 0;
