@@ -1,8 +1,9 @@
 # Estado do projeto
 
-Atualizado em 2026-11-29. Progresso incremental: Builds 1–51/100 aprovadas. As Builds 49–51 passaram na suíte host/JNI, cross-compile ARMHF, testes ARMHF/QEMU e empacotamento DarkLauncher. A execução no R36S físico continua pendente.
+Atualizado em 2026-11-29. Progresso incremental: Builds 1–51/100 aprovadas; Build 52/100 em validação. As Builds 49–51 passaram na suíte host/JNI, cross-compile ARMHF, testes ARMHF/QEMU e empacotamento DarkLauncher. A execução no R36S físico continua pendente.
 
 ## Em validação
+- Build 52/100: adicionado `mremap` com suporte controlado a `MREMAP_MAYMOVE` e `MREMAP_FIXED`; rejeita combinações inválidas e endereço de destino nulo. Testes de crescimento preservando conteúdo, relocação fixa e flags/argumentos inválidos. CI pendente.
 
 
 
