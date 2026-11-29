@@ -76,3 +76,9 @@ remain null, and unsupported class names fail closed.
 
 Passing this stage's ABI self-test does not prove that the game libraries load,
 that rendering/audio work, or that gameplay is possible on the R36S.
+
+## JNI modified UTF-8 strings — first slice
+
+The partial JNI table now implements `NewStringUTF`, `GetStringUTFLength`, `GetStringUTFChars`, and `ReleaseStringUTFChars` at the standard JNI slots 167–170. Strings are opaque runtime-owned objects with immutable modified-UTF-8 storage. Input validation accepts the modified-UTF-8 forms used for JNI (including the two-byte encoding of U+0000 and UTF-16 surrogate code units) and rejects malformed sequences and four-byte standard UTF-8 sequences. `GetStringUTFChars` returns the object's stable storage and reports `isCopy = JNI_FALSE`; release validates the matching object/pointer pair.
+
+The host self-test covers string creation, byte length, character access, release, modified NUL encoding, and malformed input rejection. This is not a full Java String implementation: UTF-16 `NewString`/`GetStringChars`, Java object semantics, method calls, class loading, exceptions, and callbacks remain unimplemented. It also does not establish that the official Clash Royale library calls these exact string APIs; the current test validates the JNI table contract only.
