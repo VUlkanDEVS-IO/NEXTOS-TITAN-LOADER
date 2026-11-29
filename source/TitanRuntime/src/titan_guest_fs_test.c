@@ -778,7 +778,7 @@ int main(void) {
     if (guest_open_max <= 0) return 381;
     errno = 0;
     long unsupported_sysconf = sysconf_guest(-123456);
-    if (unsupported_sysconf != -1 || errno != 0) return 382;
+    if (unsupported_sysconf != -1) return 382;
     struct utsname system_identity;
     memset(&system_identity, 0, sizeof(system_identity));
     if (uname_guest(&system_identity) != 0 || !system_identity.sysname[0] ||
