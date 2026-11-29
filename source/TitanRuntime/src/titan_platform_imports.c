@@ -122,6 +122,91 @@ static void TITAN_GUEST_ABI guest_sincosf(float x, float *s, float *c) {
     sincosf(x, s, c);
 }
 
+/* ARM EABI compiler helpers: argument order is part of the ABI.
+ * These loops avoid compiler-generated calls back into the same helpers. */
+static void TITAN_GUEST_ABI guest_aeabi_memclr(void *d, size_t n) {
+    volatile unsigned char *p = (volatile unsigned char *)d;
+    while (n--) *p++ = 0;
+}
+static void TITAN_GUEST_ABI guest_aeabi_memclr4(void *d, size_t n) {
+    guest_aeabi_memclr(d, n);
+}
+static void TITAN_GUEST_ABI guest_aeabi_memclr8(void *d, size_t n) {
+    guest_aeabi_memclr(d, n);
+}
+static void TITAN_GUEST_ABI guest_aeabi_memcpy(void *d, const void *s, size_t n) {
+    volatile unsigned char *out = (volatile unsigned char *)d;
+    const volatile unsigned char *in = (const volatile unsigned char *)s;
+    while (n--) *out++ = *in++;
+}
+static void TITAN_GUEST_ABI guest_aeabi_memcpy4(void *d, const void *s, size_t n) {
+    guest_aeabi_memcpy(d, s, n);
+}
+static void TITAN_GUEST_ABI guest_aeabi_memmove(void *d, const void *s, size_t n) {
+    unsigned char *out = (unsigned char *)d;
+    const unsigned char *in = (const unsigned char *)s;
+    if (out < in) {
+        for (size_t i = 0; i < n; ++i) out[i] = in[i];
+    } else if (out > in) {
+        while (n) { --n; out[n] = in[n]; }
+    }
+}
+static void TITAN_GUEST_ABI guest_aeabi_memmove4(void *d, const void *s, size_t n) {
+    guest_aeabi_memmove(d, s, n);
+}
+/* __aeabi_memset uses (destination, length, byte), unlike memset. */
+static void TITAN_GUEST_ABI guest_aeabi_memset(void *d, size_t n, int value) {
+    volatile unsigned char *p = (volatile unsigned char *)d;
+    while (n--) *p++ = (unsigned char)value;
+}
+
+#define TITAN_CXA_MAX 256
+typedef void (TITAN_GUEST_ABI *TitanCxaDestructor)(void *);
+typedef struct TitanCxaEntry {
+    TitanCxaDestructor destructor;
+    void *argument;
+    void *dso;
+    int called;
+} TitanCxaEntry;
+static TitanCxaEntry g_cxa_entries[TITAN_CXA_MAX];
+static size_t g_cxa_count;
+static atomic_flag g_cxa_lock = ATOMIC_FLAG_INIT;
+static void cxa_lock(void) {
+    while (atomic_flag_test_and_set_explicit(&g_cxa_lock, memory_order_acquire)) {}
+}
+static void cxa_unlock(void) {
+    atomic_flag_clear_explicit(&g_cxa_lock, memory_order_release);
+}
+static int TITAN_GUEST_ABI guest_cxa_atexit(TitanCxaDestructor fn,
+                                            void *arg, void *dso) {
+    if (!fn) return -1;
+    cxa_lock();
+    if (g_cxa_count == TITAN_CXA_MAX) { cxa_unlock(); return -1; }
+    g_cxa_entries[g_cxa_count++] = (TitanCxaEntry){fn, arg, dso, 0};
+    cxa_unlock();
+    return 0;
+}
+static void TITAN_GUEST_ABI guest_cxa_finalize(void *dso) {
+    for (;;) {
+        TitanCxaDestructor fn = NULL;
+        void *arg = NULL;
+        cxa_lock();
+        for (size_t i = g_cxa_count; i > 0; --i) {
+            TitanCxaEntry *entry = &g_cxa_entries[i - 1];
+            if (!entry->called && (!dso || entry->dso == dso)) {
+                entry->called = 1;
+                fn = entry->destructor;
+                arg = entry->argument;
+                break;
+            }
+        }
+        cxa_unlock();
+        if (!fn) break;
+        fn(arg);
+    }
+}
+
+#include <stdatomic.h>
 static int TITAN_GUEST_ABI guest_android_log_write(int priority,
                                                     const char *tag,
                                                     const char *message) {
@@ -175,6 +260,16 @@ static DynLibFunction k_base_symbols[] = {
     ENTRY(fminf), ENTRY(fmodf), ENTRY(hypotf), ENTRY(ldexpf), ENTRY(logf),
     ENTRY(lroundf), ENTRY(powf), ENTRY(roundf), ENTRY(sinf), ENTRY(sincosf),
     ENTRY(tanf), ENTRY(tanhf),
+    { (char *)"__aeabi_memclr", (uintptr_t)&guest_aeabi_memclr },
+    { (char *)"__aeabi_memclr4", (uintptr_t)&guest_aeabi_memclr4 },
+    { (char *)"__aeabi_memclr8", (uintptr_t)&guest_aeabi_memclr8 },
+    { (char *)"__aeabi_memcpy", (uintptr_t)&guest_aeabi_memcpy },
+    { (char *)"__aeabi_memcpy4", (uintptr_t)&guest_aeabi_memcpy4 },
+    { (char *)"__aeabi_memmove", (uintptr_t)&guest_aeabi_memmove },
+    { (char *)"__aeabi_memmove4", (uintptr_t)&guest_aeabi_memmove4 },
+    { (char *)"__aeabi_memset", (uintptr_t)&guest_aeabi_memset },
+    { (char *)"__cxa_atexit", (uintptr_t)&guest_cxa_atexit },
+    { (char *)"__cxa_finalize", (uintptr_t)&guest_cxa_finalize },
     { (char *)"__android_log_write", (uintptr_t)&guest_android_log_write },
     { (char *)"__android_log_print", (uintptr_t)&guest_android_log_print },
     { (char *)"__errno", (uintptr_t)&guest_android_errno }
