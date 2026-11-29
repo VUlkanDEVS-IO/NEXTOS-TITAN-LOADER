@@ -1,0 +1,267 @@
+#define _GNU_SOURCE
+#include "titan_guest_pthread.h"
+#include "titan_abi_bridge.h"
+
+#include <errno.h>
+#include <pthread.h>
+#include <stdint.h>
+#include <stdlib.h>
+#include <string.h>
+#include <stdatomic.h>
+
+#define GUEST_MUTEX_MAX 64
+#define GUEST_COND_MAX 64
+#define GUEST_ONCE_MAX 64
+#define GUEST_THREAD_MAX 32
+#define GUEST_TLS_MAX 64
+
+typedef struct { const void *guest; pthread_mutex_t host; int used; } MutexEntry;
+typedef struct { const void *guest; pthread_cond_t host; int used; } CondEntry;
+typedef struct { const void *guest; pthread_mutex_t lock; pthread_cond_t changed; int state; int used; } OnceEntry;
+typedef struct { uint32_t id; pthread_t host; int used; int detached; } ThreadEntry;
+typedef void (TITAN_GUEST_ABI *GuestTlsDestructor)(void *);
+typedef struct { pthread_key_t host; GuestTlsDestructor destructor; uint16_t generation; int used; } TlsEntry;
+typedef struct { void *(TITAN_GUEST_ABI *start)(void *); void *argument; uint32_t id; } StartContext;
+
+static MutexEntry g_mutexes[GUEST_MUTEX_MAX];
+static CondEntry g_conds[GUEST_COND_MAX];
+static OnceEntry g_onces[GUEST_ONCE_MAX];
+static ThreadEntry g_threads[GUEST_THREAD_MAX];
+static TlsEntry g_tls[GUEST_TLS_MAX];
+static atomic_flag g_registry_lock = ATOMIC_FLAG_INIT;
+static uint32_t g_next_thread_id = 1;
+
+static void registry_lock(void) {
+    while (atomic_flag_test_and_set_explicit(&g_registry_lock, memory_order_acquire)) {}
+}
+static void registry_unlock(void) {
+    atomic_flag_clear_explicit(&g_registry_lock, memory_order_release);
+}
+
+static MutexEntry *mutex_entry(const void *guest, int create) {
+    MutexEntry *free_entry = NULL;
+    for (size_t i=0;i<GUEST_MUTEX_MAX;i++) {
+        if (g_mutexes[i].used && g_mutexes[i].guest==guest) return &g_mutexes[i];
+        if (!g_mutexes[i].used && !free_entry) free_entry=&g_mutexes[i];
+    }
+    if (!create || !free_entry) return NULL;
+    if (pthread_mutex_init(&free_entry->host,NULL)!=0) return NULL;
+    free_entry->guest=guest; free_entry->used=1;
+    return free_entry;
+}
+static CondEntry *cond_entry(const void *guest, int create) {
+    CondEntry *free_entry = NULL;
+    for (size_t i=0;i<GUEST_COND_MAX;i++) {
+        if (g_conds[i].used && g_conds[i].guest==guest) return &g_conds[i];
+        if (!g_conds[i].used && !free_entry) free_entry=&g_conds[i];
+    }
+    if (!create || !free_entry) return NULL;
+    if (pthread_cond_init(&free_entry->host,NULL)!=0) return NULL;
+    free_entry->guest=guest; free_entry->used=1;
+    return free_entry;
+}
+static OnceEntry *once_entry(const void *guest, int create) {
+    OnceEntry *free_entry = NULL;
+    for (size_t i=0;i<GUEST_ONCE_MAX;i++) {
+        if (g_onces[i].used && g_onces[i].guest==guest) return &g_onces[i];
+        if (!g_onces[i].used && !free_entry) free_entry=&g_onces[i];
+    }
+    if (!create || !free_entry) return NULL;
+    if (pthread_mutex_init(&free_entry->lock,NULL)!=0) return NULL;
+    if (pthread_cond_init(&free_entry->changed,NULL)!=0) {
+        pthread_mutex_destroy(&free_entry->lock); return NULL;
+    }
+    free_entry->guest=guest; free_entry->state=0; free_entry->used=1;
+    return free_entry;
+}
+
+static void *host_thread_start(void *opaque) {
+    StartContext *ctx=(StartContext *)opaque;
+    void *(TITAN_GUEST_ABI *fn)(void *)=ctx->start;
+    void *arg=ctx->argument;
+    free(ctx);
+    return fn(arg);
+}
+static int TITAN_GUEST_ABI guest_pthread_create(uint32_t *thread_out,
+    const void *attr, void *(TITAN_GUEST_ABI *start)(void *), void *arg) {
+    if (!thread_out || !start) return EINVAL;
+    if (attr) return ENOTSUP; /* guest attr layout/semantics not translated yet */
+    StartContext *ctx=(StartContext *)malloc(sizeof(*ctx));
+    if (!ctx) return EAGAIN;
+    ctx->start=start; ctx->argument=arg;
+    registry_lock();
+    ThreadEntry *slot=NULL;
+    for(size_t i=0;i<GUEST_THREAD_MAX;i++) if(!g_threads[i].used){slot=&g_threads[i];break;}
+    if(!slot){registry_unlock();free(ctx);return EAGAIN;}
+    uint32_t id=g_next_thread_id++;
+    if(id==0) id=g_next_thread_id++;
+    ctx->id=id;
+    slot->id=id; slot->used=1; slot->detached=0;
+    int rc=pthread_create(&slot->host,NULL,host_thread_start,ctx);
+    if(rc!=0){slot->used=0;registry_unlock();free(ctx);return rc;}
+    *thread_out=id;
+    registry_unlock();
+    return 0;
+}
+static int TITAN_GUEST_ABI guest_pthread_join(uint32_t id, void **result) {
+    registry_lock(); ThreadEntry *slot=NULL;
+    for(size_t i=0;i<GUEST_THREAD_MAX;i++) if(g_threads[i].used&&g_threads[i].id==id){slot=&g_threads[i];break;}
+    if(!slot || slot->detached){registry_unlock();return ESRCH;}
+    pthread_t host=slot->host; registry_unlock();
+    int rc=pthread_join(host,result);
+    if(rc==0){registry_lock();for(size_t i=0;i<GUEST_THREAD_MAX;i++)if(g_threads[i].used&&g_threads[i].id==id){g_threads[i].used=0;break;}registry_unlock();}
+    return rc;
+}
+static int TITAN_GUEST_ABI guest_pthread_detach(uint32_t id) {
+    registry_lock(); ThreadEntry *slot=NULL;
+    for(size_t i=0;i<GUEST_THREAD_MAX;i++)if(g_threads[i].used&&g_threads[i].id==id){slot=&g_threads[i];break;}
+    if(!slot){registry_unlock();return ESRCH;}
+    int rc=pthread_detach(slot->host); if(rc==0)slot->detached=1;
+    registry_unlock(); return rc;
+}
+static uint32_t TITAN_GUEST_ABI guest_pthread_self(void) {
+    pthread_t self=pthread_self(); uint32_t id=0;
+    registry_lock();
+    for(size_t i=0;i<GUEST_THREAD_MAX;i++)if(g_threads[i].used&&pthread_equal(g_threads[i].host,self)){id=g_threads[i].id;break;}
+    registry_unlock(); return id;
+}
+static int TITAN_GUEST_ABI guest_pthread_equal(uint32_t a,uint32_t b){return a==b;}
+
+static int TITAN_GUEST_ABI guest_mutex_init(void *obj,const void *attr) {
+    if(!obj||attr)return attr?ENOTSUP:EINVAL;
+    registry_lock(); MutexEntry *e=mutex_entry(obj,1); registry_unlock();
+    return e?0:ENOMEM;
+}
+static int TITAN_GUEST_ABI guest_mutex_destroy(void *obj) {
+    if(!obj)return EINVAL;
+    registry_lock(); MutexEntry *e=mutex_entry(obj,0);
+    if(!e){registry_unlock();return EINVAL;}
+    int rc=pthread_mutex_destroy(&e->host);
+    if(rc==0){e->used=0;e->guest=NULL;}
+    registry_unlock();return rc;
+}
+static int TITAN_GUEST_ABI guest_mutex_lock(void *obj) {
+    if(!obj)return EINVAL; registry_lock(); MutexEntry *e=mutex_entry(obj,1); registry_unlock();
+    return e?pthread_mutex_lock(&e->host):ENOMEM;
+}
+static int TITAN_GUEST_ABI guest_mutex_trylock(void *obj) {
+    if(!obj)return EINVAL; registry_lock(); MutexEntry *e=mutex_entry(obj,1); registry_unlock();
+    return e?pthread_mutex_trylock(&e->host):ENOMEM;
+}
+static int TITAN_GUEST_ABI guest_mutex_unlock(void *obj) {
+    if(!obj)return EINVAL; registry_lock(); MutexEntry *e=mutex_entry(obj,0); registry_unlock();
+    return e?pthread_mutex_unlock(&e->host):EINVAL;
+}
+static int TITAN_GUEST_ABI guest_cond_init(void *obj,const void *attr) {
+    if(!obj||attr)return attr?ENOTSUP:EINVAL;
+    registry_lock(); CondEntry *e=cond_entry(obj,1); registry_unlock(); return e?0:ENOMEM;
+}
+static int TITAN_GUEST_ABI guest_cond_destroy(void *obj) {
+    if(!obj)return EINVAL; registry_lock(); CondEntry *e=cond_entry(obj,0);
+    if(!e){registry_unlock();return EINVAL;} int rc=pthread_cond_destroy(&e->host);
+    if(rc==0){e->used=0;e->guest=NULL;} registry_unlock();return rc;
+}
+static int TITAN_GUEST_ABI guest_cond_wait(void *cond,void *mutex) {
+    if(!cond||!mutex)return EINVAL;
+    registry_lock(); CondEntry *c=cond_entry(cond,1); MutexEntry *m=mutex_entry(mutex,1); registry_unlock();
+    return (!c||!m)?ENOMEM:pthread_cond_wait(&c->host,&m->host);
+}
+static int TITAN_GUEST_ABI guest_cond_signal(void *cond) {
+    if(!cond)return EINVAL; registry_lock(); CondEntry *e=cond_entry(cond,1); registry_unlock();
+    return e?pthread_cond_signal(&e->host):ENOMEM;
+}
+static int TITAN_GUEST_ABI guest_cond_broadcast(void *cond) {
+    if(!cond)return EINVAL; registry_lock(); CondEntry *e=cond_entry(cond,1); registry_unlock();
+    return e?pthread_cond_broadcast(&e->host):ENOMEM;
+}
+
+static int TITAN_GUEST_ABI guest_pthread_once(void *obj,void (TITAN_GUEST_ABI *init_fn)(void)) {
+    if(!obj||!init_fn)return EINVAL;
+    registry_lock(); OnceEntry *e=once_entry(obj,1); registry_unlock(); if(!e)return ENOMEM;
+    pthread_mutex_lock(&e->lock);
+    while(e->state==1)pthread_cond_wait(&e->changed,&e->lock);
+    if(e->state==2){pthread_mutex_unlock(&e->lock);return 0;}
+    e->state=1; pthread_mutex_unlock(&e->lock);
+    init_fn();
+    pthread_mutex_lock(&e->lock);e->state=2;pthread_cond_broadcast(&e->changed);pthread_mutex_unlock(&e->lock);
+    return 0;
+}
+static void host_tls_destructor(void *value) {
+    (void)value;
+    /* POSIX passes only the value; the key-specific trampoline is installed
+       per key below via a small heap token so the guest callback is preserved. */
+}
+typedef struct { GuestTlsDestructor fn; void *value; } TlsValue;
+static void host_tls_value_destructor(void *opaque) {
+    TlsValue *v=(TlsValue *)opaque;if(!v)return;
+    GuestTlsDestructor fn=v->fn;void *value=v->value;free(v);if(fn)fn(value);
+}
+static int TITAN_GUEST_ABI guest_tls_key_create(uint32_t *out,GuestTlsDestructor destructor) {
+    if(!out)return EINVAL; registry_lock();
+    for(uint32_t i=0;i<GUEST_TLS_MAX;i++)if(!g_tls[i].used){
+        int rc=pthread_key_create(&g_tls[i].host,host_tls_value_destructor);
+        if(rc){registry_unlock();return rc;}
+        g_tls[i].generation++;if(!g_tls[i].generation)g_tls[i].generation=1;
+        g_tls[i].destructor=destructor;g_tls[i].used=1;
+        *out=((uint32_t)g_tls[i].generation<<8)|(i+1);registry_unlock();return 0;
+    }
+    registry_unlock();return EAGAIN;
+}
+static TlsEntry *tls_lookup(uint32_t key) {
+    uint32_t index=(key&0xffu);if(index==0||index>GUEST_TLS_MAX)return NULL;
+    TlsEntry *e=&g_tls[index-1];
+    return e->used&&e->generation==(uint16_t)(key>>8)?e:NULL;
+}
+static int TITAN_GUEST_ABI guest_tls_key_delete(uint32_t key) {
+    registry_lock();TlsEntry *e=tls_lookup(key);if(!e){registry_unlock();return EINVAL;}
+    int rc=pthread_key_delete(e->host);if(rc==0){e->used=0;e->destructor=NULL;}registry_unlock();return rc;
+}
+static int TITAN_GUEST_ABI guest_tls_setspecific(uint32_t key,const void *value) {
+    registry_lock();TlsEntry *e=tls_lookup(key);pthread_key_t host;GuestTlsDestructor dtor;
+    if(!e){registry_unlock();return EINVAL;}host=e->host;dtor=e->destructor;registry_unlock();
+    TlsValue *v=NULL;if(value){v=(TlsValue *)malloc(sizeof(*v));if(!v)return ENOMEM;v->fn=dtor;v->value=(void *)value;}
+    int rc=pthread_setspecific(host,v);if(rc!=0)free(v);return rc;
+}
+static void *TITAN_GUEST_ABI guest_tls_getspecific(uint32_t key) {
+    registry_lock();TlsEntry *e=tls_lookup(key);pthread_key_t host;
+    if(!e){registry_unlock();return NULL;}host=e->host;registry_unlock();
+    TlsValue *v=(TlsValue *)pthread_getspecific(host);return v?v->value:NULL;
+}
+
+#define PENTRY(n,f) { (char *)n, (uintptr_t)&f }
+static DynLibFunction g_symbols[] = {
+    PENTRY("pthread_create",guest_pthread_create),
+    PENTRY("pthread_join",guest_pthread_join),
+    PENTRY("pthread_detach",guest_pthread_detach),
+    PENTRY("pthread_self",guest_pthread_self),
+    PENTRY("pthread_equal",guest_pthread_equal),
+    PENTRY("pthread_mutex_init",guest_mutex_init),
+    PENTRY("pthread_mutex_destroy",guest_mutex_destroy),
+    PENTRY("pthread_mutex_lock",guest_mutex_lock),
+    PENTRY("pthread_mutex_trylock",guest_mutex_trylock),
+    PENTRY("pthread_mutex_unlock",guest_mutex_unlock),
+    PENTRY("pthread_cond_init",guest_cond_init),
+    PENTRY("pthread_cond_destroy",guest_cond_destroy),
+    PENTRY("pthread_cond_wait",guest_cond_wait),
+    PENTRY("pthread_cond_signal",guest_cond_signal),
+    PENTRY("pthread_cond_broadcast",guest_cond_broadcast),
+    PENTRY("pthread_once",guest_pthread_once),
+    PENTRY("pthread_key_create",guest_tls_key_create),
+    PENTRY("pthread_key_delete",guest_tls_key_delete),
+    PENTRY("pthread_setspecific",guest_tls_setspecific),
+    PENTRY("pthread_getspecific",guest_tls_getspecific)
+};
+size_t titan_guest_pthread_append_symbols(DynLibFunction *out,size_t capacity,size_t offset) {
+    size_t n=sizeof(g_symbols)/sizeof(g_symbols[0]);
+    if(!out||offset>capacity||n>capacity-offset)return 0;
+    memcpy(out+offset,g_symbols,sizeof(g_symbols));return n;
+}
+void titan_guest_pthread_reset(void) {
+    registry_lock();
+    for(size_t i=0;i<GUEST_MUTEX_MAX;i++)if(g_mutexes[i].used){pthread_mutex_destroy(&g_mutexes[i].host);memset(&g_mutexes[i],0,sizeof(g_mutexes[i]));}
+    for(size_t i=0;i<GUEST_COND_MAX;i++)if(g_conds[i].used){pthread_cond_destroy(&g_conds[i].host);memset(&g_conds[i],0,sizeof(g_conds[i]));}
+    for(size_t i=0;i<GUEST_ONCE_MAX;i++)if(g_onces[i].used){pthread_mutex_destroy(&g_onces[i].lock);pthread_cond_destroy(&g_onces[i].changed);memset(&g_onces[i],0,sizeof(g_onces[i]));}
+    for(size_t i=0;i<GUEST_TLS_MAX;i++)if(g_tls[i].used){pthread_key_delete(g_tls[i].host);g_tls[i].used=0;g_tls[i].destructor=NULL;}
+    for(size_t i=0;i<GUEST_THREAD_MAX;i++)if(g_threads[i].used){if(g_threads[i].detached){} g_threads[i].used=0;}
+    registry_unlock();
+}
