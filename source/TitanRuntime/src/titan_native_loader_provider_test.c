@@ -18,7 +18,6 @@ typedef const uint32_t *(TITAN_GUEST_ABI *GuestExidx)(const void *, int *);
 static int g_constructor_calls;
 static int g_so_load_calls;
 static void *g_last_base;
-static DynLibFunction g_snapshot_symbol;
 static char g_snapshot_name[] = "test_export";
 int so_load(const char *filename, void *base, size_t max_size) {
     (void)max_size; ++g_so_load_calls; g_last_base=base; (void)filename; return 0;
@@ -29,10 +28,12 @@ int so_resolve(DynLibFunction *funcs, int num_funcs, int taint_missing_imports) 
 }
 int so_unresolved_import_count(void) { return 0; }
 DynLibFunction *so_snapshot_symbols(int *out_count) {
-    g_snapshot_symbol.symbol=g_snapshot_name;
-    g_snapshot_symbol.func=(uintptr_t)g_last_base+0x1100u;
+    DynLibFunction *snapshot = (DynLibFunction *)malloc(sizeof(*snapshot));
+    if (!snapshot) { if (out_count) *out_count = 0; return NULL; }
+    snapshot->symbol=g_snapshot_name;
+    snapshot->func=(uintptr_t)g_last_base+0x1100u;
     if (out_count) *out_count = 1;
-    return &g_snapshot_symbol;
+    return snapshot;
 }
 void so_make_text_writable(void) {}
 void so_make_text_executable(void) {}
