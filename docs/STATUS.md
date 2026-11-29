@@ -1,11 +1,12 @@
 # Estado do projeto
 
-Atualizado em 2026-11-29. Progresso incremental: Build 22/100 aprovada; Build 23/100 em validação.
+Atualizado em 2026-11-29. Progresso incremental: Build 23/100 aprovada; Build 24/100 em validação.
 
 ## Em validação
-- Build 23/100: adicionada a função `isatty` para descritores padrão e virtuais, traduzindo FDs guest para host sem expor descritores internos; testes para arquivo regular (`ENOTTY`) e descritor inválido (`EBADF`). CI pendente.
+- Build 24/100: ampliado `fcntl` para aceitar stdin/stdout/stderr diretamente, preservando duplicação para o espaço de FDs virtuais; testes de `F_GETFL`, `F_GETFD` e `F_DUPFD` no stdout. CI pendente.
 
 ## Concluído nesta etapa
+- Build 23/100: adicionada a função `isatty` para descritores padrão e virtuais; testes para arquivo regular (`ENOTTY`) e descritor inválido (`EBADF`); CI #46318698984, #46318713324 e #46318724795 aprovados.
 - Build 22/100: endurecida a validação de `readv` e `writev`: rejeita `iovcnt` negativo ou acima de `IOV_MAX` (`EINVAL`) e vetor nulo com contagem positiva (`EFAULT`); testes para contagem zero, limites e argumentos inválidos; CI #46318419432, #46318435402 e #46318448614 aprovados.
 - Build 21/100: adicionados `readv` e `writev` para descritores virtuais, preservando a separação entre FDs guest e host; testes de vetores múltiplos, conteúdo e FD inválido; CI #46318156787, #46318160507 e #46318164065 aprovados.
 - Build 20/100: adicionados `link`, `linkat` e `renameat2`; `linkat` aceita somente `AT_FDCWD` e flags zero, mantendo ambos os caminhos dentro do sandbox; `renameat2` aceita somente flags zero e delega à operação sandboxada `renameat`. Testes de hard links, flags, dirfd e traversal; CI #46317913455 e #46317929680 aprovados.
