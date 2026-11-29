@@ -14,6 +14,7 @@ typedef int (TITAN_GUEST_ABI *GuestOpen)(const char *, int, ...);
 typedef ssize_t (TITAN_GUEST_ABI *GuestRead)(int, void *, size_t);
 typedef ssize_t (TITAN_GUEST_ABI *GuestWrite)(int, const void *, size_t);
 typedef int (TITAN_GUEST_ABI *GuestClose)(int);
+typedef int (TITAN_GUEST_ABI *GuestFcntl)(int, int, ...);
 typedef off_t (TITAN_GUEST_ABI *GuestSeek)(int, off_t, int);
 typedef int (TITAN_GUEST_ABI *GuestAccess)(const char *, int);
 typedef ssize_t (TITAN_GUEST_ABI *GuestPread)(int, void *, size_t, off_t);
@@ -51,13 +52,14 @@ int main(void) {
     size_t n=0; DynLibFunction *symbols=titan_platform_base_symbols(&n);
     if(n < 18) return 6;
     GuestOpen op=NULL; GuestRead rd=NULL; GuestWrite wr=NULL;
-    GuestClose cl=NULL; GuestSeek sk=NULL; GuestAccess ac=NULL;
+    GuestClose cl=NULL; GuestFcntl fcntl_guest=NULL; GuestSeek sk=NULL; GuestAccess ac=NULL;
     GuestPread pr=NULL; GuestPwrite pw=NULL; GuestDup du=NULL; GuestDup2 du2=NULL; GuestFdOp fdsync=NULL; GuestFchmod fchmod_guest=NULL; GuestStat stat_guest=NULL; GuestFstat fstat_guest=NULL; GuestOpendir dir_open=NULL; GuestReaddir dir_read=NULL; GuestClosedir dir_close=NULL; GuestTelldir dir_tell=NULL; GuestSeekdir dir_seek=NULL; GuestRewinddir dir_rewind=NULL;
     for(size_t i=0;i<n;i++){
         if(!strcmp(symbols[i].symbol,"open")) op=(GuestOpen)symbols[i].func;
         if(!strcmp(symbols[i].symbol,"read")) rd=(GuestRead)symbols[i].func;
         if(!strcmp(symbols[i].symbol,"write")) wr=(GuestWrite)symbols[i].func;
         if(!strcmp(symbols[i].symbol,"close")) cl=(GuestClose)symbols[i].func;
+        if(!strcmp(symbols[i].symbol,"fcntl")) fcntl_guest=(GuestFcntl)symbols[i].func;
         if(!strcmp(symbols[i].symbol,"lseek")) sk=(GuestSeek)symbols[i].func;
         if(!strcmp(symbols[i].symbol,"access")) ac=(GuestAccess)symbols[i].func;
         if(!strcmp(symbols[i].symbol,"pread64")) pr=(GuestPread)symbols[i].func;
@@ -75,10 +77,23 @@ int main(void) {
         if(!strcmp(symbols[i].symbol,"seekdir")) dir_seek=(GuestSeekdir)symbols[i].func;
         if(!strcmp(symbols[i].symbol,"rewinddir")) dir_rewind=(GuestRewinddir)symbols[i].func;
     }
-    if(!op||!rd||!wr||!cl||!sk||!ac||!pr||!pw||!du||!du2||!fdsync||!fchmod_guest||!stat_guest||!fstat_guest||!dir_open||!dir_read||!dir_close||!dir_tell||!dir_seek||!dir_rewind) return 7;
+    if(!op||!rd||!wr||!cl||!fcntl_guest||!sk||!ac||!pr||!pw||!du||!du2||!fdsync||!fchmod_guest||!stat_guest||!fstat_guest||!dir_open||!dir_read||!dir_close||!dir_tell||!dir_seek||!dir_rewind) return 7;
     int fd=op("/data/save.bin",O_CREAT|O_RDWR|O_TRUNC,(mode_t)0600);
     if(fd<3||titan_guest_fs_virtual_fd_count()!=1) return 8;
     if(fchmod_guest(fd,0600)!=0) return 32;
+    int status_flags = fcntl_guest(fd, F_GETFL);
+    if (status_flags < 0 || (status_flags & O_ACCMODE) != O_RDWR) return 65;
+    if (fcntl_guest(fd, F_SETFL, status_flags | O_APPEND) != 0) return 66;
+    status_flags = fcntl_guest(fd, F_GETFL);
+    if (status_flags < 0 || !(status_flags & O_APPEND)) return 67;
+    if (fcntl_guest(fd, F_SETFL, status_flags & ~O_APPEND) != 0) return 68;
+    int fcntl_copy = fcntl_guest(fd, F_DUPFD, fd + 5);
+    if (fcntl_copy < fd + 5 || titan_guest_fs_virtual_fd_count() != 2) return 69;
+    if (cl(fcntl_copy) != 0 || titan_guest_fs_virtual_fd_count() != 1) return 70;
+    errno = 0;
+    if (fcntl_guest(-1, F_GETFL) != -1 || errno != EBADF) return 71;
+    errno = 0;
+    if (fcntl_guest(fd, -12345) != -1 || errno != EINVAL) return 72;
     TitanAndroidStat32 guest_st;
     memset(&guest_st,0xA5,sizeof(guest_st));
     if(fstat_guest(fd,&guest_st)!=0 || guest_st.st_size!=0 || (guest_st.st_mode & 0777)!=0600) return 35;
