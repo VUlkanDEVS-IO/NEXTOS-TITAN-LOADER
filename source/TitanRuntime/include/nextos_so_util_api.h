@@ -18,5 +18,3 @@ void so_free_temp(void);
 void so_execute_init_array(void);
 void so_finalize(void);
 #endif
-
-[executed on device: SnyX-PC (cde0589c-0418-41c7-a0c5-371e66fb4eb6)]
