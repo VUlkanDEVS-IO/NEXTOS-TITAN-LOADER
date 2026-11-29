@@ -905,11 +905,7 @@ int main(void) {
     if (fstat_guest(fd, &guest_st) != 0 || guest_st.st_size != 0) return 84;
     errno = 0;
     int ftruncate_result = ftruncate_guest(fd, 6);
-    if (ftruncate_result != 0) {
-        fprintf(stderr, "ftruncate guest fd=%d failed errno=%d count=%zu\\n",
-                fd, errno, titan_guest_fs_virtual_fd_count());
-        return 97;
-    }
+    if (ftruncate_result != 0) return 100 + (errno & 0x7f);
     if (fstat_guest(fd, &guest_st) != 0 || guest_st.st_size != 6) return 98;
     if (ftruncate64_guest(fd, 0x80000010LL) != 0) return 99;
     if (fstat_guest(fd, &guest_st) != 0 || guest_st.st_size != 0x80000010LL) return 100;
