@@ -4,6 +4,7 @@
 #include "titan_abi_bridge.h"
 
 #include <errno.h>
+#include <fcntl.h>
 #include <locale.h>
 #include <math.h>
 #include <stdarg.h>
@@ -207,6 +208,61 @@ static void TITAN_GUEST_ABI guest_cxa_finalize(void *dso) {
     }
 }
 
+/* Bionic fortify entrypoints: preserve the checked operation and abort on
+ * an actual object-size violation instead of silently truncating. */
+static void *TITAN_GUEST_ABI guest_memcpy_chk(void *d, const void *s,
+                                              size_t n, size_t object_size) {
+    if (n > object_size) abort();
+    return memcpy(d, s, n);
+}
+static void *TITAN_GUEST_ABI guest_memmove_chk(void *d, const void *s,
+                                               size_t n, size_t object_size) {
+    if (n > object_size) abort();
+    return memmove(d, s, n);
+}
+static void *TITAN_GUEST_ABI guest_memset_chk(void *d, int value,
+                                              size_t n, size_t object_size) {
+    if (n > object_size) abort();
+    return memset(d, value, n);
+}
+static char *TITAN_GUEST_ABI guest_strcpy_chk(char *d, const char *s,
+                                               size_t object_size) {
+    size_t n = strlen(s) + 1;
+    if (n > object_size) abort();
+    return strcpy(d, s);
+}
+static char *TITAN_GUEST_ABI guest_strncpy_chk(char *d, const char *s,
+                                                size_t n, size_t object_size) {
+    if (n > object_size) abort();
+    return strncpy(d, s, n);
+}
+static char *TITAN_GUEST_ABI guest_strcat_chk(char *d, const char *s,
+                                               size_t object_size) {
+    size_t used = strlen(d), added = strlen(s);
+    if (used >= object_size || added >= object_size - used) abort();
+    return strcat(d, s);
+}
+static size_t TITAN_GUEST_ABI guest_strlen_chk(const char *s,
+                                                size_t object_size) {
+    size_t n = strnlen(s, object_size);
+    if (n == object_size) abort();
+    return n;
+}
+static ssize_t TITAN_GUEST_ABI guest_read_chk(int fd, void *buffer,
+                                               size_t count,
+                                               size_t buffer_size) {
+    if (count > buffer_size) abort();
+    return read(fd, buffer, count);
+}
+static int TITAN_GUEST_ABI guest_open_2(const char *path, int flags) {
+    if (flags & O_CREAT) { errno = EINVAL; return -1; }
+    return open(path, flags);
+}
+static void TITAN_GUEST_ABI guest_stack_chk_fail(void) {
+    abort();
+}
+static uintptr_t g_stack_chk_guard = (uintptr_t)0x9e3779b9u;
+
 static int TITAN_GUEST_ABI guest_android_log_write(int priority,
                                                     const char *tag,
                                                     const char *message) {
@@ -260,6 +316,17 @@ static DynLibFunction k_base_symbols[] = {
     ENTRY(fminf), ENTRY(fmodf), ENTRY(hypotf), ENTRY(ldexpf), ENTRY(logf),
     ENTRY(lroundf), ENTRY(powf), ENTRY(roundf), ENTRY(sinf), ENTRY(sincosf),
     ENTRY(tanf), ENTRY(tanhf),
+    { (char *)"__memcpy_chk", (uintptr_t)&guest_memcpy_chk },
+    { (char *)"__memmove_chk", (uintptr_t)&guest_memmove_chk },
+    { (char *)"__memset_chk", (uintptr_t)&guest_memset_chk },
+    { (char *)"__strcpy_chk", (uintptr_t)&guest_strcpy_chk },
+    { (char *)"__strncpy_chk", (uintptr_t)&guest_strncpy_chk },
+    { (char *)"__strcat_chk", (uintptr_t)&guest_strcat_chk },
+    { (char *)"__strlen_chk", (uintptr_t)&guest_strlen_chk },
+    { (char *)"__read_chk", (uintptr_t)&guest_read_chk },
+    { (char *)"__open_2", (uintptr_t)&guest_open_2 },
+    { (char *)"__stack_chk_fail", (uintptr_t)&guest_stack_chk_fail },
+    { (char *)"__stack_chk_guard", (uintptr_t)&g_stack_chk_guard },
     { (char *)"__aeabi_memclr", (uintptr_t)&guest_aeabi_memclr },
     { (char *)"__aeabi_memclr4", (uintptr_t)&guest_aeabi_memclr4 },
     { (char *)"__aeabi_memclr8", (uintptr_t)&guest_aeabi_memclr8 },
