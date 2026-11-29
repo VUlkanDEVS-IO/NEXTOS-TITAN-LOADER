@@ -5,11 +5,14 @@
 #include <stdint.h>
 #include <stdio.h>
 #include <string.h>
+#include <time.h>
+#include <errno.h>
 
 typedef int (TITAN_GUEST_ABI *MutexFn)(void *);
 typedef int (TITAN_GUEST_ABI *InitFn)(void *,const void *);
 typedef int (TITAN_GUEST_ABI *CondFn)(void *);
 typedef int (TITAN_GUEST_ABI *CondWaitFn)(void *,void *);
+typedef int (TITAN_GUEST_ABI *CondTimedWaitFn)(void *,void *,const struct timespec *);
 typedef int (TITAN_GUEST_ABI *CreateFn)(uint32_t *,const void *,void *(TITAN_GUEST_ABI *)(void *),void *);
 typedef int (TITAN_GUEST_ABI *JoinFn)(uint32_t,void **);
 typedef int (TITAN_GUEST_ABI *OnceFn)(void *,void (TITAN_GUEST_ABI *)(void));
@@ -23,6 +26,7 @@ static InitFn minit_fn;
 static CondFn csignal_fn,cdestroy_fn;
 static InitFn cinit_fn;
 static CondWaitFn cwait_fn;
+static CondTimedWaitFn ctimedwait_fn;
 static CreateFn create_fn;
 static JoinFn join_fn;
 static OnceFn once_fn;
@@ -53,14 +57,18 @@ int main(void){
     FIND("pthread_mutex_init",minit_fn,InitFn); FIND("pthread_mutex_destroy",mdestroy_fn,MutexFn);
     FIND("pthread_mutex_lock",mlock_fn,MutexFn); FIND("pthread_mutex_unlock",munlock_fn,MutexFn);
     FIND("pthread_cond_init",cinit_fn,InitFn); FIND("pthread_cond_signal",csignal_fn,CondFn);
-    FIND("pthread_cond_destroy",cdestroy_fn,CondFn); FIND("pthread_cond_wait",cwait_fn,CondWaitFn);
+    FIND("pthread_cond_destroy",cdestroy_fn,CondFn); FIND("pthread_cond_wait",cwait_fn,CondWaitFn); FIND("pthread_cond_timedwait",ctimedwait_fn,CondTimedWaitFn);
     FIND("pthread_create",create_fn,CreateFn); FIND("pthread_join",join_fn,JoinFn);
     FIND("pthread_once",once_fn,OnceFn); FIND("pthread_key_create",key_create_fn,KeyCreateFn);
     FIND("pthread_setspecific",setspecific_fn,SetSpecificFn); FIND("pthread_getspecific",getspecific_fn,GetSpecificFn);
     FIND("pthread_key_delete",key_delete_fn,KeyDeleteFn); FIND("pthread_self",self_fn,SelfFn);
-    if(!minit_fn||!mdestroy_fn||!mlock_fn||!munlock_fn||!cinit_fn||!csignal_fn||!cdestroy_fn||!cwait_fn||!create_fn||!join_fn||!once_fn||!key_create_fn||!setspecific_fn||!getspecific_fn||!key_delete_fn||!self_fn)return 1;
+    if(!minit_fn||!mdestroy_fn||!mlock_fn||!munlock_fn||!cinit_fn||!csignal_fn||!cdestroy_fn||!cwait_fn||!ctimedwait_fn||!create_fn||!join_fn||!once_fn||!key_create_fn||!setspecific_fn||!getspecific_fn||!key_delete_fn||!self_fn)return 1;
     if(minit_fn(guest_mutex,NULL)||cinit_fn(guest_cond,NULL))return 2;
     if(mlock_fn(guest_mutex))return 3;
+    struct timespec deadline; if(clock_gettime(CLOCK_REALTIME,&deadline)!=0)return 14;
+    deadline.tv_nsec+=20000000L; if(deadline.tv_nsec>=1000000000L){deadline.tv_sec++;deadline.tv_nsec-=1000000000L;}
+    if(ctimedwait_fn(guest_cond,guest_mutex,&deadline)!=ETIMEDOUT)return 15;
+    if(munlock_fn(guest_mutex))return 16;
     uint32_t ignored=0;if(create_fn(&ignored,(void *)1,worker,NULL)==0)return 4;
     if(key_create_fn(&tls_key,tls_destructor))return 5;
     uint32_t tid=0;if(create_fn(&tid,NULL,worker,NULL)||!tid)return 6;
