@@ -59,3 +59,29 @@ The ARM32 `libg.so` has 499 unique undefined dynamic symbols. Comparing symbol n
 The remaining 274 names were not found among sibling APK exports. This is expected for Android platform imports such as `AAsset*`, `ANativeWindow_*`, EGL, Bionic/libc, pthread, and dynamic-loader functions; it does not mean that all 274 are missing. Some names need individual verification against the Android API level and symbol versions.
 
 The comparison is name-based and static. It does not yet verify symbol versions, relocation types, calling conventions of every function, or whether a provider is initialized at the correct time. It must not be used to start constructors or `JNI_OnLoad`.
+
+## ABI bridge validation result
+
+CI run #67 successfully compiled a hard-float ARMHF host object and a separate freestanding ARM32 softfp guest object, checked their ARM ELF attributes, linked the mixed-PCS test, and executed it under QEMU ARM. The test printed:
+
+`ARMHF host <-> ARM32 softfp guest ABI test: PASS`
+
+It exercised integer, pointer, float, and double arguments/results. The guest probe is freestanding so it does not accidentally select the host's hard-float glibc headers. This validates the tested scalar PCS boundary under QEMU; it does not prove all Android JNI signatures, callbacks, structs, varargs, TLS, C++ exceptions, or hardware behavior.
+
+The JNI table callbacks and JavaVM callbacks in `titan_jni_runtime.c` are now explicitly marked with `TITAN_GUEST_ABI`. The ARMHF CI also builds and runs the JNI self-test under QEMU to validate calls through those guest-PCS function pointers.
+
+## Internal provider loading implementation
+
+The new opt-in API `titan_native_loader_init_clash_royale()` maps and relocates these exact APK modules in dependency order:
+
+1. `libc++_shared.so` — provides 143 of the imports referenced by `libg.so`
+2. `libfmod.so` — provides 29
+3. `libfmodstudio.so` — provides 27 and depends on FMOD
+4. `libsentry.so` — provides 25
+5. `libsentry-android.so` — depends on Sentry core
+6. `libscid_sdk.so` — provides 1 and depends on libc++
+7. `libg.so` — target library
+
+The loader stores exports from each completed module in its symbol table so later modules can resolve exact imported symbol names against earlier providers. The API is intentionally constructor-deferred: it always passes `run_elf_constructors=0`, and it does not call `JNI_OnLoad`. If any import remains unresolved, loading stops before guest initialization code runs. Platform/Bionic symbols still must be supplied by the caller as base symbols.
+
+This is a mapping/relocation and symbol-resolution implementation path, not a claim that these modules currently load successfully on the R36S. The existing `so_util` backend, Android platform import table, memory protections, and real device execution still need validation. The legacy three-module API remains separate.
