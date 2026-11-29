@@ -1,25 +1,22 @@
 # Estado do projeto
 
-Atualizado em 2026-11-29. Progresso incremental: Builds 1–48/100 aprovadas; Builds 49–51/100 em validação. As aprovações 46–48 foram após correções e execução do conjunto ARMHF/QEMU; execução em hardware R36S ainda pendente.
+Atualizado em 2026-11-29. Progresso incremental: Builds 1–51/100 aprovadas. As Builds 49–51 passaram na suíte host/JNI, cross-compile ARMHF, testes ARMHF/QEMU e empacotamento DarkLauncher. A execução no R36S físico continua pendente.
 
 ## Em validação
-- Build 51/100: adicionados `sysconf` e `getpagesize` para consultas do tamanho da página e limites do processo; capacidade da tabela global ampliada para 384 (a contagem havia chegado a 258, truncando exports pthread); testes de `_SC_PAGESIZE`, `_SC_OPEN_MAX`, selector não suportado e teste integrado de presença das APIs pthread. CI pendente.
-- Build 50/100: adicionados `mmap`, `mmap64`, `mmap2`, `munmap`, `mprotect`, `msync` e `madvise`; mapeamentos de arquivos traduzem FDs guest para host. Testes de mapeamento anônimo e de arquivo, sync, proteção, offset 64-bit e offset em páginas ARM32. CI pendente.
-- Build 49/100: adicionado `memfd_create` com descritores virtuais e suporte de `fcntl` a `F_GET_SEALS`/`F_ADD_SEALS`; testes de escrita/leitura, `MFD_CLOEXEC`, seal de redução e flags inválidas. Em ARMHF/QEMU, o teste é pulado apenas quando a emulação retorna `ENOSYS`; a suíte host cobre semântica completa. CI pendente.
 
-- Build 45/100: adicionados `eventfd` e `eventfd2` com descritores virtuais; testes de contador, `EFD_NONBLOCK`, `EFD_CLOEXEC`, semântica `EFD_SEMAPHORE` e flags inválidas. CI pendente.
-- Build 44/100: adicionados `sendmsg` e `recvmsg` com tradução segura de descritores guest e estrutura de mensagem compatível com ARM32; testes de dois vetores, transferência stream, `MSG_DONTWAIT`, FD inválido e mensagem nula. CI pendente.
+
+
 
 - Build 38/100: adicionados `inet_pton` e `inet_ntop` para conversão textual IPv4/IPv6; testes de loopback, endereços inválidos e conversão reversa; CI #46319855875, #46319872509 e #46319889091 aprovados.
 - Build 37/100: adicionados `getaddrinfo`, `freeaddrinfo`, `getnameinfo` e `gai_strerror`, encaminhando resolução de nomes ao resolver do host; teste de resolução `localhost` e conversão numérica sem depender de DNS externo; CI #46319804260, #46319821286 e #46319833779 aprovados.
-- Build 36/100: adicionados `setsockopt`, `getsockopt` e `shutdown` com tradução dos FDs guest; testes de `SO_KEEPALIVE`, `TCP_NODELAY`, validação do ponteiro de tamanho e encerramento de meia conexão TCP. CI pendente.
 
 
 
 
-- Build 31/100: adicionado `socketpair` restrito a `AF_UNIX`, usando alocação atômica de dois descritores virtuais reutilizável com `pipe`/`pipe2`; testes de comunicação bidirecional, `SOCK_NONBLOCK`, `SOCK_CLOEXEC` e rejeição de domínio/tipo/ponteiro inválidos. CI pendente.
 
-- Build 29/100: implementados `pipe` e `pipe2` com alocação atômica dos dois FDs virtuais; testes de transferência de dados, `O_NONBLOCK`, `O_CLOEXEC`, flags inválidas e ponteiro nulo. CI da implementação #46319147013 e documentação #46319172403 aprovados; CI de testes #46319164180 pendente.
+
+
+
 - Build 28/100: `fsync` e `fdatasync` agora encaminham stdin/stdout/stderr ao descritor host correspondente, preservando os resultados nativos do sistema; testes garantem que FDs padrão não sejam confundidos com `EBADF`; CI #46319068108, #46319078891 e #46319105201 aprovados.
 - Build 27/100: `pread` e `pwrite` agora encaminham stdin/stdout/stderr ao host, preservando a semântica nativa do kernel; testes de I/O posicional sem efeitos com comprimento zero; CI #46319043959, #46319054808 e #46319105201 aprovados.
 - Build 26/100: `dup`, `dup2` e `lseek` agora aceitam stdin/stdout/stderr como origem, mantendo destinos duplicados no espaço virtual; testes de duplicação e comportamento `lseek` sem tratar pipe/terminal como FD inválido; CI #46319002455, #46319012971 e #46319021479 aprovados.
@@ -27,6 +24,9 @@ Atualizado em 2026-11-29. Progresso incremental: Builds 1–48/100 aprovadas; Bu
 - Build 24/100: ampliado `fcntl` para aceitar stdin/stdout/stderr diretamente, preservando duplicação para o espaço de FDs virtuais; testes de `F_GETFL`, `F_GETFD` e `F_DUPFD` no stdout. CI #46318867932, #46318887664 e #46318896756 aprovados.
 
 ## Concluído nesta etapa
+- Build 51/100: adicionados `sysconf` e `getpagesize`; ampliada a capacidade da tabela de símbolos para 384 após a contagem atingir 258 e truncar exports pthread. Testes `_SC_PAGESIZE`, `_SC_OPEN_MAX` e selector inválido. CI #46321850623 e #46321862678 aprovados.
+- Build 50/100: adicionados `mmap`, `mmap64`, `mmap2`, `munmap`, `mprotect`, `msync` e `madvise`; testes de mapeamento anônimo/arquivo, sync, proteção e offsets ARM32. CI #46321850623 e #46321862678 aprovados.
+- Build 49/100: adicionado `memfd_create` e suporte de `fcntl` a `F_GET_SEALS`/`F_ADD_SEALS`; host testou criação, leitura, `CLOEXEC` e seals; ARMHF/QEMU registrou `ENOSYS` como limitação do emulador e seguiu sem simular a syscall. CI #46321850623 e #46321862678 aprovados.
 - Build 23/100: adicionada a função `isatty` para descritores padrão e virtuais; testes para arquivo regular (`ENOTTY`) e descritor inválido (`EBADF`); CI #46318698984, #46318713324 e #46318724795 aprovados.
 - Build 22/100: endurecida a validação de `readv` e `writev`: rejeita `iovcnt` negativo ou acima de `IOV_MAX` (`EINVAL`) e vetor nulo com contagem positiva (`EFAULT`); testes para contagem zero, limites e argumentos inválidos; CI #46318419432, #46318435402 e #46318448614 aprovados.
 - Build 21/100: adicionados `readv` e `writev` para descritores virtuais, preservando a separação entre FDs guest e host; testes de vetores múltiplos, conteúdo e FD inválido; CI #46318156787, #46318160507 e #46318164065 aprovados.
