@@ -18,6 +18,8 @@ typedef int (TITAN_GUEST_ABI *GuestFcntl)(int, int, ...);
 typedef off_t (TITAN_GUEST_ABI *GuestSeek)(int, off_t, int);
 typedef int (TITAN_GUEST_ABI *GuestAccess)(const char *, int);
 typedef int (TITAN_GUEST_ABI *GuestFaccessat)(int, const char *, int, int);
+typedef ssize_t (TITAN_GUEST_ABI *GuestReadlink)(const char *, char *, size_t);
+typedef ssize_t (TITAN_GUEST_ABI *GuestReadlinkat)(int, const char *, char *, size_t);
 typedef ssize_t (TITAN_GUEST_ABI *GuestPread)(int, void *, size_t, off_t);
 typedef ssize_t (TITAN_GUEST_ABI *GuestPwrite)(int, const void *, size_t, off_t);
 typedef int (TITAN_GUEST_ABI *GuestDup)(int);
@@ -60,7 +62,7 @@ int main(void) {
     size_t n=0; DynLibFunction *symbols=titan_platform_base_symbols(&n);
     if(n < 18) return 6;
     GuestOpen op=NULL; GuestRead rd=NULL; GuestWrite wr=NULL;
-    GuestClose cl=NULL; GuestFaccessat faccessat_guest=NULL; GuestFcntl fcntl_guest=NULL; GuestSeek sk=NULL; GuestAccess ac=NULL;
+    GuestClose cl=NULL; GuestFaccessat faccessat_guest=NULL; GuestReadlink readlink_guest=NULL; GuestReadlinkat readlinkat_guest=NULL; GuestFcntl fcntl_guest=NULL; GuestSeek sk=NULL; GuestAccess ac=NULL;
     GuestPread pr=NULL; GuestPwrite pw=NULL; GuestDup du=NULL; GuestDup2 du2=NULL; GuestFdOp fdsync=NULL; GuestFchmod fchmod_guest=NULL; GuestStat stat_guest=NULL; GuestFstat fstat_guest=NULL; GuestTruncate truncate_guest=NULL; GuestTruncate64 truncate64_guest=NULL; GuestFtruncate ftruncate_guest=NULL; GuestFtruncate64 ftruncate64_guest=NULL; GuestPathOp unlink_guest=NULL; GuestPathOp rmdir_guest=NULL; GuestMkdir mkdir_guest=NULL; GuestRename rename_guest=NULL; GuestOpendir dir_open=NULL; GuestReaddir dir_read=NULL; GuestClosedir dir_close=NULL; GuestTelldir dir_tell=NULL; GuestSeekdir dir_seek=NULL; GuestRewinddir dir_rewind=NULL;
     for(size_t i=0;i<n;i++){
         if(!strcmp(symbols[i].symbol,"open")) op=(GuestOpen)symbols[i].func;
@@ -71,6 +73,8 @@ int main(void) {
         if(!strcmp(symbols[i].symbol,"lseek")) sk=(GuestSeek)symbols[i].func;
         if(!strcmp(symbols[i].symbol,"access")) ac=(GuestAccess)symbols[i].func;
         if(!strcmp(symbols[i].symbol,"faccessat")) faccessat_guest=(GuestFaccessat)symbols[i].func;
+        if(!strcmp(symbols[i].symbol,"readlink")) readlink_guest=(GuestReadlink)symbols[i].func;
+        if(!strcmp(symbols[i].symbol,"readlinkat")) readlinkat_guest=(GuestReadlinkat)symbols[i].func;
         if(!strcmp(symbols[i].symbol,"pread64")) pr=(GuestPread)symbols[i].func;
         if(!strcmp(symbols[i].symbol,"pwrite64")) pw=(GuestPwrite)symbols[i].func;
         if(!strcmp(symbols[i].symbol,"dup")) du=(GuestDup)symbols[i].func;
@@ -94,7 +98,7 @@ int main(void) {
         if(!strcmp(symbols[i].symbol,"seekdir")) dir_seek=(GuestSeekdir)symbols[i].func;
         if(!strcmp(symbols[i].symbol,"rewinddir")) dir_rewind=(GuestRewinddir)symbols[i].func;
     }
-    if(!op||!rd||!wr||!cl||!faccessat_guest||!fcntl_guest||!sk||!ac||!pr||!pw||!du||!du2||!fdsync||!fchmod_guest||!stat_guest||!fstat_guest||!truncate_guest||!truncate64_guest||!ftruncate_guest||!ftruncate64_guest||!unlink_guest||!rmdir_guest||!mkdir_guest||!rename_guest||!dir_open||!dir_read||!dir_close||!dir_tell||!dir_seek||!dir_rewind) return 7;
+    if(!op||!rd||!wr||!cl||!faccessat_guest||!readlink_guest||!readlinkat_guest||!fcntl_guest||!sk||!ac||!pr||!pw||!du||!du2||!fdsync||!fchmod_guest||!stat_guest||!fstat_guest||!truncate_guest||!truncate64_guest||!ftruncate_guest||!ftruncate64_guest||!unlink_guest||!rmdir_guest||!mkdir_guest||!rename_guest||!dir_open||!dir_read||!dir_close||!dir_tell||!dir_seek||!dir_rewind) return 7;
     int fd=op("/data/save.bin",O_CREAT|O_RDWR|O_TRUNC,(mode_t)0600);
     if(fd<3||titan_guest_fs_virtual_fd_count()!=1) return 8;
     if(fchmod_guest(fd,0600)!=0) return 32;
@@ -242,6 +246,20 @@ int main(void) {
     if(rd(replacement_fd,buf,1)!=1 || buf[0]!='X') return 30;
     if(cl(fd)!=0 || cl(replacement_fd)!=0) return 31;
     if(ac("/data/save.bin",F_OK)!=0 || ac("/data/save.bin",R_OK)!=0) return 15;
+    char link_target[512] = {0};
+    ssize_t link_length = readlink_guest("/final-escape", link_target, sizeof(link_target));
+    if (link_length != (ssize_t)strlen(outside_file) ||
+        memcmp(link_target, outside_file, (size_t)link_length) != 0) return 110;
+    memset(link_target, 0, sizeof(link_target));
+    link_length = readlinkat_guest(AT_FDCWD, "/final-escape", link_target, sizeof(link_target));
+    if (link_length != (ssize_t)strlen(outside_file) ||
+        memcmp(link_target, outside_file, (size_t)link_length) != 0) return 111;
+    errno = 0;
+    if (readlinkat_guest(0, "/final-escape", link_target, sizeof(link_target)) != -1 || errno != EBADF) return 112;
+    errno = 0;
+    if (readlink_guest("../secret", link_target, sizeof(link_target)) != -1 || errno != EACCES) return 113;
+    errno = 0;
+    if (readlink_guest("/data/save.bin", link_target, sizeof(link_target)) != -1 || errno != EINVAL) return 114;
     if (faccessat_guest(AT_FDCWD, "/data/save.bin", F_OK, 0) != 0) return 104;
     if (faccessat_guest(AT_FDCWD, "/data/save.bin", R_OK, 0) != 0) return 105;
     errno = 0;
