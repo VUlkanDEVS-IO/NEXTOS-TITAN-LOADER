@@ -339,7 +339,9 @@ int main(void) {
     int ready_count = epoll_wait_guest(epoll_instance, ready_events, 2, 100);
     if (ready_count != 1 || !(ready_events[0].events & EPOLLIN) ||
         ready_events[0].data.u64 != 0x544954414eULL) return 320;
-    if (rd(epoll_pipe[0], ioctl_buffer, 5) != 5) return 321;
+    char epoll_buffer[8] = {0};
+    if (rd(epoll_pipe[0], epoll_buffer, 5) != 5 ||
+        memcmp(epoll_buffer, "epoll", 5) != 0) return 321;
     if (epoll_wait_guest(epoll_instance, ready_events, 2, 0) != 0) return 322;
     if (epoll_ctl_guest(epoll_instance, EPOLL_CTL_DEL, epoll_pipe[0], NULL) != 0)
         return 323;
