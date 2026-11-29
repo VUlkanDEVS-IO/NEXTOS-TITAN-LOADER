@@ -18,6 +18,8 @@ typedef off_t (TITAN_GUEST_ABI *GuestSeek)(int, off_t, int);
 typedef int (TITAN_GUEST_ABI *GuestAccess)(const char *, int);
 typedef ssize_t (TITAN_GUEST_ABI *GuestPread)(int, void *, size_t, off_t);
 typedef ssize_t (TITAN_GUEST_ABI *GuestPwrite)(int, const void *, size_t, off_t);
+typedef int (TITAN_GUEST_ABI *GuestDup)(int);
+typedef int (TITAN_GUEST_ABI *GuestDup2)(int, int);
 
 int main(void) {
     char root[]="/tmp/titan-fs-root-XXXXXX";
@@ -40,7 +42,7 @@ int main(void) {
     if(n < 18) return 6;
     GuestOpen op=NULL; GuestRead rd=NULL; GuestWrite wr=NULL;
     GuestClose cl=NULL; GuestSeek sk=NULL; GuestAccess ac=NULL;
-    GuestPread pr=NULL; GuestPwrite pw=NULL;
+    GuestPread pr=NULL; GuestPwrite pw=NULL; GuestDup du=NULL; GuestDup2 du2=NULL;
     for(size_t i=0;i<n;i++){
         if(!strcmp(symbols[i].symbol,"open")) op=(GuestOpen)symbols[i].func;
         if(!strcmp(symbols[i].symbol,"read")) rd=(GuestRead)symbols[i].func;
@@ -50,8 +52,10 @@ int main(void) {
         if(!strcmp(symbols[i].symbol,"access")) ac=(GuestAccess)symbols[i].func;
         if(!strcmp(symbols[i].symbol,"pread64")) pr=(GuestPread)symbols[i].func;
         if(!strcmp(symbols[i].symbol,"pwrite64")) pw=(GuestPwrite)symbols[i].func;
+        if(!strcmp(symbols[i].symbol,"dup")) du=(GuestDup)symbols[i].func;
+        if(!strcmp(symbols[i].symbol,"dup2")) du2=(GuestDup2)symbols[i].func;
     }
-    if(!op||!rd||!wr||!cl||!sk||!ac||!pr||!pw) return 7;
+    if(!op||!rd||!wr||!cl||!sk||!ac||!pr||!pw||!du||!du2) return 7;
     int fd=op("/data/save.bin",O_CREAT|O_RDWR|O_TRUNC,(mode_t)0600);
     if(fd<3||titan_guest_fs_virtual_fd_count()!=1) return 8;
     ssize_t wrote=wr(fd,"hello",5);
@@ -64,7 +68,17 @@ int main(void) {
     memset(buf,0,sizeof(buf));
     if(pr(fd,buf,5,0)!=5||strcmp(buf,"hXllo")!=0) return 23;
     if(sk(fd,0,SEEK_CUR)!=5) return 24; /* positional I/O must not move the shared offset */
-    if(cl(fd)!=0||cl(fd)==0) return 11;
+    int duplicate=du(fd);
+    if(duplicate<3 || titan_guest_fs_virtual_fd_count()!=2) return 25;
+    if(sk(fd,0,SEEK_SET)!=0) return 26;
+    memset(buf,0,sizeof(buf));
+    if(rd(duplicate,buf,1)!=1 || buf[0]!='h' || sk(fd,0,SEEK_CUR)!=1) return 27;
+    int replacement_fd=op("/data/replace.bin",O_CREAT|O_RDWR|O_TRUNC,(mode_t)0600);
+    if(replacement_fd<3 || du2(duplicate,replacement_fd)!=replacement_fd) return 28;
+    if(cl(duplicate)!=0) return 29;
+    memset(buf,0,sizeof(buf));
+    if(rd(replacement_fd,buf,1)!=1 || buf[0]!='X') return 30;
+    if(cl(fd)!=0 || cl(replacement_fd)!=0) return 31;
     if(ac("/data/save.bin",F_OK)!=0 || ac("/data/save.bin",R_OK)!=0) return 15;
     errno=0;
     if(ac("/final-escape",F_OK)==0 || errno!=ELOOP) {
@@ -87,6 +101,7 @@ int main(void) {
     titan_guest_fs_shutdown();
     unlink(outside_file); rmdir(outside); unlink(linkpath); unlink(final_link);
     snprintf(path,sizeof(path),"%s/data/save.bin",root); unlink(path);
+    snprintf(path,sizeof(path),"%s/data/replace.bin",root); unlink(path);
     snprintf(path,sizeof(path),"%s/data",root); rmdir(path); rmdir(root);
     puts("Titan guest filesystem sandbox/virtual-FD test: PASS");
     return 0;
