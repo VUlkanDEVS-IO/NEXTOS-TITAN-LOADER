@@ -3,6 +3,7 @@
 Atualizado em 2026-11-29. Progresso incremental: Build 23/100 aprovada; Builds 24 e 25/100 aprovadas; Builds 26, 27 e 28/100 aprovadas; Builds 29 e 30/100 aprovadas; Build 31/100 aprovada; Build 32/100 em validação.
 
 ## Em validação
+- Build 39/100: adicionados `getifaddrs`, `freeifaddrs`, `if_nametoindex` e `if_indextoname` para enumerar interfaces e converter nomes/índices; testes da interface `lo` e argumentos nulos. CI pendente.
 - Build 38/100: adicionados `inet_pton` e `inet_ntop` para conversão textual IPv4/IPv6; testes de loopback, endereços inválidos e conversão reversa. CI pendente.
 - Build 37/100: adicionados `getaddrinfo`, `freeaddrinfo`, `getnameinfo` e `gai_strerror`, encaminhando resolução de nomes ao resolver do host; teste de resolução `localhost` e conversão numérica sem depender de DNS externo. CI pendente.
 - Build 36/100: adicionados `setsockopt`, `getsockopt` e `shutdown` com tradução dos FDs guest; testes de `SO_KEEPALIVE`, `TCP_NODELAY`, validação do ponteiro de tamanho e encerramento de meia conexão TCP. CI pendente.
