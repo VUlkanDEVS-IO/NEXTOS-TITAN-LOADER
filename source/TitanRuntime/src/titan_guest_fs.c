@@ -6,6 +6,7 @@
 #include <errno.h>
 #include <fcntl.h>
 #include <limits.h>
+#include <poll.h>
 #include <dirent.h>
 #include <stdarg.h>
 #include <stdatomic.h>
@@ -428,6 +429,89 @@ static int TITAN_GUEST_ABI guest_fcntl(int fd, int command, ...) {
         errno = EINVAL;
     }
     fd_unlock();
+    return result;
+}
+
+/* Translate Android guest poll descriptors into a temporary host list.
+ * Duplicate virtual host FDs before waiting so concurrent guest close calls
+ * cannot recycle the descriptor being watched. */
+static int TITAN_GUEST_ABI guest_poll(struct pollfd *guest_fds,
+                                     uint32_t nfds, int timeout) {
+    struct pollfd *host_fds = NULL;
+    int *duplicates = NULL;
+    uint8_t *invalid = NULL;
+    int result = -1;
+    int saved_errno = 0;
+    size_t count = (size_t)nfds;
+
+    if (nfds > 0 && !guest_fds) { errno = EFAULT; return -1; }
+    if (nfds != 0 && sizeof(struct pollfd) > SIZE_MAX / count) {
+        errno = EINVAL; return -1;
+    }
+    host_fds = calloc(count ? count : 1, sizeof(*host_fds));
+    duplicates = malloc((count ? count : 1) * sizeof(*duplicates));
+    invalid = calloc(count ? count : 1, sizeof(*invalid));
+    if (!host_fds || !duplicates || !invalid) {
+        saved_errno = errno ? errno : ENOMEM;
+        free(host_fds); free(duplicates); free(invalid);
+        errno = saved_errno;
+        return -1;
+    }
+    for (size_t i = 0; i < count; ++i) {
+        host_fds[i].fd = -1;
+        host_fds[i].events = guest_fds[i].events;
+        host_fds[i].revents = 0;
+        duplicates[i] = -1;
+    }
+
+    fd_lock();
+    for (size_t i = 0; i < count; ++i) {
+        int guest_fd = guest_fds[i].fd;
+        if (guest_fd < 0) {
+            host_fds[i].fd = -1;
+        } else if (guest_fd <= 2) {
+            host_fds[i].fd = guest_fd;
+        } else {
+            int host_fd = guest_host_fd_locked(guest_fd);
+            if (host_fd < 0) {
+                invalid[i] = 1;
+                host_fds[i].fd = -1;
+            } else {
+                int copy = dup(host_fd);
+                if (copy < 0) {
+                    saved_errno = errno;
+                    break;
+                }
+                duplicates[i] = copy;
+                host_fds[i].fd = copy;
+            }
+        }
+    }
+    fd_unlock();
+
+    if (saved_errno == 0) {
+        result = poll(host_fds, (nfds_t)nfds, timeout);
+        if (result >= 0) {
+            int invalid_count = 0;
+            for (size_t i = 0; i < count; ++i) {
+                if (invalid[i]) {
+                    guest_fds[i].revents = POLLNVAL;
+                    ++invalid_count;
+                } else {
+                    guest_fds[i].revents = host_fds[i].revents;
+                }
+            }
+            result += invalid_count;
+        } else {
+            saved_errno = errno;
+        }
+    }
+    for (size_t i = 0; i < count; ++i)
+        if (duplicates[i] >= 0) close(duplicates[i]);
+    free(host_fds);
+    free(duplicates);
+    free(invalid);
+    if (saved_errno != 0) { errno = saved_errno; return -1; }
     return result;
 }
 
@@ -1020,6 +1104,7 @@ size_t titan_guest_fs_append_symbols(DynLibFunction *symbols, size_t capacity,
         { (char *)"write", (uintptr_t)&guest_write },
         { (char *)"readv", (uintptr_t)&guest_readv },
         { (char *)"writev", (uintptr_t)&guest_writev },
+        { (char *)"poll", (uintptr_t)&guest_poll },
         { (char *)"pipe", (uintptr_t)&guest_pipe },
         { (char *)"pipe2", (uintptr_t)&guest_pipe2_export },
         { (char *)"close", (uintptr_t)&guest_close },
