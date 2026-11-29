@@ -59,6 +59,8 @@ jobs:
             qemu-arm -L /usr/arm-linux-gnueabihf /tmp/titan_abi_bridge_test
             arm-linux-gnueabihf-objdump -d /tmp/titan_abi_bridge_test > /tmp/titan_abi_bridge_test.disasm
             arm-linux-gnueabihf-gcc $CFLAGS -Isource/TitanRuntime/include -c source/TitanRuntime/src/titan_jni_runtime.c -o /tmp/titan_jni_runtime.o
+            arm-linux-gnueabihf-gcc $CFLAGS -Isource/TitanRuntime/include source/TitanRuntime/src/titan_jni_runtime.c source/TitanRuntime/src/titan_jni_runtime_test.c -o /tmp/titan_jni_runtime_armhf_test
+            qemu-arm -L /usr/arm-linux-gnueabihf /tmp/titan_jni_runtime_armhf_test
             arm-linux-gnueabihf-gcc $CFLAGS -Isource/TitanRuntime/include -c source/TitanRuntime/src/titan_jni_abi_probe.c -o /tmp/titan_jni_abi_probe.o
             arm-linux-gnueabihf-gcc $CFLAGS -Isource/TitanRuntime/include -c source/TitanRuntime/src/titan_native_loader.c -o /tmp/titan_native_loader.o
             arm-linux-gnueabihf-gcc $CFLAGS -Isource/TitanRuntime/include -c source/TitanRuntime/src/royale_offline_nextos_main.c -o /tmp/royale_offline_nextos_main.o
