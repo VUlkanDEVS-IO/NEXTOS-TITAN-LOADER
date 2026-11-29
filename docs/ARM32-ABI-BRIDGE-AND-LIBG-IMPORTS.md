@@ -26,9 +26,10 @@ The static ELF auditor emits every unique undefined dynamic symbol in `undefined
 ```sh
 python3 scripts/audit-native-libs.py clash-royale-160402017.xapk --abi armeabi-v7a --json > clash-audit.json
 python3 scripts/classify-native-imports.py clash-audit.json --library libg.so > libg-import-groups.json
+python3 scripts/resolve-native-imports.py clash-audit.json --library libg.so > libg-import-providers.json
 ```
 
-The classifier groups symbols into review buckets (JNI, Android native/asset, EGL/GLES, logging, pthread, dynamic loader, C++ ABI, compiler runtime, libc, math, network, time, file I/O, and unknown). These are triage labels, not claims that a shim is implemented.
+The classifier groups symbols into review buckets (JNI, Android native/asset, EGL/GLES, logging, pthread, dynamic loader, C++ ABI, compiler runtime, libc, math, network, time, file I/O, and unknown). The provider report identifies exact exports found in sibling APK libraries. Imports not exported by sibling APKs may still be provided by Android/Bionic; they are not automatically missing. These are triage labels, not claims that a shim is implemented.
 
 ## Import-resolution policy
 
