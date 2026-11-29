@@ -19,7 +19,7 @@
 #define O_CLOEXEC 0
 #endif
 #ifndef O_NOFOLLOW
-#define O_NOFOLLOW 0
+#error "Titan guest filesystem requires O_NOFOLLOW for sandbox safety"
 #endif
 #ifndef PATH_MAX
 #define PATH_MAX 4096
@@ -103,6 +103,7 @@ static int resolve_parent(const char *path, int *parent_out,
     if (!path || !parent_out || !leaf) { errno = EINVAL; return -1; }
     length = strnlen(path, sizeof(copy));
     if (length == 0 || length >= sizeof(copy)) { errno = length ? ENAMETOOLONG : EINVAL; return -1; }
+    if (path[length - 1] == '/') { errno = EINVAL; return -1; }
     memcpy(copy, path, length + 1);
     fd_lock();
     if (g_root_fd < 0) { fd_unlock(); errno = ENODEV; return -1; }
@@ -165,6 +166,9 @@ static int TITAN_GUEST_ABI guest_open_impl(const char *path, int flags,
     char leaf[PATH_MAX];
     int parent = -1, host_fd, saved_errno;
     if (resolve_parent(path, &parent, leaf) != 0) return -1;
+#ifdef O_TMPFILE
+    if ((flags & O_TMPFILE) == O_TMPFILE) { close(parent); errno = EOPNOTSUPP; return -1; }
+#endif
     /* Never follow a final symlink. The host descriptor never escapes. */
     host_fd = openat(parent, leaf, flags | O_NOFOLLOW | O_CLOEXEC, mode);
     saved_errno = errno;
