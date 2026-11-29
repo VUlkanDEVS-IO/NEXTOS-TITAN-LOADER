@@ -10,5 +10,3 @@ int titan_android_compat_init(const char *asset_root);
 DynLibFunction *titan_android_compat_symbols(int *out_count);
 
 #endif
-
-[executed on device: SnyX-PC (cde0589c-0418-41c7-a0c5-371e66fb4eb6)]
