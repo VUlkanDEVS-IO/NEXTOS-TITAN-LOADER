@@ -18,7 +18,7 @@
 typedef struct { const void *guest; pthread_mutex_t host; int used; } MutexEntry;
 typedef struct { const void *guest; pthread_cond_t host; int used; } CondEntry;
 typedef struct { const void *guest; pthread_mutex_t lock; pthread_cond_t changed; int state; int used; } OnceEntry;
-typedef struct { uint32_t id; pthread_t host; int used; int detached; } ThreadEntry;
+typedef struct { uint32_t id; pthread_t host; int used; int detached; int finished; } ThreadEntry;
 typedef void (TITAN_GUEST_ABI *GuestTlsDestructor)(void *);
 typedef struct { pthread_key_t host; GuestTlsDestructor destructor; uint16_t generation; int used; } TlsEntry;
 typedef struct { void *(TITAN_GUEST_ABI *start)(void *); void *argument; uint32_t id; } StartContext;
@@ -85,7 +85,7 @@ static void *host_thread_start(void *opaque) {
     free(ctx);
     void *result=fn(arg);
     registry_lock();
-    for(size_t i=0;i<GUEST_THREAD_MAX;i++)if(g_threads[i].used&&g_threads[i].id==id&&g_threads[i].detached){g_threads[i].used=0;break;}
+    for(size_t i=0;i<GUEST_THREAD_MAX;i++)if(g_threads[i].used&&g_threads[i].id==id){g_threads[i].finished=1;if(g_threads[i].detached)g_threads[i].used=0;break;}
     registry_unlock();
     return result;
 }
@@ -123,7 +123,7 @@ static int TITAN_GUEST_ABI guest_pthread_detach(uint32_t id) {
     registry_lock(); ThreadEntry *slot=NULL;
     for(size_t i=0;i<GUEST_THREAD_MAX;i++)if(g_threads[i].used&&g_threads[i].id==id){slot=&g_threads[i];break;}
     if(!slot){registry_unlock();return ESRCH;}
-    int rc=pthread_detach(slot->host); if(rc==0)slot->detached=1;
+    int rc=pthread_detach(slot->host); if(rc==0){slot->detached=1;if(slot->finished)slot->used=0;}
     registry_unlock(); return rc;
 }
 static uint32_t TITAN_GUEST_ABI guest_pthread_self(void) {
