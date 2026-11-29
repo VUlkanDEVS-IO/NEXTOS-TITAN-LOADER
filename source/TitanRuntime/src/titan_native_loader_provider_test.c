@@ -13,6 +13,8 @@ typedef void *(TITAN_GUEST_ABI *GuestDlopen)(const char *, int);
 typedef void *(TITAN_GUEST_ABI *GuestDlsym)(void *, const char *);
 typedef int (TITAN_GUEST_ABI *GuestDlclose)(void *);
 typedef char *(TITAN_GUEST_ABI *GuestDlerror)(void);
+typedef int (TITAN_GUEST_ABI *GuestDladdr)(const void *, TitanGuestDlInfo *);
+typedef const uint32_t *(TITAN_GUEST_ABI *GuestExidx)(const void *, int *);
 static int g_constructor_calls;
 static int g_so_load_calls;
 static void *g_last_base;
@@ -114,13 +116,21 @@ int main(void) {
         DynLibFunction *symbols = titan_platform_base_symbols(&count);
         GuestDlopen open_fn = NULL; GuestDlsym sym_fn = NULL;
         GuestDlclose close_fn = NULL; GuestDlerror error_fn = NULL;
+        GuestDladdr addr_fn = NULL; GuestExidx exidx_fn = NULL;
         for (size_t i = 0; i < count; ++i) {
             if (!strcmp(symbols[i].symbol, "dlopen")) open_fn = (GuestDlopen)symbols[i].func;
             if (!strcmp(symbols[i].symbol, "dlsym")) sym_fn = (GuestDlsym)symbols[i].func;
             if (!strcmp(symbols[i].symbol, "dlclose")) close_fn = (GuestDlclose)symbols[i].func;
             if (!strcmp(symbols[i].symbol, "dlerror")) error_fn = (GuestDlerror)symbols[i].func;
+            if (!strcmp(symbols[i].symbol, "dladdr")) addr_fn = (GuestDladdr)symbols[i].func;
+            if (!strcmp(symbols[i].symbol, "dl_unwind_find_exidx")) exidx_fn = (GuestExidx)symbols[i].func;
         }
-        if (!open_fn || !sym_fn || !close_fn || !error_fn) return 10;
+        if (!open_fn || !sym_fn || !close_fn || !error_fn || !addr_fn || !exidx_fn) return 10;
+        TitanGuestDlInfo guest_info;
+        const void *pc = (const void *)((uintptr_t)loader.modules[0].mapping + 0x1100u);
+        int exidx_count = 0;
+        if (!addr_fn(pc, &guest_info) || strcmp(guest_info.dli_fname, "libc++_shared.so") != 0) return 22;
+        if (exidx_fn(pc, &exidx_count) != loader.modules[0].arm_exidx || exidx_count != 2) return 23;
         void *handle = open_fn("libc++_shared.so", RTLD_NOW);
         if (!handle) return 11;
         if (!sym_fn(handle, "memcpy")) return 12;
