@@ -116,3 +116,12 @@ The partial JNI runtime now keeps the `JNIEnv` handle in thread-local storage in
 The host test creates a second native thread, verifies that it initially receives `JNI_EDETACHED`, attaches it, verifies its environment handle is distinct from the VM-creating thread, and then detaches it. Host and ARMHF/QEMU tests, ARMHF cross-compilation, and package assembly passed in [CI run #211](https://github.com/VUlkanDEVS-IO/NEXTOS-TITAN-LOADER/actions/runs/46295055494).
 
 This does not add ART, Java execution, class loading, Android activity lifecycle, or a complete JNI function table. The runtime still does not load or execute the official Clash Royale native libraries, and no R36S hardware test has been performed.
+
+
+## Additional Bionic identity and time imports
+
+The guest-PCS provider now includes `getuid`, `getgid`, `geteuid`, `getegid`, `clock_gettime`, `gettimeofday`, `nanosleep`, and `sched_yield`. These wrappers rely on the matching 32-bit ARM Linux scalar and time-structure layouts; host and ARMHF/QEMU tests validate the clock, time-of-day, identity and scheduler paths. This is still a subset of Bionic and does not provide Android properties, Binder, sockets/TLS, or full process semantics.
+
+## ART system-image preflight
+
+`titan_art_runtime_probe` checks the presence of the ARM32 `app_process32`, linker, ART/Bionic shared libraries and core framework JARs in a separately supplied Android root. A ready result means only that those files are present. It does not start ART, load DEX, mount Android partitions, or provide Android framework services. The R36S package does not include an Android system image. A real guest-process bootstrap and dependency-closure validation remain future work.
