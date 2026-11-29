@@ -87,11 +87,11 @@ Added `titan_guest_pthread.c` and `titan_guest_pthread.h`. Android guest synchro
 The first exported guest-PCS surface includes:
 
 - `pthread_mutex_init/destroy/lock/trylock/unlock`
-- `pthread_cond_init/destroy/wait/signal/broadcast`
+- `pthread_cond_init/destroy/wait/timedwait/signal/broadcast`
 - `pthread_create/join/detach/self/equal`
 - `pthread_once`
 - `pthread_key_create/delete`, `pthread_setspecific`, `pthread_getspecific`
 
 Thread start routines, once callbacks and TLS destructors are called through explicitly typed `TITAN_GUEST_ABI` function pointers. Guest thread IDs are 32-bit opaque IDs, not host `pthread_t` values. Thread attributes and mutex/condition attributes are accepted only when NULL; non-NULL attributes return `ENOTSUP` rather than being misinterpreted. Registry capacities are bounded (64 mutexes, 64 conditions, 64 once objects, 32 tracked threads and 64 TLS keys).
 
-The host and ARMHF/QEMU self-test checks symbol registration, guest callback PCS, mutex/condition hand-off, thread create/join and return values, TLS destructor execution, and once-only callback execution. This is a first compatibility slice, not full Bionic pthread parity. Timed waits, attributes, cancellation/cleanup handlers, robust and priority protocols, fork behavior, full TLS key deletion lifecycle, contention stress, and integration with an actual guest ELF remain outstanding. The guest runtime must initialize/reset this registry at the correct application lifecycle boundaries; the launcher does not yet invoke it automatically.
+The host and ARMHF/QEMU self-test checks symbol registration, guest callback PCS, mutex/condition hand-off, timed condition timeout, thread create/join and return values, TLS destructor execution, and once-only callback execution. This is a first compatibility slice, not full Bionic pthread parity. Non-NULL attributes, cancellation/cleanup handlers, robust and priority protocols, fork behavior, full TLS key deletion lifecycle, contention stress, and integration with an actual guest ELF remain outstanding. `pthread_cond_timedwait` is now bridged using the ARM32 `timespec` layout (same 32-bit `time_t`/`long` representation on this target) and is covered by a timeout test; this does not imply support for other guest time ABIs or clock-selection attributes. The guest runtime must initialize/reset this registry at the correct application lifecycle boundaries; the launcher does not yet invoke it automatically.
