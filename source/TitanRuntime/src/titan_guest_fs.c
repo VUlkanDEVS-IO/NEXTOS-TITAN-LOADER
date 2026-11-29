@@ -23,6 +23,7 @@
 #include <sys/file.h>
 #include <sys/ioctl.h>
 #include <sys/socket.h>
+#include <sys/eventfd.h>
 #include <sys/random.h>
 #include <sys/un.h>
 #include <sys/syscall.h>
@@ -230,6 +231,18 @@ static int TITAN_GUEST_ABI guest_pipe(int guest_fds[2]) {
 static int TITAN_GUEST_ABI guest_pipe2_export(int guest_fds[2], int flags) {
     return guest_pipe2(guest_fds, flags);
 }
+static int TITAN_GUEST_ABI guest_eventfd(unsigned int initial_value,
+                                               int flags) {
+    int host_fd;
+    if (flags & ~(EFD_CLOEXEC | EFD_NONBLOCK | EFD_SEMAPHORE)) {
+        errno = EINVAL;
+        return -1;
+    }
+    host_fd = eventfd(initial_value, flags);
+    if (host_fd < 0) return -1;
+    return allocate_guest_fd(host_fd);
+}
+
 static int TITAN_GUEST_ABI guest_socket(int domain, int type, int protocol) {
     int host_fd;
     if (domain != AF_UNIX && domain != AF_INET && domain != AF_INET6) {
@@ -1511,6 +1524,8 @@ size_t titan_guest_fs_append_symbols(DynLibFunction *symbols, size_t capacity,
         { (char *)"poll", (uintptr_t)&guest_poll },
         { (char *)"pipe", (uintptr_t)&guest_pipe },
         { (char *)"pipe2", (uintptr_t)&guest_pipe2_export },
+        { (char *)"eventfd", (uintptr_t)&guest_eventfd },
+        { (char *)"eventfd2", (uintptr_t)&guest_eventfd },
         { (char *)"socket", (uintptr_t)&guest_socket },
         { (char *)"bind", (uintptr_t)&guest_bind },
         { (char *)"connect", (uintptr_t)&guest_connect },
