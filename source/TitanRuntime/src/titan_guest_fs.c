@@ -220,6 +220,17 @@ static int TITAN_GUEST_ABI guest_pipe(int guest_fds[2]) {
 static int TITAN_GUEST_ABI guest_pipe2_export(int guest_fds[2], int flags) {
     return guest_pipe2(guest_fds, flags);
 }
+static int TITAN_GUEST_ABI guest_socket(int domain, int type, int protocol) {
+    int host_fd;
+    if (domain != AF_UNIX && domain != AF_INET && domain != AF_INET6) {
+        errno = EAFNOSUPPORT;
+        return -1;
+    }
+    host_fd = socket(domain, type, protocol);
+    if (host_fd < 0) return -1;
+    return allocate_guest_fd(host_fd);
+}
+
 static int TITAN_GUEST_ABI guest_socketpair(int domain, int type, int protocol,
                                              int guest_fds[2]) {
     int host_fds[2] = {-1, -1};
@@ -1127,6 +1138,7 @@ size_t titan_guest_fs_append_symbols(DynLibFunction *symbols, size_t capacity,
         { (char *)"poll", (uintptr_t)&guest_poll },
         { (char *)"pipe", (uintptr_t)&guest_pipe },
         { (char *)"pipe2", (uintptr_t)&guest_pipe2_export },
+        { (char *)"socket", (uintptr_t)&guest_socket },
         { (char *)"socketpair", (uintptr_t)&guest_socketpair },
         { (char *)"close", (uintptr_t)&guest_close },
         { (char *)"fcntl", (uintptr_t)&guest_fcntl },
