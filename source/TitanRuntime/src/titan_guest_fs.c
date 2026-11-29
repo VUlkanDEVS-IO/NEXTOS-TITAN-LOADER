@@ -335,6 +335,34 @@ static int TITAN_GUEST_ABI guest_connect(int fd, const struct sockaddr *address,
     return result;
 }
 
+static ssize_t TITAN_GUEST_ABI guest_sendmsg(int fd,
+        const struct msghdr *message, int flags) {
+    int host_fd, saved_errno;
+    ssize_t result;
+    if (!message) { errno = EFAULT; return -1; }
+    host_fd = duplicate_guest_fd(fd);
+    if (host_fd < 0) return -1;
+    result = sendmsg(host_fd, message, flags);
+    saved_errno = errno;
+    close(host_fd);
+    errno = saved_errno;
+    return result;
+}
+
+static ssize_t TITAN_GUEST_ABI guest_recvmsg(int fd,
+        struct msghdr *message, int flags) {
+    int host_fd, saved_errno;
+    ssize_t result;
+    if (!message) { errno = EFAULT; return -1; }
+    host_fd = duplicate_guest_fd(fd);
+    if (host_fd < 0) return -1;
+    result = recvmsg(host_fd, message, flags);
+    saved_errno = errno;
+    close(host_fd);
+    errno = saved_errno;
+    return result;
+}
+
 static int TITAN_GUEST_ABI guest_listen(int fd, int backlog) {
     int host_fd, result, saved_errno;
     host_fd = duplicate_guest_fd(fd);
@@ -1487,6 +1515,8 @@ size_t titan_guest_fs_append_symbols(DynLibFunction *symbols, size_t capacity,
         { (char *)"bind", (uintptr_t)&guest_bind },
         { (char *)"connect", (uintptr_t)&guest_connect },
         { (char *)"send", (uintptr_t)&guest_send },
+        { (char *)"sendmsg", (uintptr_t)&guest_sendmsg },
+        { (char *)"recvmsg", (uintptr_t)&guest_recvmsg },
         { (char *)"recv", (uintptr_t)&guest_recv },
         { (char *)"sendto", (uintptr_t)&guest_sendto },
         { (char *)"recvfrom", (uintptr_t)&guest_recvfrom },
