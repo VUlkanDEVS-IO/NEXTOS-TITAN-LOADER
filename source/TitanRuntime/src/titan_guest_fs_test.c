@@ -97,7 +97,7 @@ int main(void) {
             if (errno != 0) return 43;
             break;
         }
-        if (entry->d_reclen < offsetof(TitanAndroidDirent32,d_name) + strlen(entry->d_name) + 1 || entry->d_name[255] != '\\0') return 44;
+        if (entry->d_reclen < offsetof(TitanAndroidDirent32,d_name) + strlen(entry->d_name) + 1 || entry->d_name[255] != '\0') return 44;
         if (!strcmp(entry->d_name,"save.bin")) saw_save = 1;
     }
     if (!saw_save) return 45;
