@@ -18,6 +18,32 @@ void titan_guest_fs_shutdown(void);
 int titan_guest_fs_is_ready(void);
 size_t titan_guest_fs_virtual_fd_count(void);
 
+/* Android Bionic 32-bit ARM stat ABI. This is deliberately distinct from
+ * the host libc struct stat; guest pointers must use this exact layout. */
+typedef struct TitanAndroidTimespec32 {
+    int32_t tv_sec;
+    int32_t tv_nsec;
+} TitanAndroidTimespec32;
+
+typedef struct TitanAndroidStat32 {
+    uint64_t st_dev;
+    uint8_t __pad0[4];
+    uint32_t __st_ino;
+    uint32_t st_mode;
+    uint32_t st_nlink;
+    uint32_t st_uid;
+    uint32_t st_gid;
+    uint64_t st_rdev;
+    uint8_t __pad3[4];
+    int64_t st_size;
+    uint32_t st_blksize;
+    uint64_t st_blocks;
+    TitanAndroidTimespec32 st_atim;
+    TitanAndroidTimespec32 st_mtim;
+    TitanAndroidTimespec32 st_ctim;
+    uint64_t st_ino;
+} TitanAndroidStat32;
+
 /* Internal: append guest filesystem exports to a caller-owned table. */
 size_t titan_guest_fs_append_symbols(DynLibFunction *symbols, size_t capacity,
                                      size_t offset);
