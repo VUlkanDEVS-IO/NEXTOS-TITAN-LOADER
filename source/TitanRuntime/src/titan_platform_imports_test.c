@@ -5,6 +5,8 @@
 #include <stdlib.h>
 #include <string.h>
 #include <stdint.h>
+#include <time.h>
+#include <sys/time.h>
 
 typedef void *(TITAN_GUEST_ABI *GuestMemcpy)(void *, const void *, size_t);
 typedef size_t (TITAN_GUEST_ABI *GuestStrlen)(const char *);
@@ -18,6 +20,10 @@ typedef size_t (TITAN_GUEST_ABI *GuestStrlenChk)(const char *, size_t);
 typedef void (TITAN_GUEST_ABI *GuestDestructor)(void *);
 typedef int (TITAN_GUEST_ABI *GuestCxaAtexit)(GuestDestructor, void *, void *);
 typedef void (TITAN_GUEST_ABI *GuestCxaFinalize)(void *);
+typedef int (TITAN_GUEST_ABI *GuestClockGettime)(clockid_t, struct timespec *);
+typedef int (TITAN_GUEST_ABI *GuestGettimeofday)(struct timeval *, void *);
+typedef uid_t (TITAN_GUEST_ABI *GuestGetuid)(void);
+typedef int (TITAN_GUEST_ABI *GuestSchedYield)(void);
 static int TITAN_GUEST_ABI test_backend_symbol(int value) { return value + 7; }
 typedef int (TITAN_GUEST_ABI *GuestBackendFn)(int);
 static int destructor_sum;
@@ -31,6 +37,8 @@ int main(void) {
     GuestSinf sf=NULL; GuestLogWrite lw=NULL;
     GuestAeabiMemset ams=NULL; GuestCxaAtexit ca=NULL; GuestCxaFinalize cf=NULL;
     GuestMemcpyChk mchk=NULL; GuestStrcpyChk cchk=NULL; GuestStrlenChk lchk=NULL;
+    GuestClockGettime cgt=NULL; GuestGettimeofday gtv=NULL; GuestGetuid guid=NULL;
+    GuestSchedYield sy=NULL;
     for(size_t i=0;i<n;i++){
         if(!strcmp(t[i].symbol,"memcpy")) cp=(GuestMemcpy)t[i].func;
         if(!strcmp(t[i].symbol,"strlen")) sl=(GuestStrlen)t[i].func;
@@ -43,8 +51,20 @@ int main(void) {
         if(!strcmp(t[i].symbol,"__memcpy_chk")) mchk=(GuestMemcpyChk)t[i].func;
         if(!strcmp(t[i].symbol,"__strcpy_chk")) cchk=(GuestStrcpyChk)t[i].func;
         if(!strcmp(t[i].symbol,"__strlen_chk")) lchk=(GuestStrlenChk)t[i].func;
+        if(!strcmp(t[i].symbol,"clock_gettime")) cgt=(GuestClockGettime)t[i].func;
+        if(!strcmp(t[i].symbol,"gettimeofday")) gtv=(GuestGettimeofday)t[i].func;
+        if(!strcmp(t[i].symbol,"getuid")) guid=(GuestGetuid)t[i].func;
+        if(!strcmp(t[i].symbol,"sched_yield")) sy=(GuestSchedYield)t[i].func;
     }
-    if(!cp||!sl||!pw||!sf||!lw||!ams||!ca||!cf||!mchk||!cchk||!lchk) return 1;
+    if(!cp||!sl||!pw||!sf||!lw||!ams||!ca||!cf||!mchk||!cchk||!lchk||!cgt||!gtv||!guid||!sy) return 1;
+    {
+        struct timespec ts;
+        struct timeval tv;
+        if (cgt(CLOCK_MONOTONIC, &ts) != 0 || ts.tv_sec < 0 || ts.tv_nsec < 0 || ts.tv_nsec >= 1000000000L) return 18;
+        if (gtv(&tv, NULL) != 0 || tv.tv_usec < 0 || tv.tv_usec >= 1000000) return 19;
+        (void)guid();
+        if (sy() != 0) return 20;
+    }
     char a[16]={0}; const char *s="Titan ABI";
     cp(a,s,strlen(s)+1);
     if(sl(a)!=9) return 2;
