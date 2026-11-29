@@ -12,6 +12,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
+#include <sys/syscall.h>
 #include <sys/types.h>
 #include <unistd.h>
 
@@ -276,12 +277,36 @@ static int TITAN_GUEST_ABI guest_mkdir(const char *path, mode_t mode) {
 }
 static int TITAN_GUEST_ABI guest_access(const char *path, int mode) {
     char leaf[PATH_MAX];
-    int parent = -1, result, saved_errno;
+    int parent = -1, target = -1, result = -1, saved_errno;
+    struct stat st;
     if (mode & ~(R_OK | W_OK | X_OK | F_OK)) { errno = EINVAL; return -1; }
     if (resolve_parent(path, &parent, leaf) != 0) return -1;
-    /* faccessat operates relative to the sandboxed parent descriptor. */
-    result = faccessat(parent, leaf, mode, 0);
+
+#if defined(O_PATH) && defined(AT_EMPTY_PATH) && defined(SYS_faccessat2)
+    /*
+     * Pin the final object before checking permissions. O_NOFOLLOW makes a
+     * final symlink an object we can identify and reject; faccessat2 with
+     * AT_EMPTY_PATH then checks that pinned descriptor, avoiding a
+     * check-then-follow race that could escape the sandbox.
+     */
+    target = openat(parent, leaf, O_PATH | O_NOFOLLOW | O_CLOEXEC);
+    if (target < 0) {
+        result = -1;
+    } else if (fstat(target, &st) != 0) {
+        result = -1;
+    } else if (S_ISLNK(st.st_mode)) {
+        errno = ELOOP;
+        result = -1;
+    } else {
+        result = (int)syscall(SYS_faccessat2, target, "", mode, AT_EMPTY_PATH);
+    }
+#else
+    (void)st;
+    errno = EOPNOTSUPP;
+    result = -1;
+#endif
     saved_errno = errno;
+    if (target >= 0) close(target);
     close(parent);
     errno = saved_errno;
     return result;
