@@ -299,11 +299,41 @@ static int TITAN_GUEST_ABI guest_access(const char *path, int mode) {
         result = -1;
     } else {
         result = (int)syscall(SYS_faccessat2, target, "", mode, AT_EMPTY_PATH);
+        if (result != 0 && (errno == ENOSYS || errno == EINVAL)) {
+            char pinned_path[64];
+            int length = snprintf(pinned_path, sizeof(pinned_path),
+                                  "/proc/self/fd/%d", target);
+            if (length > 0 && (size_t)length < sizeof(pinned_path))
+                result = faccessat(AT_FDCWD, pinned_path, mode, 0);
+        }
     }
 #else
+    /*
+     * Older cross toolchains may not expose SYS_faccessat2. Check the
+     * already-pinned, non-symlink object through procfs rather than
+     * resolving the guest pathname a second time. If procfs is unavailable,
+     * faccessat fails closed.
+     */
     (void)st;
-    errno = EOPNOTSUPP;
-    result = -1;
+    target = openat(parent, leaf, O_PATH | O_NOFOLLOW | O_CLOEXEC);
+    if (target < 0) {
+        result = -1;
+    } else if (fstat(target, &st) != 0) {
+        result = -1;
+    } else if (S_ISLNK(st.st_mode)) {
+        errno = ELOOP;
+        result = -1;
+    } else {
+        char pinned_path[64];
+        int length = snprintf(pinned_path, sizeof(pinned_path),
+                              "/proc/self/fd/%d", target);
+        if (length <= 0 || (size_t)length >= sizeof(pinned_path)) {
+            errno = EOVERFLOW;
+            result = -1;
+        } else {
+            result = faccessat(AT_FDCWD, pinned_path, mode, 0);
+        }
+    }
 #endif
     saved_errno = errno;
     if (target >= 0) close(target);
