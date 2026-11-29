@@ -7,4 +7,8 @@ TitanArtProbeResult titan_art_runtime_probe(const char *root){TitanArtProbeResul
 #define NEED(bit,path) do{if(!readable_regular_file(root,path))r.missing_components|=(bit);}while(0)
 NEED(TITAN_ART_NEED_APP_PROCESS32,"system/bin/app_process32");NEED(TITAN_ART_NEED_LINKER,"system/bin/linker");NEED(TITAN_ART_NEED_LIBART,"system/lib/libart.so");NEED(TITAN_ART_NEED_LIBC,"system/lib/libc.so");NEED(TITAN_ART_NEED_ANDROID_RUNTIME,"system/lib/libandroid_runtime.so");NEED(TITAN_ART_NEED_CORE_OJ,"system/framework/core-oj.jar");NEED(TITAN_ART_NEED_FRAMEWORK,"system/framework/framework.jar");
 #undef NEED
-if(!r.missing_components)r.status=TITAN_ART_PROBE_READY_FOR_BOOTSTRAP;return r;}
+if (!r.missing_components) {
+    r.status = TITAN_ART_PROBE_READY_FOR_BOOTSTRAP;
+}
+return r;
+}
