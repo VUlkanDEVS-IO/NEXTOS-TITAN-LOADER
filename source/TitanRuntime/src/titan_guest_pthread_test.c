@@ -54,6 +54,8 @@ typedef int (TITAN_GUEST_ABI *CondAttrSetClockFn)(void *, clockid_t);
 typedef int (TITAN_GUEST_ABI *CondAttrGetClockFn)(const void *, clockid_t *);
 typedef int (TITAN_GUEST_ABI *CondAttrSetPsharedFn)(void *, int);
 typedef int (TITAN_GUEST_ABI *CondAttrGetPsharedFn)(const void *, int *);
+typedef int (TITAN_GUEST_ABI *SpinInitFn)(void *, int);
+typedef int (TITAN_GUEST_ABI *SpinOpFn)(void *);
 typedef int (TITAN_GUEST_ABI *RwlockInitFn)(void *, const void *);
 typedef int (TITAN_GUEST_ABI *RwlockOpFn)(void *);
 typedef int (TITAN_GUEST_ABI *RwlockTimedFn)(void *, const struct timespec *);
@@ -102,16 +104,19 @@ static CondAttrSetClockFn condattr_setclock_fn;
 static CondAttrGetClockFn condattr_getclock_fn;
 static CondAttrSetPsharedFn condattr_setpshared_fn;
 static CondAttrGetPsharedFn condattr_getpshared_fn;
+static SpinInitFn spin_init_fn;
+static SpinOpFn spin_destroy_fn, spin_lock_fn, spin_trylock_fn, spin_unlock_fn;
 static RwlockInitFn rwlock_init_fn;
 static RwlockOpFn rwlock_destroy_fn, rwlock_rdlock_fn, rwlock_wrlock_fn;
 static RwlockOpFn rwlock_tryrdlock_fn, rwlock_trywrlock_fn, rwlock_unlock_fn;
 static RwlockTimedFn rwlock_timedrdlock_fn, rwlock_timedwrlock_fn;
 static unsigned char guest_mutex[64],guest_cond[64],guest_once[64],guest_rwlock[128],guest_monotonic_cond[64],guest_cond_bad_attr[64];
 static unsigned char guest_recursive_mutex[64], guest_errorcheck_mutex[64], guest_invalid_attr_mutex[64];
+static unsigned char guest_spinlock[64];
 static atomic_int ready,once_count,destructor_count;
 static atomic_int name_ready,name_release;
 static atomic_int detached_started,detached_release,detached_completed;
-static atomic_int rwlock_writer_acquired;
+static atomic_int rwlock_writer_acquired, spin_worker_acquired;
 static uint32_t tls_key, tls_delete_key;
 static void TITAN_GUEST_ABI tls_destructor(void *p){if(p==(void *)(uintptr_t)0x1234)atomic_fetch_add(&destructor_count,1);}
 static void TITAN_GUEST_ABI once_callback(void){atomic_fetch_add(&once_count,1);}
@@ -132,6 +137,13 @@ static void *TITAN_GUEST_ABI named_worker(void *unused) {
     atomic_store(&name_ready, 1);
     while (!atomic_load(&name_release)) sched_yield();
     return (void *)(uintptr_t)0x66;
+}
+static void *TITAN_GUEST_ABI spinlock_worker(void *unused) {
+    (void)unused;
+    if (spin_lock_fn(guest_spinlock) != 0) return (void *)1;
+    atomic_store(&spin_worker_acquired, 1);
+    if (spin_unlock_fn(guest_spinlock) != 0) return (void *)2;
+    return (void *)(uintptr_t)0x99;
 }
 static void *TITAN_GUEST_ABI rwlock_writer_worker(void *unused) {
     (void)unused;
@@ -194,6 +206,11 @@ int main(void){
     FIND("pthread_condattr_getclock",condattr_getclock_fn,CondAttrGetClockFn);
     FIND("pthread_condattr_setpshared",condattr_setpshared_fn,CondAttrSetPsharedFn);
     FIND("pthread_condattr_getpshared",condattr_getpshared_fn,CondAttrGetPsharedFn);
+    FIND("pthread_spin_init",spin_init_fn,SpinInitFn);
+    FIND("pthread_spin_destroy",spin_destroy_fn,SpinOpFn);
+    FIND("pthread_spin_lock",spin_lock_fn,SpinOpFn);
+    FIND("pthread_spin_trylock",spin_trylock_fn,SpinOpFn);
+    FIND("pthread_spin_unlock",spin_unlock_fn,SpinOpFn);
     FIND("pthread_rwlock_init",rwlock_init_fn,RwlockInitFn);
     FIND("pthread_rwlock_destroy",rwlock_destroy_fn,RwlockOpFn);
     FIND("pthread_rwlock_rdlock",rwlock_rdlock_fn,RwlockOpFn);
@@ -203,7 +220,7 @@ int main(void){
     FIND("pthread_rwlock_timedrdlock",rwlock_timedrdlock_fn,RwlockTimedFn);
     FIND("pthread_rwlock_timedwrlock",rwlock_timedwrlock_fn,RwlockTimedFn);
     FIND("pthread_rwlock_unlock",rwlock_unlock_fn,RwlockOpFn);
-    if(!minit_fn||!mdestroy_fn||!mlock_fn||!munlock_fn||!mtimedlock_fn||!cinit_fn||!csignal_fn||!cdestroy_fn||!cwait_fn||!ctimedwait_fn||!create_fn||!join_fn||!once_fn||!key_create_fn||!setspecific_fn||!getspecific_fn||!key_delete_fn||!self_fn||!setname_fn||!getname_fn||!getschedparam_fn||!setschedparam_fn||!setschedprio_fn||!sched_yield_fn||!attr_init_fn||!attr_destroy_fn||!attr_setdetachstate_fn||!attr_getdetachstate_fn||!attr_setstacksize_fn||!attr_getstacksize_fn||!attr_setguardsize_fn||!attr_getguardsize_fn||!attr_setschedpolicy_fn||!attr_getschedpolicy_fn||!attr_setschedparam_fn||!attr_getschedparam_fn||!attr_setinheritsched_fn||!attr_getinheritsched_fn||!mutexattr_init_fn||!mutexattr_destroy_fn||!mutexattr_settype_fn||!mutexattr_gettype_fn||!mutexattr_setpshared_fn||!mutexattr_getpshared_fn||!condattr_init_fn||!condattr_destroy_fn||!condattr_setclock_fn||!condattr_getclock_fn||!condattr_setpshared_fn||!condattr_getpshared_fn||!rwlock_init_fn||!rwlock_destroy_fn||!rwlock_rdlock_fn||!rwlock_wrlock_fn||!rwlock_tryrdlock_fn||!rwlock_trywrlock_fn||!rwlock_timedrdlock_fn||!rwlock_timedwrlock_fn||!rwlock_unlock_fn)return 1;
+    if(!minit_fn||!mdestroy_fn||!mlock_fn||!munlock_fn||!mtimedlock_fn||!cinit_fn||!csignal_fn||!cdestroy_fn||!cwait_fn||!ctimedwait_fn||!create_fn||!join_fn||!once_fn||!key_create_fn||!setspecific_fn||!getspecific_fn||!key_delete_fn||!self_fn||!setname_fn||!getname_fn||!getschedparam_fn||!setschedparam_fn||!setschedprio_fn||!sched_yield_fn||!spin_init_fn||!spin_destroy_fn||!spin_lock_fn||!spin_trylock_fn||!spin_unlock_fn||!attr_init_fn||!attr_destroy_fn||!attr_setdetachstate_fn||!attr_getdetachstate_fn||!attr_setstacksize_fn||!attr_getstacksize_fn||!attr_setguardsize_fn||!attr_getguardsize_fn||!attr_setschedpolicy_fn||!attr_getschedpolicy_fn||!attr_setschedparam_fn||!attr_getschedparam_fn||!attr_setinheritsched_fn||!attr_getinheritsched_fn||!mutexattr_init_fn||!mutexattr_destroy_fn||!mutexattr_settype_fn||!mutexattr_gettype_fn||!mutexattr_setpshared_fn||!mutexattr_getpshared_fn||!condattr_init_fn||!condattr_destroy_fn||!condattr_setclock_fn||!condattr_getclock_fn||!condattr_setpshared_fn||!condattr_getpshared_fn||!rwlock_init_fn||!rwlock_destroy_fn||!rwlock_rdlock_fn||!rwlock_wrlock_fn||!rwlock_tryrdlock_fn||!rwlock_trywrlock_fn||!rwlock_timedrdlock_fn||!rwlock_timedwrlock_fn||!rwlock_unlock_fn)return 1;
     if(minit_fn(guest_mutex,NULL)||cinit_fn(guest_cond,NULL))return 2;
     if(mlock_fn(guest_mutex))return 3;
     struct timespec deadline; if(clock_gettime(CLOCK_REALTIME,&deadline)!=0)return 14;
@@ -416,6 +433,32 @@ int main(void){
     if (mdestroy_fn(guest_errorcheck_mutex) != 0) return 103;
     if (mutexattr_destroy_fn(guest_mutex_attr) != 0 ||
         mutexattr_destroy_fn(guest_mutex_attr) != EINVAL) return 104;
+
+    if (spin_init_fn(NULL, PTHREAD_PROCESS_PRIVATE) != EINVAL) return 131;
+    if (spin_init_fn(guest_spinlock, PTHREAD_PROCESS_SHARED) != ENOTSUP)
+        return 132;
+    if (spin_init_fn(guest_spinlock, -1) != EINVAL) return 133;
+    if (spin_init_fn(guest_spinlock, PTHREAD_PROCESS_PRIVATE) != 0 ||
+        spin_init_fn(guest_spinlock, PTHREAD_PROCESS_PRIVATE) != EBUSY)
+        return 134;
+    if (spin_lock_fn(guest_spinlock) != 0 ||
+        spin_trylock_fn(guest_spinlock) != EBUSY) return 135;
+    if (spin_unlock_fn(guest_spinlock) != 0) return 136;
+    uint32_t spin_tid = 0;
+    if (create_fn(&spin_tid, NULL, spinlock_worker, NULL) != 0 || !spin_tid)
+        return 137;
+    void *spin_result = NULL;
+    if (join_fn(spin_tid, &spin_result) != 0 ||
+        spin_result != (void *)(uintptr_t)0x99 ||
+        !atomic_load(&spin_worker_acquired)) return 138;
+    if (spin_trylock_fn(guest_spinlock) != 0 ||
+        spin_unlock_fn(guest_spinlock) != 0) return 139;
+    if (spin_destroy_fn(guest_spinlock) != 0 ||
+        spin_destroy_fn(guest_spinlock) != EINVAL) return 140;
+    if (spin_lock_fn(NULL) != EINVAL ||
+        spin_trylock_fn(NULL) != EINVAL ||
+        spin_unlock_fn(NULL) != EINVAL ||
+        spin_destroy_fn(NULL) != EINVAL) return 141;
 
     if (rwlock_init_fn(NULL, NULL) != EINVAL) return 65;
     if (rwlock_init_fn(guest_rwlock, guest_mutex) != ENOTSUP) return 66;

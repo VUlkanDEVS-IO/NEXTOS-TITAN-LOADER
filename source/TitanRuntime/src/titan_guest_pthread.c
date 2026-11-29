@@ -20,6 +20,7 @@
 #define GUEST_TLS_MAX 64
 #define GUEST_ATTR_MAX 32
 #define GUEST_RWLOCK_MAX 32
+#define GUEST_SPINLOCK_MAX 32
 
 typedef struct { const void *guest; pthread_mutex_t host; int used; } MutexEntry;
 typedef struct { const void *guest; pthread_mutexattr_t host; int used; } MutexAttrEntry;
@@ -29,6 +30,7 @@ typedef struct { const void *guest; pthread_mutex_t lock; pthread_cond_t changed
 typedef struct { uint32_t id; pthread_t host; int used; int detached; int finished; } ThreadEntry;
 typedef struct { const void *guest; pthread_attr_t host; int used; } AttrEntry;
 typedef struct { const void *guest; pthread_rwlock_t host; int used; } RwlockEntry;
+typedef struct { const void *guest; pthread_spinlock_t host; int used; } SpinlockEntry;
 typedef void (TITAN_GUEST_ABI *GuestTlsDestructor)(void *);
 typedef struct { pthread_key_t host; GuestTlsDestructor destructor; uint16_t generation; int used; } TlsEntry;
 typedef struct TlsValue { GuestTlsDestructor fn; void *value; uint32_t key; struct TlsValue *next; } TlsValue;
@@ -42,6 +44,7 @@ static OnceEntry g_onces[GUEST_ONCE_MAX];
 static ThreadEntry g_threads[GUEST_THREAD_MAX];
 static AttrEntry g_attrs[GUEST_ATTR_MAX];
 static RwlockEntry g_rwlocks[GUEST_RWLOCK_MAX];
+static SpinlockEntry g_spinlocks[GUEST_SPINLOCK_MAX];
 static TlsEntry g_tls[GUEST_TLS_MAX];
 static atomic_flag g_registry_lock = ATOMIC_FLAG_INIT;
 static uint32_t g_next_thread_id = 1;
@@ -176,6 +179,32 @@ static CondAttrEntry *cond_attr_entry(const void *guest, int create) {
     free_entry->used = 1;
     return free_entry;
 }
+static SpinlockEntry *spinlock_entry(const void *guest, int create,
+        int process_shared) {
+    SpinlockEntry *free_entry = NULL;
+    for (size_t i = 0; i < GUEST_SPINLOCK_MAX; ++i) {
+        if (g_spinlocks[i].used && g_spinlocks[i].guest == guest)
+            return &g_spinlocks[i];
+        if (!g_spinlocks[i].used && !free_entry)
+            free_entry = &g_spinlocks[i];
+    }
+    if (!create || !free_entry) return NULL;
+    if (pthread_spin_init(&free_entry->host, process_shared) != 0) return NULL;
+    free_entry->guest = guest;
+    free_entry->used = 1;
+    return free_entry;
+}
+
+/* Spin waits must not retain the global registry lock. */
+static pthread_spinlock_t *spinlock_host_ptr(const void *object) {
+    pthread_spinlock_t *host_lock = NULL;
+    registry_lock();
+    SpinlockEntry *entry = spinlock_entry(object, 0, PTHREAD_PROCESS_PRIVATE);
+    if (entry) host_lock = &entry->host;
+    registry_unlock();
+    return host_lock;
+}
+
 static RwlockEntry *rwlock_entry(const void *guest, int create) {
     RwlockEntry *free_entry = NULL;
     for (size_t i = 0; i < GUEST_RWLOCK_MAX; ++i) {
@@ -213,6 +242,52 @@ static pthread_rwlock_t *rwlock_host_ptr(const void *object) {
     if (entry) host_lock = &entry->host;
     registry_unlock();
     return host_lock;
+}
+
+static int TITAN_GUEST_ABI guest_pthread_spin_init(void *object,
+        int process_shared) {
+    if (!object) return EINVAL;
+    if (process_shared == PTHREAD_PROCESS_SHARED) return ENOTSUP;
+    if (process_shared != PTHREAD_PROCESS_PRIVATE) return EINVAL;
+    registry_lock();
+    if (spinlock_entry(object, 0, PTHREAD_PROCESS_PRIVATE)) {
+        registry_unlock();
+        return EBUSY;
+    }
+    SpinlockEntry *entry = spinlock_entry(object, 1, process_shared);
+    registry_unlock();
+    return entry ? 0 : EAGAIN;
+}
+static int TITAN_GUEST_ABI guest_pthread_spin_destroy(void *object) {
+    if (!object) return EINVAL;
+    registry_lock();
+    SpinlockEntry *entry = spinlock_entry(object, 0, PTHREAD_PROCESS_PRIVATE);
+    if (!entry) {
+        registry_unlock();
+        return EINVAL;
+    }
+    int result = pthread_spin_destroy(&entry->host);
+    if (result == 0) {
+        entry->used = 0;
+        entry->guest = NULL;
+    }
+    registry_unlock();
+    return result;
+}
+static int TITAN_GUEST_ABI guest_pthread_spin_lock(void *object) {
+    if (!object) return EINVAL;
+    pthread_spinlock_t *host_lock = spinlock_host_ptr(object);
+    return host_lock ? pthread_spin_lock(host_lock) : EINVAL;
+}
+static int TITAN_GUEST_ABI guest_pthread_spin_trylock(void *object) {
+    if (!object) return EINVAL;
+    pthread_spinlock_t *host_lock = spinlock_host_ptr(object);
+    return host_lock ? pthread_spin_trylock(host_lock) : EINVAL;
+}
+static int TITAN_GUEST_ABI guest_pthread_spin_unlock(void *object) {
+    if (!object) return EINVAL;
+    pthread_spinlock_t *host_lock = spinlock_host_ptr(object);
+    return host_lock ? pthread_spin_unlock(host_lock) : EINVAL;
 }
 
 static int TITAN_GUEST_ABI guest_pthread_rwlock_init(void *object,
@@ -844,6 +919,11 @@ static DynLibFunction g_symbols[] = {
     PENTRY("pthread_detach",guest_pthread_detach),
     PENTRY("pthread_self",guest_pthread_self),
     PENTRY("pthread_equal",guest_pthread_equal),
+    PENTRY("pthread_spin_init",guest_pthread_spin_init),
+    PENTRY("pthread_spin_destroy",guest_pthread_spin_destroy),
+    PENTRY("pthread_spin_lock",guest_pthread_spin_lock),
+    PENTRY("pthread_spin_trylock",guest_pthread_spin_trylock),
+    PENTRY("pthread_spin_unlock",guest_pthread_spin_unlock),
     PENTRY("pthread_rwlock_init",guest_pthread_rwlock_init),
     PENTRY("pthread_rwlock_destroy",guest_pthread_rwlock_destroy),
     PENTRY("pthread_rwlock_rdlock",guest_pthread_rwlock_rdlock),
@@ -911,6 +991,7 @@ size_t titan_guest_pthread_append_symbols(DynLibFunction *out,size_t capacity,si
 void titan_guest_pthread_reset(void) {
     registry_lock();
     for(size_t i=0;i<GUEST_ATTR_MAX;i++)if(g_attrs[i].used){pthread_attr_destroy(&g_attrs[i].host);memset(&g_attrs[i],0,sizeof(g_attrs[i]));}
+    for(size_t i=0;i<GUEST_SPINLOCK_MAX;i++)if(g_spinlocks[i].used){pthread_spin_destroy(&g_spinlocks[i].host);memset(&g_spinlocks[i],0,sizeof(g_spinlocks[i]));}
     for(size_t i=0;i<GUEST_RWLOCK_MAX;i++)if(g_rwlocks[i].used){pthread_rwlock_destroy(&g_rwlocks[i].host);memset(&g_rwlocks[i],0,sizeof(g_rwlocks[i]));}
     for(size_t i=0;i<GUEST_MUTEX_ATTR_MAX;i++)if(g_mutex_attrs[i].used){pthread_mutexattr_destroy(&g_mutex_attrs[i].host);memset(&g_mutex_attrs[i],0,sizeof(g_mutex_attrs[i]));}
     for(size_t i=0;i<GUEST_MUTEX_MAX;i++)if(g_mutexes[i].used){pthread_mutex_destroy(&g_mutexes[i].host);memset(&g_mutexes[i],0,sizeof(g_mutexes[i]));}
