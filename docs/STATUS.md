@@ -4,7 +4,7 @@ Atualizado em 2026-11-29. Progresso incremental: Build 23/100 aprovada; Builds 2
 
 ## Em validação
 - Build 40/100: adicionados `uname` e `gethostname` para consultar informações do kernel/host a partir do guest; testes de estrutura retornada, nome de host e ponteiros/limites inválidos. CI pendente.
-- Build 39/100: adicionados `getifaddrs`, `freeifaddrs`, `if_nametoindex` e `if_indextoname` para enumerar interfaces e converter nomes/índices; testes da interface `lo` e argumentos nulos. CI pendente.
+
 - Build 38/100: adicionados `inet_pton` e `inet_ntop` para conversão textual IPv4/IPv6; testes de loopback, endereços inválidos e conversão reversa; CI #46319855875, #46319872509 e #46319889091 aprovados.
 - Build 37/100: adicionados `getaddrinfo`, `freeaddrinfo`, `getnameinfo` e `gai_strerror`, encaminhando resolução de nomes ao resolver do host; teste de resolução `localhost` e conversão numérica sem depender de DNS externo; CI #46319804260, #46319821286 e #46319833779 aprovados.
 - Build 36/100: adicionados `setsockopt`, `getsockopt` e `shutdown` com tradução dos FDs guest; testes de `SO_KEEPALIVE`, `TCP_NODELAY`, validação do ponteiro de tamanho e encerramento de meia conexão TCP. CI pendente.
