@@ -52,6 +52,8 @@ typedef int (TITAN_GUEST_ABI *GuestGetAddrInfo)(const char *, const char *, cons
 typedef void (TITAN_GUEST_ABI *GuestFreeAddrInfo)(struct addrinfo *);
 typedef int (TITAN_GUEST_ABI *GuestGetNameInfo)(const struct sockaddr *, socklen_t, char *, socklen_t, char *, socklen_t, int);
 typedef const char *(TITAN_GUEST_ABI *GuestGaiStrerror)(int);
+typedef int (TITAN_GUEST_ABI *GuestUname)(struct utsname *);
+typedef int (TITAN_GUEST_ABI *GuestGetHostname)(char *, size_t);
 typedef int (TITAN_GUEST_ABI *GuestGetIfAddrs)(struct ifaddrs **);
 typedef void (TITAN_GUEST_ABI *GuestFreeIfAddrs)(struct ifaddrs *);
 typedef unsigned int (TITAN_GUEST_ABI *GuestIfNameToIndex)(const char *);
@@ -118,7 +120,7 @@ int main(void) {
     size_t n=0; DynLibFunction *symbols=titan_platform_base_symbols(&n);
     if(n < 18) return 6;
     GuestOpen op=NULL; GuestRead rd=NULL; GuestWrite wr=NULL; GuestReadv rdv=NULL; GuestWritev wrv=NULL;
-    GuestClose cl=NULL; GuestPipe pipe_guest=NULL; GuestPipe2 pipe2_guest=NULL; GuestPoll poll_guest=NULL; GuestSocketpair socketpair_guest=NULL; GuestSocket socket_guest=NULL; GuestBind bind_guest=NULL; GuestConnect connect_guest=NULL; GuestSend send_guest=NULL; GuestRecv recv_guest=NULL; GuestSendto sendto_guest=NULL; GuestRecvfrom recvfrom_guest=NULL; GuestListen listen_guest=NULL; GuestAccept accept_guest=NULL; GuestAccept4 accept4_guest=NULL; GuestSocketName getsockname_guest=NULL; GuestSocketName getpeername_guest=NULL; GuestSetSockOpt setsockopt_guest=NULL; GuestGetSockOpt getsockopt_guest=NULL; GuestShutdown shutdown_guest=NULL; GuestGetAddrInfo getaddrinfo_guest=NULL; GuestFreeAddrInfo freeaddrinfo_guest=NULL; GuestGetNameInfo getnameinfo_guest=NULL; GuestGaiStrerror gai_strerror_guest=NULL; GuestGetIfAddrs getifaddrs_guest=NULL; GuestFreeIfAddrs freeifaddrs_guest=NULL; GuestIfNameToIndex if_nametoindex_guest=NULL; GuestIfIndexToName if_indextoname_guest=NULL; GuestInetPton inet_pton_guest=NULL; GuestInetNtop inet_ntop_guest=NULL; GuestFaccessat faccessat_guest=NULL; GuestReadlink readlink_guest=NULL; GuestReadlinkat readlinkat_guest=NULL; GuestSymlink symlink_guest=NULL; GuestSymlinkat symlinkat_guest=NULL; GuestFcntl fcntl_guest=NULL; GuestSeek sk=NULL; GuestAccess ac=NULL;
+    GuestClose cl=NULL; GuestPipe pipe_guest=NULL; GuestPipe2 pipe2_guest=NULL; GuestPoll poll_guest=NULL; GuestSocketpair socketpair_guest=NULL; GuestSocket socket_guest=NULL; GuestBind bind_guest=NULL; GuestConnect connect_guest=NULL; GuestSend send_guest=NULL; GuestRecv recv_guest=NULL; GuestSendto sendto_guest=NULL; GuestRecvfrom recvfrom_guest=NULL; GuestListen listen_guest=NULL; GuestAccept accept_guest=NULL; GuestAccept4 accept4_guest=NULL; GuestSocketName getsockname_guest=NULL; GuestSocketName getpeername_guest=NULL; GuestSetSockOpt setsockopt_guest=NULL; GuestGetSockOpt getsockopt_guest=NULL; GuestShutdown shutdown_guest=NULL; GuestGetAddrInfo getaddrinfo_guest=NULL; GuestFreeAddrInfo freeaddrinfo_guest=NULL; GuestGetNameInfo getnameinfo_guest=NULL; GuestGaiStrerror gai_strerror_guest=NULL; GuestUname uname_guest=NULL; GuestGetHostname gethostname_guest=NULL; GuestGetIfAddrs getifaddrs_guest=NULL; GuestFreeIfAddrs freeifaddrs_guest=NULL; GuestIfNameToIndex if_nametoindex_guest=NULL; GuestIfIndexToName if_indextoname_guest=NULL; GuestInetPton inet_pton_guest=NULL; GuestInetNtop inet_ntop_guest=NULL; GuestFaccessat faccessat_guest=NULL; GuestReadlink readlink_guest=NULL; GuestReadlinkat readlinkat_guest=NULL; GuestSymlink symlink_guest=NULL; GuestSymlinkat symlinkat_guest=NULL; GuestFcntl fcntl_guest=NULL; GuestSeek sk=NULL; GuestAccess ac=NULL;
     GuestPread pr=NULL; GuestPwrite pw=NULL; GuestDup du=NULL; GuestDup2 du2=NULL; GuestFdOp fdsync=NULL; GuestFdOp fsync_guest=NULL; GuestIsatty isatty_guest=NULL; GuestFchmod fchmod_guest=NULL; GuestChmod chmod_guest=NULL; GuestFchmodat fchmodat_guest=NULL; GuestStat stat_guest=NULL; GuestFstatat fstatat_guest=NULL; GuestFstat fstat_guest=NULL; GuestTruncate truncate_guest=NULL; GuestTruncate64 truncate64_guest=NULL; GuestFtruncate ftruncate_guest=NULL; GuestFtruncate64 ftruncate64_guest=NULL; GuestPathOp unlink_guest=NULL; GuestPathOp rmdir_guest=NULL; GuestMkdir mkdir_guest=NULL; GuestRename rename_guest=NULL; GuestMkdirat mkdirat_guest=NULL; GuestUnlinkat unlinkat_guest=NULL; GuestRenameat renameat_guest=NULL; GuestLink link_guest=NULL; GuestLinkat linkat_guest=NULL; GuestRenameat2 renameat2_guest=NULL; GuestOpendir dir_open=NULL; GuestReaddir dir_read=NULL; GuestClosedir dir_close=NULL; GuestTelldir dir_tell=NULL; GuestSeekdir dir_seek=NULL; GuestRewinddir dir_rewind=NULL;
     for(size_t i=0;i<n;i++){
         if(!strcmp(symbols[i].symbol,"open")) op=(GuestOpen)symbols[i].func;
@@ -150,6 +152,8 @@ int main(void) {
         if(!strcmp(symbols[i].symbol,"freeaddrinfo")) freeaddrinfo_guest=(GuestFreeAddrInfo)symbols[i].func;
         if(!strcmp(symbols[i].symbol,"getnameinfo")) getnameinfo_guest=(GuestGetNameInfo)symbols[i].func;
         if(!strcmp(symbols[i].symbol,"gai_strerror")) gai_strerror_guest=(GuestGaiStrerror)symbols[i].func;
+        if(!strcmp(symbols[i].symbol,"uname")) uname_guest=(GuestUname)symbols[i].func;
+        if(!strcmp(symbols[i].symbol,"gethostname")) gethostname_guest=(GuestGetHostname)symbols[i].func;
         if(!strcmp(symbols[i].symbol,"getifaddrs")) getifaddrs_guest=(GuestGetIfAddrs)symbols[i].func;
         if(!strcmp(symbols[i].symbol,"freeifaddrs")) freeifaddrs_guest=(GuestFreeIfAddrs)symbols[i].func;
         if(!strcmp(symbols[i].symbol,"if_nametoindex")) if_nametoindex_guest=(GuestIfNameToIndex)symbols[i].func;
@@ -198,7 +202,7 @@ int main(void) {
         if(!strcmp(symbols[i].symbol,"seekdir")) dir_seek=(GuestSeekdir)symbols[i].func;
         if(!strcmp(symbols[i].symbol,"rewinddir")) dir_rewind=(GuestRewinddir)symbols[i].func;
     }
-    if(!op||!rd||!wr||!rdv||!wrv||!cl||!pipe_guest||!pipe2_guest||!poll_guest||!socketpair_guest||!socket_guest||!bind_guest||!connect_guest||!send_guest||!recv_guest||!sendto_guest||!recvfrom_guest||!listen_guest||!accept_guest||!accept4_guest||!getsockname_guest||!getpeername_guest||!setsockopt_guest||!getsockopt_guest||!shutdown_guest||!getaddrinfo_guest||!freeaddrinfo_guest||!getnameinfo_guest||!gai_strerror_guest||!getifaddrs_guest||!freeifaddrs_guest||!if_nametoindex_guest||!if_indextoname_guest||!inet_pton_guest||!inet_ntop_guest||!faccessat_guest||!readlink_guest||!readlinkat_guest||!symlink_guest||!symlinkat_guest||!fcntl_guest||!sk||!ac||!pr||!pw||!du||!du2||!fdsync||!fsync_guest||!fchmod_guest||!chmod_guest||!fchmodat_guest||!stat_guest||!fstatat_guest||!fstat_guest||!truncate_guest||!truncate64_guest||!ftruncate_guest||!ftruncate64_guest||!unlink_guest||!rmdir_guest||!mkdir_guest||!rename_guest||!mkdirat_guest||!unlinkat_guest||!renameat_guest||!link_guest||!linkat_guest||!renameat2_guest||!dir_open||!dir_read||!dir_close||!dir_tell||!dir_seek||!dir_rewind) return 7;
+    if(!op||!rd||!wr||!rdv||!wrv||!cl||!pipe_guest||!pipe2_guest||!poll_guest||!socketpair_guest||!socket_guest||!bind_guest||!connect_guest||!send_guest||!recv_guest||!sendto_guest||!recvfrom_guest||!listen_guest||!accept_guest||!accept4_guest||!getsockname_guest||!getpeername_guest||!setsockopt_guest||!getsockopt_guest||!shutdown_guest||!getaddrinfo_guest||!freeaddrinfo_guest||!getnameinfo_guest||!gai_strerror_guest||!uname_guest||!gethostname_guest||!getifaddrs_guest||!freeifaddrs_guest||!if_nametoindex_guest||!if_indextoname_guest||!inet_pton_guest||!inet_ntop_guest||!faccessat_guest||!readlink_guest||!readlinkat_guest||!symlink_guest||!symlinkat_guest||!fcntl_guest||!sk||!ac||!pr||!pw||!du||!du2||!fdsync||!fsync_guest||!fchmod_guest||!chmod_guest||!fchmodat_guest||!stat_guest||!fstatat_guest||!fstat_guest||!truncate_guest||!truncate64_guest||!ftruncate_guest||!ftruncate64_guest||!unlink_guest||!rmdir_guest||!mkdir_guest||!rename_guest||!mkdirat_guest||!unlinkat_guest||!renameat_guest||!link_guest||!linkat_guest||!renameat2_guest||!dir_open||!dir_read||!dir_close||!dir_tell||!dir_seek||!dir_rewind) return 7;
     TitanAndroidStat32 guest_st;
     int fd=op("/data/save.bin",O_CREAT|O_RDWR|O_TRUNC,(mode_t)0600);
     if(fd<3||titan_guest_fs_virtual_fd_count()!=1) return 8;
@@ -423,6 +427,19 @@ int main(void) {
     if (getifaddrs_guest(NULL) != -1 || errno != EFAULT) return 267;
     errno = 0;
     if (if_nametoindex_guest(NULL) != 0 || errno != EFAULT) return 268;
+    struct utsname system_identity;
+    memset(&system_identity, 0, sizeof(system_identity));
+    if (uname_guest(&system_identity) != 0 || !system_identity.sysname[0] ||
+        !system_identity.release[0] || !system_identity.machine[0]) return 269;
+    char hostname_buffer[256] = {0};
+    if (gethostname_guest(hostname_buffer, sizeof(hostname_buffer)) != 0 ||
+        !hostname_buffer[0] ||
+        !memchr(hostname_buffer, '\0', sizeof(hostname_buffer))) return 270;
+    errno = 0;
+    if (uname_guest(NULL) != -1 || errno != EFAULT) return 271;
+    errno = 0;
+    if (gethostname_guest(NULL, sizeof(hostname_buffer)) != -1 ||
+        errno != EFAULT) return 272;
     int tcp_server = socket_guest(AF_INET, SOCK_STREAM, 0);
     if (tcp_server < 3) return 231;
     struct sockaddr_in server_address;
