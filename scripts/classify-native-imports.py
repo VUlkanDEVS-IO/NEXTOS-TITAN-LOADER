@@ -58,7 +58,7 @@ def main():
     if not a.audit_json:
         p.error("provide audit JSON or --self-test")
     try:
-        with open(a.audit_json, encoding="utf-8") as f:
+        with open(a.audit_json, encoding="utf-8-sig") as f:
             result = summarize(json.load(f), a.library)
         print(json.dumps(result, indent=2, ensure_ascii=False))
         return 0
