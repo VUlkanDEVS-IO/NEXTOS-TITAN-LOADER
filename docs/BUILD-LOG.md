@@ -8,9 +8,17 @@ Esta contagem é a sequência de etapas de engenharia combinadas com o usuário;
 - A nova implementação fixa o objeto final com `O_PATH | O_NOFOLLOW`, rejeita symlinks finais (`ELOOP`) e consulta permissões no descritor fixado com `faccessat2(..., AT_EMPTY_PATH)`.
 - Em kernels sem `O_PATH`, `AT_EMPTY_PATH` ou `SYS_faccessat2`, a função falha fechado com `EOPNOTSUPP`, em vez de voltar ao caminho vulnerável.
 - Adicionado teste para symlink final que aponta para arquivo fora da raiz do sandbox.
-- Testes host e ARMHF/QEMU estão definidos no workflow existente; aguardando execução desta revisão.
+- CI #285: compilação ARMHF e empacotamento aprovados; o teste do sandbox passou em QEMU ARMHF.
+- Build 1 encerrada com sucesso após a correção de compatibilidade com toolchains antigos; commit de correção `9cbc97a`.
 - Não significa que o filesystem Android esteja completo nem integrado ao launcher.
+
+## Build 2/100 — Filesystem: positional I/O
+
+- Adicionados exports guest-ABI `pread`, `pread64`, `pwrite` e `pwrite64`.
+- As operações usam exclusivamente o descritor host associado ao FD virtual; descritores padrão 0–2 e FDs inválidos são rejeitados.
+- Adicionados testes de escrita/leitura em offset explícito e de preservação do offset compartilhado do arquivo.
+- CI desta build pendente; ainda não há teste no R36S físico.
 
 ## Próxima build
 
-Continuar a cobertura do filesystem Android com operações de metadados/descritores e testes de compatibilidade, preservando a separação entre descritores virtuais do guest e descritores do host.
+Ampliar as operações de metadados e controle de descritores com conversões ABI explícitas e testes host/ARMHF.
