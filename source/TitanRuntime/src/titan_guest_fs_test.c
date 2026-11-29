@@ -105,6 +105,7 @@ int main(void) {
         if(!strcmp(symbols[i].symbol,"rewinddir")) dir_rewind=(GuestRewinddir)symbols[i].func;
     }
     if(!op||!rd||!wr||!cl||!faccessat_guest||!readlink_guest||!readlinkat_guest||!symlink_guest||!symlinkat_guest||!fcntl_guest||!sk||!ac||!pr||!pw||!du||!du2||!fdsync||!fchmod_guest||!chmod_guest||!stat_guest||!fstat_guest||!truncate_guest||!truncate64_guest||!ftruncate_guest||!ftruncate64_guest||!unlink_guest||!rmdir_guest||!mkdir_guest||!rename_guest||!dir_open||!dir_read||!dir_close||!dir_tell||!dir_seek||!dir_rewind) return 7;
+    TitanAndroidStat32 guest_st;
     int fd=op("/data/save.bin",O_CREAT|O_RDWR|O_TRUNC,(mode_t)0600);
     if(fd<3||titan_guest_fs_virtual_fd_count()!=1) return 8;
     if(fchmod_guest(fd,0600)!=0) return 32;
@@ -143,7 +144,6 @@ int main(void) {
     if (!(fcntl_guest(cloexec_copy, F_GETFD) & FD_CLOEXEC)) return 79;
     if (cl(cloexec_copy) != 0 || titan_guest_fs_virtual_fd_count() != 1) return 80;
 #endif
-    TitanAndroidStat32 guest_st;
     memset(&guest_st,0xA5,sizeof(guest_st));
     if(fstat_guest(fd,&guest_st)!=0 || guest_st.st_size!=0 || (guest_st.st_mode & 0777)!=0600) return 35;
     if(stat_guest("/data/save.bin",&guest_st)!=0 || guest_st.st_size!=0 || (guest_st.st_mode & 0777)!=0600) return 36;
