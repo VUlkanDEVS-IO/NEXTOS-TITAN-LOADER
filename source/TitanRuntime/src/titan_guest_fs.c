@@ -757,6 +757,16 @@ static int TITAN_GUEST_ABI guest_access(const char *path, int mode) {
     return result;
 }
 
+
+/* Guest faccessat accepts only AT_FDCWD: host directory descriptors are
+ * never exposed through the guest ABI. Paths still resolve beneath sandbox. */
+static int TITAN_GUEST_ABI guest_faccessat(int dirfd, const char *path,
+                                             int mode, int flags) {
+    if (dirfd != AT_FDCWD) { errno = EBADF; return -1; }
+    if (flags != 0) { errno = EINVAL; return -1; }
+    return guest_access(path, mode);
+}
+
 static int TITAN_GUEST_ABI guest_rename(const char *old_path, const char *new_path) {
     char old_leaf[PATH_MAX], new_leaf[PATH_MAX];
     int old_parent, new_parent, result, saved_errno;
@@ -811,7 +821,8 @@ size_t titan_guest_fs_append_symbols(DynLibFunction *symbols, size_t capacity,
         { (char *)"rmdir", (uintptr_t)&guest_rmdir },
         { (char *)"mkdir", (uintptr_t)&guest_mkdir },
         { (char *)"rename", (uintptr_t)&guest_rename },
-        { (char *)"access", (uintptr_t)&guest_access }
+        { (char *)"access", (uintptr_t)&guest_access },
+        { (char *)"faccessat", (uintptr_t)&guest_faccessat }
     };
     size_t count = sizeof(entries) / sizeof(entries[0]);
     if (!symbols || offset > capacity || count > capacity - offset) return 0;
