@@ -61,6 +61,10 @@ static uint32_t g_next_thread_id = 1;
 static TlsValue *g_tls_values;
 static _Thread_local uint32_t g_current_guest_id;
 
+/* Forward declarations for wrappers whose helpers are defined below. */
+static AttrEntry *attr_entry(const void *guest, int create);
+static int guest_host_thread(uint32_t guest_id, pthread_t *host_thread);
+
 static void registry_lock(void) {
     while (atomic_flag_test_and_set_explicit(&g_registry_lock, memory_order_acquire)) {}
 }
