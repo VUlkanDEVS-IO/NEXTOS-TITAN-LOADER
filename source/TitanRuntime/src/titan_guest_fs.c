@@ -20,6 +20,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
+#include <sys/mman.h>
 #include <sys/file.h>
 #include <sys/ioctl.h>
 #include <sys/inotify.h>
@@ -327,6 +328,18 @@ static int TITAN_GUEST_ABI guest_timerfd_gettime(int fd,
     close(host_fd);
     errno = saved_errno;
     return result;
+}
+
+static int TITAN_GUEST_ABI guest_memfd_create(const char *name,
+                                                     unsigned int flags) {
+    int host_fd;
+    if (flags & ~(MFD_CLOEXEC | MFD_ALLOW_SEALING)) {
+        errno = EINVAL;
+        return -1;
+    }
+    host_fd = memfd_create(name, flags);
+    if (host_fd < 0) return -1;
+    return allocate_guest_fd(host_fd);
 }
 
 static int TITAN_GUEST_ABI guest_eventfd(unsigned int initial_value,
@@ -886,10 +899,12 @@ static ssize_t TITAN_GUEST_ABI guest_pwrite(int fd, const void *buffer,
  * and duplication are exposed; host descriptor numbers never cross the ABI. */
 static int TITAN_GUEST_ABI guest_fcntl(int fd, int command, ...) {
     int argument = 0;
-    if (command == F_SETFL || command == F_SETFD ||
-        command == F_DUPFD
+    if (command == F_SETFL || command == F_SETFD || command == F_DUPFD
 #ifdef F_DUPFD_CLOEXEC
         || command == F_DUPFD_CLOEXEC
+#endif
+#ifdef F_ADD_SEALS
+        || command == F_ADD_SEALS
 #endif
        ) {
         va_list ap;
@@ -902,8 +917,16 @@ static int TITAN_GUEST_ABI guest_fcntl(int fd, int command, ...) {
     int host_fd = (fd >= 0 && fd <= 2) ? fd : guest_host_fd_locked(fd);
     if (host_fd < 0) { fd_unlock(); errno = EBADF; return -1; }
     int result = -1;
-    if (command == F_GETFL || command == F_GETFD) {
+    if (command == F_GETFL || command == F_GETFD
+#ifdef F_GET_SEALS
+        || command == F_GET_SEALS
+#endif
+       ) {
         result = fcntl(host_fd, command);
+#ifdef F_ADD_SEALS
+    } else if (command == F_ADD_SEALS) {
+        result = fcntl(host_fd, command, argument);
+#endif
     } else if (command == F_SETFL) {
         int current = fcntl(host_fd, F_GETFL);
         if (current >= 0) {
@@ -1704,6 +1727,7 @@ size_t titan_guest_fs_append_symbols(DynLibFunction *symbols, size_t capacity,
         { (char *)"timerfd_create", (uintptr_t)&guest_timerfd_create },
         { (char *)"timerfd_settime", (uintptr_t)&guest_timerfd_settime },
         { (char *)"timerfd_gettime", (uintptr_t)&guest_timerfd_gettime },
+        { (char *)"memfd_create", (uintptr_t)&guest_memfd_create },
         { (char *)"eventfd", (uintptr_t)&guest_eventfd },
         { (char *)"eventfd2", (uintptr_t)&guest_eventfd },
         { (char *)"socket", (uintptr_t)&guest_socket },
