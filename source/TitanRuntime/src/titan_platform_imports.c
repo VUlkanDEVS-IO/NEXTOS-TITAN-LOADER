@@ -419,5 +419,5 @@ const char *titan_platform_imports_status(void) {
            "ARM EABI memory helpers, bounded C++ destructor registration, "
            "checked memory/string fortify, time/random, scalar libm, Android "
            "log write/print and errno. Filesystem/FD, pthread, dlopen/dlsym, "
-           "Android assets/windows, Bionic TLS and EGL/GLES remain unresolved.;
+           "Android assets/windows, Bionic TLS and EGL/GLES remain unresolved.";
 }
