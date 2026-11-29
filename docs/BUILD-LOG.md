@@ -52,8 +52,16 @@ Esta contagem é a sequência de etapas de engenharia combinadas com o usuário;
 - Cada stream mantém entrada convertida própria; handles incluem geração para rejeitar uso após `closedir` e evitar reutilização acidental de tokens.
 - Limite explícito de 32 streams simultâneos; `EMFILE` ao esgotar slots. Shutdown fecha streams ainda abertos.
 - Testes cobrem enumeração, EOF sem erro, nomes e record length, diretório raiz, traversal, symlink final, handles inválidos e stale.
+- CI #46308981627: todos os passos concluídos com sucesso, incluindo autoteste host/JNI, compilação ARMHF, montagem do pacote e upload do artefato; não testado no R36S físico.
+
+## Build 7/100 — Filesystem: navegação de diretórios
+
+- Adicionados exports `rewinddir`, `telldir` e `seekdir` usando os tokens virtuais da Build 6; nenhum `DIR*` host é exposto ao guest.
+- Cada chamada valida índice e geração do handle sob lock; handles inválidos ou fechados retornam `EBADF` (`telldir` retorna `-1`, funções `void` deixam `errno`).
+- `rewinddir` limpa a entrada convertida armazenada para evitar dados antigos após reposicionamento.
+- Testes verificam cookie inicial, avanço, rewind, repetição da primeira entrada, seek para cookie salvo e rejeição de handles stale.
 - CI pendente; não testado no R36S físico.
 
 ## Próxima build
 
-Aguardar CI da Build 6; após aprovação, implementar operações de diretório por FD e navegação (`rewinddir`, `telldir`, `seekdir`) somente após definir compatibilidade ABI.
+Após CI da Build 7, revisar os testes e avançar para operações `*at` e gerenciamento de diretórios com descritores virtuais.
