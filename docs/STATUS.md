@@ -1,9 +1,9 @@
 # Estado do projeto
 
-Atualizado em 2026-11-29. Progresso incremental: Build 18/100 aprovada; Build 19/100 em validação.
+Atualizado em 2026-11-29. Progresso incremental: Build 18/100 aprovada; Build 19/100 em validação (correção de capacidade da tabela de símbolos incluída).
 
 ## Em validação
-- Build 19/100: adicionados `mkdirat`, `unlinkat` e `renameat`, limitados a `AT_FDCWD` e caminhos resolvidos dentro do sandbox. `unlinkat` aceita apenas flags zero ou `AT_REMOVEDIR`. Testes de operações, flags, dirfd e traversal. CI pendente.
+- Build 19/100: adicionados `mkdirat`, `unlinkat` e `renameat`, limitados a `AT_FDCWD` e caminhos resolvidos dentro do sandbox. `unlinkat` aceita apenas flags zero ou `AT_REMOVEDIR`. Testes de operações, flags, dirfd e traversal. A primeira rodada encontrou limite na tabela global de símbolos; capacidade ampliada de 192 para 256 para preservar também os exports pthread. CI da correção pendente.
 
 ## Concluído nesta etapa
 - Build 18/100: adicionados `fstatat` e `fstatat64` com ABI `TitanAndroidStat32`; aceita apenas `AT_FDCWD` e flags zero ou `AT_SYMLINK_NOFOLLOW`. Mantém rejeição de symlink final (`ELOOP`) para impedir escape do sandbox; CI #46317170736 aprovado.
