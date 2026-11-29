@@ -105,7 +105,7 @@ int main(void) {
     int cloexec_copy = fcntl_guest(fd, F_DUPFD_CLOEXEC, fd + 7);
     if (cloexec_copy < fd + 7 || titan_guest_fs_virtual_fd_count() != 2) return 78;
     if (!(fcntl_guest(cloexec_copy, F_GETFD) & FD_CLOEXEC)) return 79;
-    if (cl(cloexec_copy) != 0 || titan_guest_fs_virtual_fd_count() != 2) return 80;
+    if (cl(cloexec_copy) != 0 || titan_guest_fs_virtual_fd_count() != 1) return 80;
 #endif
     TitanAndroidStat32 guest_st;
     memset(&guest_st,0xA5,sizeof(guest_st));
