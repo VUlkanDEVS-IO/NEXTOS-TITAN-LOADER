@@ -55,5 +55,3 @@ index aa64aad..023159a 100644
  DynLibFunction *so_snapshot_symbols(int *out_count);
  void so_execute_init_array(void);
  uintptr_t so_find_addr(const char *symbol);
-
-[executed on device: SnyX-PC (cde0589c-0418-41c7-a0c5-371e66fb4eb6)]
