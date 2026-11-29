@@ -3,6 +3,7 @@
 Atualizado em 2026-11-29. Progresso incremental: Build 23/100 aprovada; Builds 24 e 25/100 aprovadas; Builds 26, 27 e 28/100 aprovadas; Builds 29 e 30/100 aprovadas; Build 31/100 aprovada; Build 32/100 em validação.
 
 ## Em validação
+- Build 48/100: adicionados `inotify_init`, `inotify_init1`, `inotify_add_watch` e `inotify_rm_watch`; o caminho guest é resolvido dentro do sandbox e o objeto final é fixado por FD antes de criar o watch. Testes de evento `IN_CREATE`, `IN_DONT_FOLLOW`, FDs e caminhos inválidos, e flags. CI pendente.
 - Build 47/100: adicionados `timerfd_create`, `timerfd_settime` e `timerfd_gettime` com FDs virtuais; testes de flags, timer one-shot, leitura de expirações e argumentos inválidos. CI pendente.
 - Build 46/100: adicionados `epoll_create`, `epoll_create1`, `epoll_ctl` e `epoll_wait` para FDs guest; testes de prontidão de pipe, transporte do campo `data`, `EPOLL_CLOEXEC`, remoção do registro e entradas inválidas. CI pendente.
 - Build 45/100: adicionados `eventfd` e `eventfd2` com descritores virtuais; testes de contador, `EFD_NONBLOCK`, `EFD_CLOEXEC`, semântica `EFD_SEMAPHORE` e flags inválidas. CI pendente.
