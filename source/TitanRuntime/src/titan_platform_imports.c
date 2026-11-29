@@ -207,8 +207,6 @@ static void TITAN_GUEST_ABI guest_cxa_finalize(void *dso) {
     }
 }
 
-#if 0 /* include already provided above */
-#endif
 static int TITAN_GUEST_ABI guest_android_log_write(int priority,
                                                     const char *tag,
                                                     const char *message) {
