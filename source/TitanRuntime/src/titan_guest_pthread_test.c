@@ -56,6 +56,12 @@ typedef int (TITAN_GUEST_ABI *CondAttrSetPsharedFn)(void *, int);
 typedef int (TITAN_GUEST_ABI *CondAttrGetPsharedFn)(const void *, int *);
 typedef int (TITAN_GUEST_ABI *SpinInitFn)(void *, int);
 typedef int (TITAN_GUEST_ABI *SpinOpFn)(void *);
+typedef int (TITAN_GUEST_ABI *BarrierAttrInitFn)(void *);
+typedef int (TITAN_GUEST_ABI *BarrierAttrDestroyFn)(void *);
+typedef int (TITAN_GUEST_ABI *BarrierAttrSetPsharedFn)(void *, int);
+typedef int (TITAN_GUEST_ABI *BarrierAttrGetPsharedFn)(const void *, int *);
+typedef int (TITAN_GUEST_ABI *BarrierInitFn)(void *, const void *, unsigned);
+typedef int (TITAN_GUEST_ABI *BarrierOpFn)(void *);
 typedef int (TITAN_GUEST_ABI *RwlockInitFn)(void *, const void *);
 typedef int (TITAN_GUEST_ABI *RwlockOpFn)(void *);
 typedef int (TITAN_GUEST_ABI *RwlockTimedFn)(void *, const struct timespec *);
@@ -106,17 +112,23 @@ static CondAttrSetPsharedFn condattr_setpshared_fn;
 static CondAttrGetPsharedFn condattr_getpshared_fn;
 static SpinInitFn spin_init_fn;
 static SpinOpFn spin_destroy_fn, spin_lock_fn, spin_trylock_fn, spin_unlock_fn;
+static BarrierAttrInitFn barrierattr_init_fn;
+static BarrierAttrDestroyFn barrierattr_destroy_fn;
+static BarrierAttrSetPsharedFn barrierattr_setpshared_fn;
+static BarrierAttrGetPsharedFn barrierattr_getpshared_fn;
+static BarrierInitFn barrier_init_fn;
+static BarrierOpFn barrier_destroy_fn, barrier_wait_fn;
 static RwlockInitFn rwlock_init_fn;
 static RwlockOpFn rwlock_destroy_fn, rwlock_rdlock_fn, rwlock_wrlock_fn;
 static RwlockOpFn rwlock_tryrdlock_fn, rwlock_trywrlock_fn, rwlock_unlock_fn;
 static RwlockTimedFn rwlock_timedrdlock_fn, rwlock_timedwrlock_fn;
 static unsigned char guest_mutex[64],guest_cond[64],guest_once[64],guest_rwlock[128],guest_monotonic_cond[64],guest_cond_bad_attr[64];
 static unsigned char guest_recursive_mutex[64], guest_errorcheck_mutex[64], guest_invalid_attr_mutex[64];
-static unsigned char guest_spinlock[64];
+static unsigned char guest_spinlock[64], guest_barrier[64], guest_bad_barrier[64];
 static atomic_int ready,once_count,destructor_count;
 static atomic_int name_ready,name_release;
 static atomic_int detached_started,detached_release,detached_completed;
-static atomic_int rwlock_writer_acquired, spin_worker_acquired;
+static atomic_int rwlock_writer_acquired, spin_worker_acquired, barrier_worker_passed;
 static uint32_t tls_key, tls_delete_key;
 static void TITAN_GUEST_ABI tls_destructor(void *p){if(p==(void *)(uintptr_t)0x1234)atomic_fetch_add(&destructor_count,1);}
 static void TITAN_GUEST_ABI once_callback(void){atomic_fetch_add(&once_count,1);}
@@ -137,6 +149,14 @@ static void *TITAN_GUEST_ABI named_worker(void *unused) {
     atomic_store(&name_ready, 1);
     while (!atomic_load(&name_release)) sched_yield();
     return (void *)(uintptr_t)0x66;
+}
+static void *TITAN_GUEST_ABI barrier_worker(void *unused) {
+    (void)unused;
+    int result = barrier_wait_fn(guest_barrier);
+    if (result != 0 && result != PTHREAD_BARRIER_SERIAL_THREAD)
+        return (void *)1;
+    atomic_store(&barrier_worker_passed, 1);
+    return (void *)(uintptr_t)0xAA;
 }
 static void *TITAN_GUEST_ABI spinlock_worker(void *unused) {
     (void)unused;
@@ -211,6 +231,13 @@ int main(void){
     FIND("pthread_spin_lock",spin_lock_fn,SpinOpFn);
     FIND("pthread_spin_trylock",spin_trylock_fn,SpinOpFn);
     FIND("pthread_spin_unlock",spin_unlock_fn,SpinOpFn);
+    FIND("pthread_barrierattr_init",barrierattr_init_fn,BarrierAttrInitFn);
+    FIND("pthread_barrierattr_destroy",barrierattr_destroy_fn,BarrierAttrDestroyFn);
+    FIND("pthread_barrierattr_setpshared",barrierattr_setpshared_fn,BarrierAttrSetPsharedFn);
+    FIND("pthread_barrierattr_getpshared",barrierattr_getpshared_fn,BarrierAttrGetPsharedFn);
+    FIND("pthread_barrier_init",barrier_init_fn,BarrierInitFn);
+    FIND("pthread_barrier_destroy",barrier_destroy_fn,BarrierOpFn);
+    FIND("pthread_barrier_wait",barrier_wait_fn,BarrierOpFn);
     FIND("pthread_rwlock_init",rwlock_init_fn,RwlockInitFn);
     FIND("pthread_rwlock_destroy",rwlock_destroy_fn,RwlockOpFn);
     FIND("pthread_rwlock_rdlock",rwlock_rdlock_fn,RwlockOpFn);
@@ -220,7 +247,7 @@ int main(void){
     FIND("pthread_rwlock_timedrdlock",rwlock_timedrdlock_fn,RwlockTimedFn);
     FIND("pthread_rwlock_timedwrlock",rwlock_timedwrlock_fn,RwlockTimedFn);
     FIND("pthread_rwlock_unlock",rwlock_unlock_fn,RwlockOpFn);
-    if(!minit_fn||!mdestroy_fn||!mlock_fn||!munlock_fn||!mtimedlock_fn||!cinit_fn||!csignal_fn||!cdestroy_fn||!cwait_fn||!ctimedwait_fn||!create_fn||!join_fn||!once_fn||!key_create_fn||!setspecific_fn||!getspecific_fn||!key_delete_fn||!self_fn||!setname_fn||!getname_fn||!getschedparam_fn||!setschedparam_fn||!setschedprio_fn||!sched_yield_fn||!spin_init_fn||!spin_destroy_fn||!spin_lock_fn||!spin_trylock_fn||!spin_unlock_fn||!attr_init_fn||!attr_destroy_fn||!attr_setdetachstate_fn||!attr_getdetachstate_fn||!attr_setstacksize_fn||!attr_getstacksize_fn||!attr_setguardsize_fn||!attr_getguardsize_fn||!attr_setschedpolicy_fn||!attr_getschedpolicy_fn||!attr_setschedparam_fn||!attr_getschedparam_fn||!attr_setinheritsched_fn||!attr_getinheritsched_fn||!mutexattr_init_fn||!mutexattr_destroy_fn||!mutexattr_settype_fn||!mutexattr_gettype_fn||!mutexattr_setpshared_fn||!mutexattr_getpshared_fn||!condattr_init_fn||!condattr_destroy_fn||!condattr_setclock_fn||!condattr_getclock_fn||!condattr_setpshared_fn||!condattr_getpshared_fn||!rwlock_init_fn||!rwlock_destroy_fn||!rwlock_rdlock_fn||!rwlock_wrlock_fn||!rwlock_tryrdlock_fn||!rwlock_trywrlock_fn||!rwlock_timedrdlock_fn||!rwlock_timedwrlock_fn||!rwlock_unlock_fn)return 1;
+    if(!minit_fn||!mdestroy_fn||!mlock_fn||!munlock_fn||!mtimedlock_fn||!cinit_fn||!csignal_fn||!cdestroy_fn||!cwait_fn||!ctimedwait_fn||!create_fn||!join_fn||!once_fn||!key_create_fn||!setspecific_fn||!getspecific_fn||!key_delete_fn||!self_fn||!setname_fn||!getname_fn||!getschedparam_fn||!setschedparam_fn||!setschedprio_fn||!sched_yield_fn||!spin_init_fn||!spin_destroy_fn||!spin_lock_fn||!spin_trylock_fn||!spin_unlock_fn||!barrierattr_init_fn||!barrierattr_destroy_fn||!barrierattr_setpshared_fn||!barrierattr_getpshared_fn||!barrier_init_fn||!barrier_destroy_fn||!barrier_wait_fn||!attr_init_fn||!attr_destroy_fn||!attr_setdetachstate_fn||!attr_getdetachstate_fn||!attr_setstacksize_fn||!attr_getstacksize_fn||!attr_setguardsize_fn||!attr_getguardsize_fn||!attr_setschedpolicy_fn||!attr_getschedpolicy_fn||!attr_setschedparam_fn||!attr_getschedparam_fn||!attr_setinheritsched_fn||!attr_getinheritsched_fn||!mutexattr_init_fn||!mutexattr_destroy_fn||!mutexattr_settype_fn||!mutexattr_gettype_fn||!mutexattr_setpshared_fn||!mutexattr_getpshared_fn||!condattr_init_fn||!condattr_destroy_fn||!condattr_setclock_fn||!condattr_getclock_fn||!condattr_setpshared_fn||!condattr_getpshared_fn||!rwlock_init_fn||!rwlock_destroy_fn||!rwlock_rdlock_fn||!rwlock_wrlock_fn||!rwlock_tryrdlock_fn||!rwlock_trywrlock_fn||!rwlock_timedrdlock_fn||!rwlock_timedwrlock_fn||!rwlock_unlock_fn)return 1;
     if(minit_fn(guest_mutex,NULL)||cinit_fn(guest_cond,NULL))return 2;
     if(mlock_fn(guest_mutex))return 3;
     struct timespec deadline; if(clock_gettime(CLOCK_REALTIME,&deadline)!=0)return 14;
@@ -459,6 +486,48 @@ int main(void){
         spin_trylock_fn(NULL) != EINVAL ||
         spin_unlock_fn(NULL) != EINVAL ||
         spin_destroy_fn(NULL) != EINVAL) return 141;
+
+    unsigned char guest_barrier_attr[64] = {0};
+    int barrier_pshared = -1;
+    if (barrierattr_init_fn(NULL) != EINVAL) return 142;
+    if (barrierattr_init_fn(guest_barrier_attr) != 0 ||
+        barrierattr_init_fn(guest_barrier_attr) != EBUSY) return 143;
+    if (barrierattr_getpshared_fn(guest_barrier_attr, &barrier_pshared) != 0 ||
+        barrier_pshared != PTHREAD_PROCESS_PRIVATE) return 144;
+    if (barrierattr_setpshared_fn(guest_barrier_attr,
+                                  PTHREAD_PROCESS_SHARED) != ENOTSUP)
+        return 145;
+    if (barrierattr_setpshared_fn(guest_barrier_attr, -1) != EINVAL ||
+        barrierattr_setpshared_fn(guest_barrier_attr,
+                                  PTHREAD_PROCESS_PRIVATE) != 0)
+        return 146;
+    if (barrierattr_getpshared_fn(guest_barrier_attr, NULL) != EINVAL)
+        return 147;
+    if (barrier_init_fn(NULL, guest_barrier_attr, 2) != EINVAL ||
+        barrier_init_fn(guest_barrier, guest_barrier_attr, 0) != EINVAL)
+        return 148;
+    if (barrier_init_fn(guest_barrier, (const void *)0x1234, 2) != EINVAL)
+        return 149;
+    if (barrier_init_fn(guest_barrier, guest_barrier_attr, 2) != 0 ||
+        barrier_init_fn(guest_barrier, guest_barrier_attr, 2) != EBUSY)
+        return 150;
+    uint32_t barrier_tid = 0;
+    if (create_fn(&barrier_tid, NULL, barrier_worker, NULL) != 0 ||
+        !barrier_tid) return 151;
+    int barrier_main_result = barrier_wait_fn(guest_barrier);
+    if (barrier_main_result != 0 &&
+        barrier_main_result != PTHREAD_BARRIER_SERIAL_THREAD) return 152;
+    void *barrier_worker_result = NULL;
+    if (join_fn(barrier_tid, &barrier_worker_result) != 0 ||
+        barrier_worker_result != (void *)(uintptr_t)0xAA ||
+        !atomic_load(&barrier_worker_passed)) return 153;
+    if (barrier_destroy_fn(guest_barrier) != 0 ||
+        barrier_destroy_fn(guest_barrier) != EINVAL) return 154;
+    if (barrier_wait_fn(guest_barrier) != EINVAL ||
+        barrier_wait_fn(NULL) != EINVAL ||
+        barrier_destroy_fn(NULL) != EINVAL) return 155;
+    if (barrierattr_destroy_fn(guest_barrier_attr) != 0 ||
+        barrierattr_destroy_fn(guest_barrier_attr) != EINVAL) return 156;
 
     if (rwlock_init_fn(NULL, NULL) != EINVAL) return 65;
     if (rwlock_init_fn(guest_rwlock, guest_mutex) != ENOTSUP) return 66;
