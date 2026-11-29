@@ -472,6 +472,18 @@ static int TITAN_GUEST_ABI guest_inotify_rm_watch(int fd, int watch_descriptor) 
     return result;
 }
 
+static int TITAN_GUEST_ABI guest_mlock(const void *address, size_t length) {
+    return mlock(address, length);
+}
+static int TITAN_GUEST_ABI guest_munlock(const void *address, size_t length) {
+    return munlock(address, length);
+}
+static int TITAN_GUEST_ABI guest_mincore(void *address, size_t length,
+                                         unsigned char *vector) {
+    if (!vector && length != 0) { errno = EFAULT; return -1; }
+    return mincore(address, length, vector);
+}
+
 static void *TITAN_GUEST_ABI guest_mremap(void *old_address,
         size_t old_size, size_t new_size, int flags, ...) {
     int allowed = MREMAP_MAYMOVE | MREMAP_FIXED;
@@ -1837,6 +1849,9 @@ size_t titan_guest_fs_append_symbols(DynLibFunction *symbols, size_t capacity,
         { (char *)"uname", (uintptr_t)&guest_uname },
         { (char *)"gethostname", (uintptr_t)&guest_gethostname },
         { (char *)"mremap", (uintptr_t)&guest_mremap },
+        { (char *)"mlock", (uintptr_t)&guest_mlock },
+        { (char *)"munlock", (uintptr_t)&guest_munlock },
+        { (char *)"mincore", (uintptr_t)&guest_mincore },
         { (char *)"mmap", (uintptr_t)&guest_mmap },
         { (char *)"mmap64", (uintptr_t)&guest_mmap64 },
         { (char *)"mmap2", (uintptr_t)&guest_mmap2 },
