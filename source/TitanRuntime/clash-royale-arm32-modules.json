@@ -540,5 +540,31 @@
       "device_test": "not_tested",
       "ci_run": 211
     }
+  },
+  "jni_strings": {
+    "status": "modified_utf8_string_object_and_newstringutf_getstringutflength_getstringutfchars_host_armhf_qemu_ci_validation_pending",
+    "functions": [
+      "NewStringUTF",
+      "GetStringUTFLength",
+      "GetStringUTFChars",
+      "ReleaseStringUTFChars"
+    ],
+    "behavior": [
+      "JNI modified UTF-8 byte sequences are validated on input",
+      "string storage is immutable and owned by the opaque JNI object",
+      "GetStringUTFChars returns object-owned bytes with isCopy=false",
+      "local/global references use the existing object reference accounting"
+    ],
+    "limitations": [
+      "NewString (UTF-16) and GetStringChars are not implemented",
+      "no Java String object backed by ART",
+      "no UTF-16 conversion, Java method invocation, class loading, exceptions or callbacks",
+      "this is not a complete JNI implementation"
+    ],
+    "validation": {
+      "host_test": "pending",
+      "armhf_qemu_test": "pending",
+      "device_test": "not_tested"
+    }
   }
 }
