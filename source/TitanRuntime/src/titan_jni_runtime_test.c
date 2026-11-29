@@ -1,4 +1,5 @@
 #include "titan_jni_runtime.h"
+#include "titan_abi_bridge.h"
 #include <stdio.h>
 #include <pthread.h>
 #include <stdint.h>
