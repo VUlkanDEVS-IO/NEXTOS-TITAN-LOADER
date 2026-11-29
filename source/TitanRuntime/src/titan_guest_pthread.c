@@ -1045,6 +1045,14 @@ static int TITAN_GUEST_ABI guest_pthread_getcpuclockid(uint32_t guest_id,
     return pthread_getcpuclockid(host_thread, clock_id);
 }
 
+static int TITAN_GUEST_ABI guest_pthread_kill(uint32_t guest_id,
+        int signal_number) {
+    pthread_t host_thread;
+    int rc = guest_host_thread(guest_id, &host_thread);
+    if (rc != 0) return rc;
+    return pthread_kill(host_thread, signal_number);
+}
+
 static int TITAN_GUEST_ABI guest_pthread_cancel(uint32_t guest_id) {
     pthread_t host_thread;
     int rc = guest_host_thread(guest_id, &host_thread);
@@ -1404,6 +1412,7 @@ static DynLibFunction g_symbols[] = {
     PENTRY("pthread_self",guest_pthread_self),
     PENTRY("pthread_equal",guest_pthread_equal),
     PENTRY("pthread_getcpuclockid",guest_pthread_getcpuclockid),
+    PENTRY("pthread_kill",guest_pthread_kill),
     PENTRY("pthread_cancel",guest_pthread_cancel),
     PENTRY("pthread_testcancel",guest_pthread_testcancel),
     PENTRY("pthread_setcancelstate",guest_pthread_setcancelstate),
