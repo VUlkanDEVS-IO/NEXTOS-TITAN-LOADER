@@ -30,6 +30,7 @@ static ThreadEntry g_threads[GUEST_THREAD_MAX];
 static TlsEntry g_tls[GUEST_TLS_MAX];
 static atomic_flag g_registry_lock = ATOMIC_FLAG_INIT;
 static uint32_t g_next_thread_id = 1;
+static _Thread_local uint32_t g_current_guest_id;
 
 static void registry_lock(void) {
     while (atomic_flag_test_and_set_explicit(&g_registry_lock, memory_order_acquire)) {}
@@ -79,8 +80,14 @@ static void *host_thread_start(void *opaque) {
     StartContext *ctx=(StartContext *)opaque;
     void *(TITAN_GUEST_ABI *fn)(void *)=ctx->start;
     void *arg=ctx->argument;
+    uint32_t id=ctx->id;
+    g_current_guest_id=id;
     free(ctx);
-    return fn(arg);
+    void *result=fn(arg);
+    registry_lock();
+    for(size_t i=0;i<GUEST_THREAD_MAX;i++)if(g_threads[i].used&&g_threads[i].id==id&&g_threads[i].detached){g_threads[i].used=0;break;}
+    registry_unlock();
+    return result;
 }
 static int TITAN_GUEST_ABI guest_pthread_create(uint32_t *thread_out,
     const void *attr, void *(TITAN_GUEST_ABI *start)(void *), void *arg) {
@@ -120,9 +127,11 @@ static int TITAN_GUEST_ABI guest_pthread_detach(uint32_t id) {
     registry_unlock(); return rc;
 }
 static uint32_t TITAN_GUEST_ABI guest_pthread_self(void) {
+    if(g_current_guest_id)return g_current_guest_id;
     pthread_t self=pthread_self(); uint32_t id=0;
     registry_lock();
     for(size_t i=0;i<GUEST_THREAD_MAX;i++)if(g_threads[i].used&&pthread_equal(g_threads[i].host,self)){id=g_threads[i].id;break;}
+    if(!id){id=g_next_thread_id++;if(!id)id=g_next_thread_id++;g_current_guest_id=id;}
     registry_unlock(); return id;
 }
 static int TITAN_GUEST_ABI guest_pthread_equal(uint32_t a,uint32_t b){return a==b;}
