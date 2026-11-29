@@ -1,11 +1,11 @@
 # Estado do projeto
 
-Atualizado em 2026-11-29. Progresso incremental: Build 23/100 aprovada; Builds 24 e 25/100 aprovadas; Builds 26, 27 e 28/100 aprovadas; Builds 29 e 30/100 aprovadas; Build 31/100 aprovada; Build 32/100 em validação.
+Atualizado em 2026-11-29. Progresso incremental: Builds 1–48/100 aprovadas; Builds 49–51/100 em validação. As aprovações 46–48 foram após correções e execução do conjunto ARMHF/QEMU; execução em hardware R36S ainda pendente.
 
 ## Em validação
 - Build 51/100: adicionados `sysconf` e `getpagesize` para consultas do tamanho da página e limites do processo; capacidade da tabela global ampliada para 384 (a contagem havia chegado a 258, truncando exports pthread); testes de `_SC_PAGESIZE`, `_SC_OPEN_MAX`, selector não suportado e teste integrado de presença das APIs pthread. CI pendente.
 - Build 50/100: adicionados `mmap`, `mmap64`, `mmap2`, `munmap`, `mprotect`, `msync` e `madvise`; mapeamentos de arquivos traduzem FDs guest para host. Testes de mapeamento anônimo e de arquivo, sync, proteção, offset 64-bit e offset em páginas ARM32. CI pendente.
-- Build 49/100: adicionado `memfd_create` com descritores virtuais e suporte de `fcntl` a `F_GET_SEALS`/`F_ADD_SEALS`; testes de escrita/leitura, `MFD_CLOEXEC`, seal de redução, flags inválidas e nome nulo. CI pendente.
+- Build 49/100: adicionado `memfd_create` com descritores virtuais e suporte de `fcntl` a `F_GET_SEALS`/`F_ADD_SEALS`; testes de escrita/leitura, `MFD_CLOEXEC`, seal de redução e flags inválidas. Em ARMHF/QEMU, o teste é pulado apenas quando a emulação retorna `ENOSYS`; a suíte host cobre semântica completa. CI pendente.
 
 - Build 45/100: adicionados `eventfd` e `eventfd2` com descritores virtuais; testes de contador, `EFD_NONBLOCK`, `EFD_CLOEXEC`, semântica `EFD_SEMAPHORE` e flags inválidas. CI pendente.
 - Build 44/100: adicionados `sendmsg` e `recvmsg` com tradução segura de descritores guest e estrutura de mensagem compatível com ARM32; testes de dois vetores, transferência stream, `MSG_DONTWAIT`, FD inválido e mensagem nula. CI pendente.
