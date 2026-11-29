@@ -1,11 +1,12 @@
 # Estado do projeto
 
-Atualizado em 2026-11-29. Progresso incremental: Build 15/100 aprovada; Build 16/100 em validação.
+Atualizado em 2026-11-29. Progresso incremental: Build 16/100 aprovada; Build 17/100 em validação.
 
 ## Em validação
-- Build 16/100: export `chmod` para alterar permissões por caminho; o destino final é aberto com `O_NOFOLLOW` antes de aplicar `fchmod`, mantendo a operação dentro do sandbox e rejeitando symlinks finais. Máscara de modo validada e testes de permissões, traversal, symlink e argumento inválido. CI pendente.
+- Build 17/100: export `fchmodat` restrito a `AT_FDCWD` e flags zero; reutiliza `chmod` sandboxed, preservando rejeição de traversal e symlink final. Testes para sucesso, dirfd inválido, flags não suportadas, traversal e symlink. CI pendente.
 
 ## Concluído nesta etapa
+- Build 16/100: adicionado `chmod` para alterar permissões por caminho; o destino final é aberto com `O_NOFOLLOW` antes de aplicar `fchmod`, mantendo a operação dentro do sandbox e rejeitando symlinks finais. Máscara de modo validada e testes de permissões, traversal, symlink e argumento inválido; CI #46314304044 aprovado.
 - Build 1/100: `access()` agora abre o objeto final com `O_PATH|O_NOFOLLOW`, rejeita symlink final e usa `faccessat2(AT_EMPTY_PATH)` para verificar o descritor fixado, evitando seguir um link trocado após a validação. Em kernels sem suporte a essa interface, falha fechado com `EOPNOTSUPP`.
 - Build 1/100: autoteste do filesystem cobre symlink final apontando para fora do sandbox; CI #285 aprovado, incluindo teste ARMHF/QEMU.
 - Build 2/100: adicionados `pread/pread64/pwrite/pwrite64` com FD virtual isolado e testes para leitura/escrita posicional sem alterar o offset compartilhado; execuções de CI concluídas com sucesso.
