@@ -30,7 +30,8 @@ struct TitanJObjectRef {
 
 static struct TitanJNINativeInterface g_jni_table;
 static struct TitanJNIInvokeInterface g_vm_table;
-static TitanJNIEnv g_env_handle;
+static _Thread_local TitanJNIEnv g_env_handle;
+static _Thread_local int g_thread_attached;
 static TitanJavaVM g_vm_handle;
 static int g_initialized;
 
@@ -178,12 +179,17 @@ static int32_t TITAN_GUEST_ABI vm_destroy(TitanJavaVM *vm) {
 static int32_t TITAN_GUEST_ABI vm_attach(TitanJavaVM *vm, void **out_env, void *args) {
     (void)args;
     if (!valid_vm(vm) || !out_env) return TITAN_JNI_ERR;
+    g_env_handle = &g_jni_table;
+    g_thread_attached = 1;
     *out_env = &g_env_handle;
     return TITAN_JNI_OK;
 }
 
 static int32_t TITAN_GUEST_ABI vm_detach(TitanJavaVM *vm) {
-    return valid_vm(vm) ? TITAN_JNI_OK : TITAN_JNI_ERR;
+    if (!valid_vm(vm) || !g_thread_attached) return TITAN_JNI_ERR;
+    g_thread_attached = 0;
+    g_env_handle = NULL;
+    return TITAN_JNI_OK;
 }
 
 static int32_t TITAN_GUEST_ABI vm_get_env(TitanJavaVM *vm, void **out_env, int32_t version) {
@@ -191,6 +197,7 @@ static int32_t TITAN_GUEST_ABI vm_get_env(TitanJavaVM *vm, void **out_env, int32
     if (version != 0x00010001 && version != 0x00010002 &&
         version != 0x00010004 && version != TITAN_JNI_VERSION_1_6)
         return TITAN_JNI_EVERSION;
+    if (!g_thread_attached || g_env_handle != &g_jni_table) return -2;
     *out_env = &g_env_handle;
     return TITAN_JNI_OK;
 }
@@ -227,6 +234,7 @@ int titan_jni_runtime_init(void) {
 #undef SET_VM_SLOT
 
     g_env_handle = &g_jni_table;
+    g_thread_attached = 1; /* The thread creating the VM is attached. */
     g_vm_handle = &g_vm_table;
     g_initialized = 1;
     return 0;
@@ -237,7 +245,8 @@ TitanJavaVM *titan_jni_runtime_vm(void) {
 }
 
 TitanJNIEnv *titan_jni_runtime_env(void) {
-    return g_initialized ? &g_env_handle : NULL;
+    return g_initialized && g_thread_attached && g_env_handle == &g_jni_table
+        ? &g_env_handle : NULL;
 }
 
 TitanJByteArray titan_jni_runtime_new_byte_array(int32_t length) {
