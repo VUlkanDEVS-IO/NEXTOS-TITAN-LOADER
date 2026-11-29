@@ -1,12 +1,13 @@
 # Estado do projeto
 
-Atualizado em 2026-11-29. Progresso incremental: Build 23/100 aprovada; Builds 24 e 25/100 aprovadas; Builds 26, 27, 28 e 29/100 em validação.
+Atualizado em 2026-11-29. Progresso incremental: Build 23/100 aprovada; Builds 24 e 25/100 aprovadas; Builds 26, 27 e 28/100 aprovadas; Builds 29 e 30/100 em validação.
 
 ## Em validação
-- Build 29/100: implementados `pipe` e `pipe2` com alocação atômica dos dois FDs virtuais; testes de transferência de dados, `O_NONBLOCK`, `O_CLOEXEC`, flags inválidas e ponteiro nulo. CI pendente.
-- Build 28/100: `fsync` e `fdatasync` agora encaminham stdin/stdout/stderr ao descritor host correspondente, preservando os resultados nativos do sistema; testes garantem que FDs padrão não sejam confundidos com `EBADF`. CI pendente.
-- Build 27/100: `pread` e `pwrite` agora encaminham stdin/stdout/stderr ao host, preservando a semântica nativa do kernel; testes de I/O posicional sem efeitos com comprimento zero. CI pendente.
-- Build 26/100: `dup`, `dup2` e `lseek` agora aceitam stdin/stdout/stderr como origem, mantendo destinos duplicados no espaço virtual; testes de duplicação e comportamento `lseek` sem tratar pipe/terminal como FD inválido. CI pendente.
+- Build 30/100: adicionada `poll` com tradução dos FDs virtuais para o host, duplicação temporária dos descritores válidos para proteger contra fechamento concorrente e retorno `POLLNVAL` para FDs guest inválidos; testes de leitura pronta, FD inválido, FD ignorado e ponteiro nulo. CI pendente.
+- Build 29/100: implementados `pipe` e `pipe2` com alocação atômica dos dois FDs virtuais; testes de transferência de dados, `O_NONBLOCK`, `O_CLOEXEC`, flags inválidas e ponteiro nulo. CI da implementação #46319147013 e documentação #46319172403 aprovados; CI de testes #46319164180 pendente.
+- Build 28/100: `fsync` e `fdatasync` agora encaminham stdin/stdout/stderr ao descritor host correspondente, preservando os resultados nativos do sistema; testes garantem que FDs padrão não sejam confundidos com `EBADF`; CI #46319068108, #46319078891 e #46319105201 aprovados.
+- Build 27/100: `pread` e `pwrite` agora encaminham stdin/stdout/stderr ao host, preservando a semântica nativa do kernel; testes de I/O posicional sem efeitos com comprimento zero; CI #46319043959, #46319054808 e #46319105201 aprovados.
+- Build 26/100: `dup`, `dup2` e `lseek` agora aceitam stdin/stdout/stderr como origem, mantendo destinos duplicados no espaço virtual; testes de duplicação e comportamento `lseek` sem tratar pipe/terminal como FD inválido; CI #46319002455, #46319012971 e #46319021479 aprovados.
 - Build 25/100: `fstat` agora aceita stdin/stdout/stderr além dos descritores virtuais; teste de metadados do stdout. CI #46318935786, #46318944339 e #46318958461 aprovados.
 - Build 24/100: ampliado `fcntl` para aceitar stdin/stdout/stderr diretamente, preservando duplicação para o espaço de FDs virtuais; testes de `F_GETFL`, `F_GETFD` e `F_DUPFD` no stdout. CI #46318867932, #46318887664 e #46318896756 aprovados.
 
