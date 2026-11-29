@@ -5,24 +5,47 @@ import collections
 import json
 import sys
 
-PREFIXES = [
+PREFIX_RULES = [
     ("jni", ("JNI_", "Java_")),
     ("android-asset/native", ("AAsset", "ANative", "AConfiguration", "ALooper", "ASensor")),
     ("egl/gles", ("egl", "gl", "EGL", "GLES")),
     ("android-log", ("__android_log_",)),
-    ("pthread/synchronization", ("pthread_", "sem_", "pthread_once")),
+    ("sentry-sdk", ("sentry_",)),
+    ("zstd-tracing", ("ZSTD_trace_",)),
     ("dynamic-loader", ("dl",)),
+    ("pthread/synchronization", ("pthread_", "sem_")),
+    ("aeabi/compiler-runtime", ("__aeabi_", "__emutls_")),
     ("c++-abi", ("_Z", "__cxa", "__gxx", "_Unwind_", "typeinfo")),
-    ("aeabi/compiler-runtime", ("__aeabi_",)),
+    ("network", ("socket", "connect", "send", "recv", "getaddrinfo", "gethostby",
+                 "inet_", "htons", "ntohs", "bind", "accept", "listen",
+                 "freeaddrinfo", "getpeername", "getsockname", "getsockopt",
+                 "setsockopt", "shutdown", "freeifaddrs", "getifaddrs")),
+    ("time", ("clock_", "gettimeofday", "nanosleep", "time", "gmtime", "localtime")),
+    ("math", ("sin", "cos", "tan", "sqrt", "pow", "exp", "log", "floor",
+              "ceil", "atan", "acos", "asin", "fabs", "fma", "fmax", "fmin",
+              "fmod", "hypot", "ldexp", "lround", "round")),
     ("libc-memory/string", ("mem", "str", "wcs")),
-    ("math", ("sin", "cos", "tan", "sqrt", "pow", "exp", "log", "floor", "ceil", "atan")),
-    ("network", ("socket", "connect", "send", "recv", "getaddrinfo", "gethostby", "inet_", "htons", "ntohs")),
-    ("time", ("clock_", "gettimeofday", "nanosleep", "time")),
-    ("file/io", ("open", "close", "read", "write", "stat", "fopen", "fread", "fwrite", "ioctl")),
+    ("memory-allocation", ("malloc", "calloc", "realloc", "free", "posix_memalign")),
+    ("stdio", ("fclose", "fflush", "ferror", "fgets", "fileno", "fprintf",
+               "fputc", "fputs", "pclose", "popen", "putchar", "sscanf",
+               "vfprintf", "stderr", "__sF", "__fwrite_chk")),
+    ("filesystem", ("access", "fchmod", "fchown", "fstat", "fsync", "ftruncate",
+                    "getcwd", "lseek", "lstat", "mkdir", "remove", "rename",
+                    "rmdir", "unlink", "utimes")),
+    ("vm-memory-mapping", ("mmap", "munmap", "mremap", "madvise", "mlock")),
+    ("event-polling", ("epoll_", "eventfd", "poll", "pipe")),
+    ("locale", ("setlocale", "newlocale", "freelocale", "strftime")),
+    ("process-system", ("abort", "exit", "getauxval", "geteuid", "getpid", "gettid",
+                        "getenv", "pause", "sched_", "sigfillset", "sysconf",
+                        "setjmp", "longjmp", "rand", "srand", "difftime")),
+    ("android-runtime-fortify", ("__errno", "__open_2", "__read_chk", "__register_atfork",
+                                 "__stack_chk", "__system_property_", "__vsnprintf_chk",
+                                 "__vsprintf_chk", "__memcpy_chk", "__memmove_chk",
+                                 "__memset_chk", "__str")),
 ]
 
 def classify(symbol):
-    for category, prefixes in PREFIXES:
+    for category, prefixes in PREFIX_RULES:
         if symbol.startswith(prefixes):
             return category
     return "other-review-required"
@@ -43,6 +66,7 @@ def self_test():
     assert classify("eglCreateContext") == "egl/gles"
     assert classify("pthread_mutex_lock") == "pthread/synchronization"
     assert classify("__aeabi_memcpy") == "aeabi/compiler-runtime"
+    assert classify("sentry_capture_event") == "sentry-sdk"
     assert classify("mystery_supercell_api") == "other-review-required"
     print("Native import classifier self-test: PASS")
 
