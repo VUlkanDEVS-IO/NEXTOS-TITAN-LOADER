@@ -264,5 +264,29 @@
       "libscid_sdk.so": 1
     },
     "note": "Static symbol-name matching only. The 274 not exported by sibling APK libraries may be Android/Bionic/system imports; this does not classify them as missing. No ELF code was loaded."
+  },
+  "constructor_deferred_load_plan": {
+    "status": "implemented_as_opt_in_loader_api_not_yet_device_tested",
+    "api": "titan_native_loader_init_clash_royale",
+    "order": [
+      "libc++_shared.so",
+      "libfmod.so",
+      "libfmodstudio.so",
+      "libsentry.so",
+      "libsentry-android.so",
+      "libscid_sdk.so",
+      "libg.so"
+    ],
+    "constructors_run": false,
+    "jni_onload_called": false,
+    "reason": "Resolve internal providers in dependency order and stop on any unresolved import before executing guest initialization code.",
+    "internal_imports_for_libg": {
+      "libc++_shared.so": 143,
+      "libfmod.so": 29,
+      "libfmodstudio.so": 27,
+      "libsentry.so": 25,
+      "libscid_sdk.so": 1
+    },
+    "unresolved_external_platform_imports_must_be_supplied_by_base_symbols": true
   }
 }
