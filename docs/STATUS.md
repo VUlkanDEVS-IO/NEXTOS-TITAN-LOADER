@@ -1,13 +1,14 @@
 # Estado do projeto
 
-Atualizado em 2026-11-29. Progresso incremental: Build 4/100 (CI pendente).
+Atualizado em 2026-11-29. Progresso incremental: Build 5/100 (CI pendente).
 
 ## Concluído nesta etapa
 - Build 1/100: `access()` agora abre o objeto final com `O_PATH|O_NOFOLLOW`, rejeita symlink final e usa `faccessat2(AT_EMPTY_PATH)` para verificar o descritor fixado, evitando seguir um link trocado após a validação. Em kernels sem suporte a essa interface, falha fechado com `EOPNOTSUPP`.
 - Build 1/100: autoteste do filesystem cobre symlink final apontando para fora do sandbox; CI #285 aprovado, incluindo teste ARMHF/QEMU.
 - Build 2/100: adicionados `pread/pread64/pwrite/pwrite64` com FD virtual isolado e testes para leitura/escrita posicional sem alterar o offset compartilhado; execuções de CI concluídas com sucesso.
 - Build 3/100: adicionados `dup/dup2` restritos à tabela de FDs virtuais; testes verificam compartilhamento de offset, substituição segura e fechamento independente; três execuções de CI aprovadas.
-- Build 4/100: adicionados `fdatasync/fchmod` restritos a FDs virtuais, com validação de máscara de permissões e testes de descritor inválido; CI pendente.
+- Build 4/100: adicionados `fdatasync/fchmod` restritos a FDs virtuais, com validação de máscara de permissões e testes de descritor inválido; quatro execuções de CI aprovadas.
+- Build 5/100: adicionada estrutura explícita `TitanAndroidStat32` baseada no ABI Bionic ARM32 e exports `stat/stat64/lstat/lstat64/fstat/fstat64`; testes de conversão, sandbox, symlink e FD inválido; CI pendente.
 - Tela de seleção com cards para Clash Royale e Brawl Stars.
 - Tela de importação que detecta arquivos `.apk`, `.xapk` e `.apkm` em `./imports/`, associados pelo nome do arquivo (`clash`/`royale` e `brawl`/`stars`).
 - Diagnóstico somente leitura para detectar interfaces de rede Wi-Fi `wlan*`/`wl*`.
