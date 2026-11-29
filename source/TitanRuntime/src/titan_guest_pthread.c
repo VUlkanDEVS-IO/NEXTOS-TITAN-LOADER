@@ -167,6 +167,11 @@ static int TITAN_GUEST_ABI guest_mutex_unlock(void *obj) {
     registry_lock(); MutexEntry *e=mutex_entry(obj,0); registry_unlock();
     return e?pthread_mutex_unlock(&e->host):EINVAL;
 }
+static int TITAN_GUEST_ABI guest_mutex_timedlock(void *obj,const struct timespec *deadline) {
+    if(!obj||!deadline)return EINVAL;
+    registry_lock(); MutexEntry *e=mutex_entry(obj,1); registry_unlock();
+    return e?pthread_mutex_timedlock(&e->host,deadline):ENOMEM;
+}
 static int TITAN_GUEST_ABI guest_cond_init(void *obj,const void *attr) {
     if(!obj||attr)return attr?ENOTSUP:EINVAL;
     registry_lock(); CondEntry *e=cond_entry(obj,1); registry_unlock(); return e?0:ENOMEM;
@@ -303,6 +308,7 @@ static DynLibFunction g_symbols[] = {
     PENTRY("pthread_mutex_lock",guest_mutex_lock),
     PENTRY("pthread_mutex_trylock",guest_mutex_trylock),
     PENTRY("pthread_mutex_unlock",guest_mutex_unlock),
+    PENTRY("pthread_mutex_timedlock",guest_mutex_timedlock),
     PENTRY("pthread_cond_init",guest_cond_init),
     PENTRY("pthread_cond_destroy",guest_cond_destroy),
     PENTRY("pthread_cond_wait",guest_cond_wait),
