@@ -4,7 +4,7 @@
 
 `titan_platform_imports.c` exposes a guest AAPCS symbol table. Each exported function has an explicit `TITAN_GUEST_ABI` entrypoint and calls the normal ARMHF host libc/libm internally.
 
-Current supported subset:
+Current supported subset (105 exported symbol-table entries at this revision):
 
 - libc memory/string: `memchr`, `memcmp`, `memcpy`, `memmove`, `memset`, common string comparison/search/copy functions, `wmemchr`
 - allocation: `malloc`, `calloc`, `realloc`, `free`, `posix_memalign`
