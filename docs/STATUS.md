@@ -1,9 +1,10 @@
 # Estado do projeto
 
-Atualizado em 2026-11-29. Progresso incremental: Build 23/100 aprovada; Build 24/100 em validação.
+Atualizado em 2026-11-29. Progresso incremental: Build 23/100 aprovada; Builds 24 e 25/100 em validação.
 
 ## Em validação
-- Build 24/100: ampliado `fcntl` para aceitar stdin/stdout/stderr diretamente, preservando duplicação para o espaço de FDs virtuais; testes de `F_GETFL`, `F_GETFD` e `F_DUPFD` no stdout. CI pendente.
+- Build 25/100: `fstat` agora aceita stdin/stdout/stderr além dos descritores virtuais; teste de metadados do stdout. CI pendente.
+- Build 24/100: ampliado `fcntl` para aceitar stdin/stdout/stderr diretamente, preservando duplicação para o espaço de FDs virtuais; testes de `F_GETFL`, `F_GETFD` e `F_DUPFD` no stdout. CI de implementação #46318867932 aprovado; CI de teste corrigido e documentação pendentes.
 
 ## Concluído nesta etapa
 - Build 23/100: adicionada a função `isatty` para descritores padrão e virtuais; testes para arquivo regular (`ENOTTY`) e descritor inválido (`EBADF`); CI #46318698984, #46318713324 e #46318724795 aprovados.
