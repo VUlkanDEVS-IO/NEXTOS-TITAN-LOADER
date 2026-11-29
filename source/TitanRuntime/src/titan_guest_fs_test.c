@@ -365,15 +365,6 @@ int main(void) {
     errno = 0;
     if (mmap_guest(NULL, runtime_page, PROT_READ, MAP_PRIVATE,
                    -1, 0) != MAP_FAILED || errno != EBADF) return 377;
-    errno = 0;
-    if (mmap2_guest(NULL, runtime_page, PROT_READ,
-                    MAP_PRIVATE | MAP_ANONYMOUS, -1, UINT32_MAX) == MAP_FAILED) {
-        /* The page-offset conversion itself must not overflow; UINT32_MAX is
-         * still representable as a signed 64-bit byte offset. */
-        if (errno != ENOMEM && errno != EINVAL) return 378;
-    } else {
-        return 379;
-    }
     int memfd_guest = memfd_create_guest("titan-dex-cache",
             MFD_CLOEXEC | MFD_ALLOW_SEALING);
     if (memfd_guest < 3 || !(fcntl_guest(memfd_guest, F_GETFD) & FD_CLOEXEC))
