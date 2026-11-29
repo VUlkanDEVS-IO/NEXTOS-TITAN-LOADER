@@ -4,7 +4,7 @@
 
 `titan_platform_imports.c` exposes a guest AAPCS symbol table. Each exported function has an explicit `TITAN_GUEST_ABI` entrypoint and calls the normal ARMHF host libc/libm internally.
 
-Current supported subset (145 exported symbol-table entries at this revision):
+Current supported subset (147 exported symbol-table entries at this revision):
 
 - libc memory/string: `memchr`, `memcmp`, `memcpy`, `memmove`, `memset`, common string comparison/search/copy functions, `wmemchr`
 - allocation: `malloc`, `calloc`, `realloc`, `free`, `posix_memalign`
@@ -28,8 +28,8 @@ These are not safe to forward by name alone:
 
 - remaining filesystem/descriptor APIs (`stat`, `fstat`, directory enumeration, `openat`, cwd, mmap, poll/select and sockets): the first sandboxed subset exists, but these APIs still need Android structure translation and virtual-FD integration
 
-- advanced pthread APIs: a first opaque-object/host-pthread bridge now exists for mutexes, conditions (including timed waits), create/join/detach/self/equal, once and TLS keys; non-NULL attributes, cancellation/cleanup, robust/priority protocols and full Bionic object semantics remain incomplete
-- `dlopen`, `dlsym`, `dlclose`, `dlerror`: a limited guest dispatcher is implemented. It accepts only already-mapped Titan modules and built-in libc/libm/libdl/liblog namespaces; `dlsym` currently uses the process-global Titan symbol table, and `dlclose` does not unmap modules. `dladdr` and `dl_unwind_find_exidx` remain unresolved. The host dynamic linker is never asked to load guest ARM softfp modules
+- advanced pthread APIs: a first opaque-object/host-pthread bridge now exists for mutexes (including timed lock), conditions (including timed waits), create/join/detach/self/equal, once and TLS keys; non-NULL attributes, cancellation/cleanup, robust/priority protocols and full Bionic object semantics remain incomplete
+- `dlopen`, `dlsym`, `dlclose`, `dlerror`: a limited guest dispatcher is implemented. It accepts only already-mapped Titan modules and built-in libc/libm/libdl/liblog namespaces; `dlsym` currently uses the process-global Titan symbol table, and `dlclose` does not unmap modules. `dladdr` and `dl_unwind_find_exidx` now have a first module-aware implementation; `dl_unwind_find_exidx` locates the ARM EXIDX table but does not perform the actual stack unwind. The host dynamic linker is never asked to load guest ARM softfp modules
 - `AAsset*`, `ANativeWindow_*`: require JNI object conversion, Android asset-manager semantics and a real window/surface backend
 - EGL/GLES: require a verified guest-compatible EGL/GLES implementation and surface lifecycle; do not alias arbitrary host symbols
 - remaining Bionic fortify, system properties, TLS and process-control APIs: exact Android ABI/semantics still need implementation; `__cxa_thread_atexit_impl`, `__stack_chk_guard`, `__register_atfork`, and `__system_property_get` are not implemented
@@ -98,3 +98,12 @@ The host and ARMHF/QEMU self-test checks symbol registration, guest callback PCS
 
 
 TLS storage now tracks each guest thread's value wrapper in a runtime-owned list. Replacing a thread-specific value releases the previous wrapper without incorrectly invoking its destructor (matching POSIX semantics); deleting a key clears and frees tracked wrappers without calling guest destructors. The self-test covers replacement and deletion behavior. The runtime reset operation still requires the host to have quiesced and joined guest threads before teardown.
+
+
+## Libdl and ARM EHABI — first metadata slice
+
+The guest import table now exposes `dladdr` and `dl_unwind_find_exidx`. The loader records each module's mapped load range and the export-symbol range captured after that module is loaded. `dladdr` identifies the containing loaded module, returns its soname and mapping base, and selects the nearest preceding exported symbol when one is available.
+
+For ARM EHABI, the ELF reader recognizes `PT_ARM_EXIDX` (0x70000001), validates its entry size/alignment/file bounds, verifies that the table is contained in a readable `PT_LOAD` segment, and records its address and entry count. `dl_unwind_find_exidx` returns that table and its count for a PC inside the module. The count is the number of 8-byte EXIDX entries, matching Bionic's ARM linker contract. This is table discovery only: it does not decode PREL31 entries, interpret unwind opcodes, or execute a full unwinder. Bionic's public ARM libdl wrapper forwards this lookup to the dynamic linker ([AOSP libdl source](https://android.googlesource.com/platform/bionic/+/refs/heads/android14-security-release/libdl/libdl.cpp)).
+
+The synthetic provider test creates ELF fixtures with a PT_ARM_EXIDX segment and checks module lookup, symbol metadata, guest `dladdr` dispatch, and EXIDX pointer/count through both direct APIs and guest-PCS imports. Host and ARMHF/QEMU CI pass. The test does not load the official Clash Royale ELF files and has not been run on the R36S itself. Per-handle `dlsym` visibility, reference-counted `dlclose`, and a complete EHABI unwinder remain future work.
