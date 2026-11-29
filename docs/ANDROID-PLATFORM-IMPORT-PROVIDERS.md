@@ -9,11 +9,10 @@ Current supported subset:
 - libc memory/string: `memchr`, `memcmp`, `memcpy`, `memmove`, `memset`, common string comparison/search/copy functions, `wmemchr`
 - allocation: `malloc`, `calloc`, `realloc`, `free`, `posix_memalign`
 - ARM EABI compiler helpers: `__aeabi_memclr*`, `__aeabi_memcpy*`, `__aeabi_memmove*`, and `__aeabi_memset` with the correct EABI argument order
-- Bionic fortify subset: checked memory/string operations, checked `read`, and two-argument `__open_2`; overflow aborts instead of being reported as success
+- Bionic fortify subset: checked memory/string operations; overflow aborts instead of being reported as success
 - stack protector failure path: `__stack_chk_fail`; `__stack_chk_guard` remains unresolved until a non-predictable guest canary can be provisioned
 - C++ process-wide destructor registration: `__cxa_atexit` and `__cxa_finalize`, using guest-PCS callbacks and a bounded, synchronized registry
 - conversions: `atoi`, `atof`, `atoll`, `strtod`, `strtof`, `strtol`, `strtoll`, `strtoul`
-- basic host-backed I/O: `read`, `write`, `close`, `access`, `unlink`, `rename`, `rmdir`, `getcwd`
 - time/random/process basics: `time`, `difftime`, `rand`, `srand`, `getpid`
 - scalar libm: the implemented double and float math wrappers listed in the source symbol table, including `pow`, `sqrt`, `sinf`, `cosf`, `fmaf`, and `sincosf`
 - Android logging: `__android_log_write` and `__android_log_print`, routed to stderr with Android priority labels
@@ -24,6 +23,8 @@ The loader convenience entrypoint `titan_native_loader_init_clash_royale_platfor
 ## Deliberately not implemented
 
 These are not safe to forward by name alone:
+
+- filesystem and descriptor I/O (`open`, `read`, `write`, `close`, `stat`, directory calls): direct host forwarding was deliberately removed. A sandboxed Android path mapper and guest-FD table must be implemented first
 
 - pthread APIs: Bionic and host pthread object layouts/TLS and callback PCS must be reconciled first
 - `dlopen`, `dlsym`, `dlclose`: the host dynamic linker must never load guest ARM softfp modules as if they were host libraries; route through Titan's guest module registry
@@ -40,11 +41,12 @@ CI compiles and runs the provider self-test on the host and as ARMHF under QEMU.
 
 ## Next implementation order
 
-1. Add checked-memory/fortify routines and exact ARM EABI helper implementations where needed.
-2. Add a guest dynamic-loader registry so `dlsym` resolves only known Titan guest modules and never host dlopen.
-3. Implement pthread only after defining guest thread/TLS and callback trampolines.
-4. Connect Android assets and native window calls to a real JNI/surface bridge.
-5. Add EGL/GLES only after the R36S GPU driver and surface path are measured on device.
+1. Finish checked-memory/fortify routines and exact ARM EABI helper implementations where needed.
+2. Build a sandboxed guest-FD and path layer before enabling file or socket descriptors.
+3. Add a guest dynamic-loader registry so `dlsym` resolves only known Titan guest modules and never host dlopen.
+4. Implement pthread only after defining guest thread/TLS and callback trampolines.
+5. Connect Android assets and native window calls to a real JNI/surface bridge.
+6. Add EGL/GLES only after the R36S GPU driver and surface path are measured on device.
 
 ## Additional official-XAPK import classification
 
