@@ -305,6 +305,71 @@ static ssize_t TITAN_GUEST_ABI guest_pwrite(int fd, const void *buffer,
     return result;
 }
 
+/* Limited fcntl surface for virtual descriptors. Only file-status flags
+ * and duplication are exposed; host descriptor numbers never cross the ABI. */
+static int TITAN_GUEST_ABI guest_fcntl(int fd, int command, ...) {
+    int argument = 0;
+    if (command == F_SETFL || command == F_DUPFD) {
+        va_list ap;
+        va_start(ap, command);
+        argument = va_arg(ap, int);
+        va_end(ap);
+    }
+    fd_lock();
+    int host_fd = guest_host_fd_locked(fd);
+    if (host_fd < 0) { fd_unlock(); errno = EBADF; return -1; }
+    int result = -1;
+    if (command == F_GETFL) {
+        result = fcntl(host_fd, F_GETFL);
+    } else if (command == F_SETFL) {
+        int current = fcntl(host_fd, F_GETFL);
+        if (current >= 0) {
+            int mutable_flags = 0;
+#ifdef O_APPEND
+            mutable_flags |= O_APPEND;
+#endif
+#ifdef O_NONBLOCK
+            mutable_flags |= O_NONBLOCK;
+#endif
+#ifdef O_ASYNC
+            mutable_flags |= O_ASYNC;
+#endif
+#ifdef O_DIRECT
+            mutable_flags |= O_DIRECT;
+#endif
+            if (argument & ~mutable_flags) {
+                errno = EINVAL;
+            } else {
+                result = fcntl(host_fd, F_SETFL,
+                               (current & ~mutable_flags) | (argument & mutable_flags));
+            }
+        }
+    } else if (command == F_DUPFD) {
+        int minimum = argument < TITAN_GUEST_FD_BASE ? TITAN_GUEST_FD_BASE : argument;
+        if (minimum >= TITAN_GUEST_FD_BASE + TITAN_GUEST_FD_CAPACITY) {
+            errno = EINVAL;
+        } else {
+            int copy = dup(host_fd);
+            if (copy >= 0) {
+                int first = minimum - TITAN_GUEST_FD_BASE;
+                for (int i = first; i < TITAN_GUEST_FD_CAPACITY; ++i) {
+                    if (g_guest_fds[i] < 0) {
+                        g_guest_fds[i] = copy;
+                        result = TITAN_GUEST_FD_BASE + i;
+                        copy = -1;
+                        break;
+                    }
+                }
+                if (copy >= 0) { close(copy); errno = EMFILE; }
+            }
+        }
+    } else {
+        errno = EINVAL;
+    }
+    fd_unlock();
+    return result;
+}
+
 static int TITAN_GUEST_ABI guest_fsync(int fd) {
     int result;
     fd_lock();
@@ -669,6 +734,7 @@ size_t titan_guest_fs_append_symbols(DynLibFunction *symbols, size_t capacity,
         { (char *)"read", (uintptr_t)&guest_read },
         { (char *)"write", (uintptr_t)&guest_write },
         { (char *)"close", (uintptr_t)&guest_close },
+        { (char *)"fcntl", (uintptr_t)&guest_fcntl },
         { (char *)"dup", (uintptr_t)&guest_dup },
         { (char *)"dup2", (uintptr_t)&guest_dup2 },
         { (char *)"lseek", (uintptr_t)&guest_lseek },
