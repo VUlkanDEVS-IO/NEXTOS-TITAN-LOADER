@@ -99,6 +99,17 @@ static AttrEntry *attr_entry(const void *guest, int create) {
     return free_entry;
 }
 
+/* Return a stable pointer into the static table, then release the registry
+ * lock before any operation that may block on the rwlock itself. */
+static pthread_rwlock_t *rwlock_host_ptr(const void *object) {
+    pthread_rwlock_t *host_lock = NULL;
+    registry_lock();
+    RwlockEntry *entry = rwlock_entry(object, 0);
+    if (entry) host_lock = &entry->host;
+    registry_unlock();
+    return host_lock;
+}
+
 static int TITAN_GUEST_ABI guest_pthread_rwlock_init(void *object,
         const void *attribute) {
     if (!object) return EINVAL;
@@ -130,61 +141,40 @@ static int TITAN_GUEST_ABI guest_pthread_rwlock_destroy(void *object) {
 }
 static int TITAN_GUEST_ABI guest_pthread_rwlock_rdlock(void *object) {
     if (!object) return EINVAL;
-    registry_lock();
-    RwlockEntry *entry = rwlock_entry(object, 0);
-    int result = entry ? pthread_rwlock_rdlock(&entry->host) : EINVAL;
-    registry_unlock();
-    return result;
+    pthread_rwlock_t *host_lock = rwlock_host_ptr(object);
+    return host_lock ? pthread_rwlock_rdlock(host_lock) : EINVAL;
 }
 static int TITAN_GUEST_ABI guest_pthread_rwlock_wrlock(void *object) {
     if (!object) return EINVAL;
-    registry_lock();
-    RwlockEntry *entry = rwlock_entry(object, 0);
-    int result = entry ? pthread_rwlock_wrlock(&entry->host) : EINVAL;
-    registry_unlock();
-    return result;
+    pthread_rwlock_t *host_lock = rwlock_host_ptr(object);
+    return host_lock ? pthread_rwlock_wrlock(host_lock) : EINVAL;
 }
 static int TITAN_GUEST_ABI guest_pthread_rwlock_tryrdlock(void *object) {
     if (!object) return EINVAL;
-    registry_lock();
-    RwlockEntry *entry = rwlock_entry(object, 0);
-    int result = entry ? pthread_rwlock_tryrdlock(&entry->host) : EINVAL;
-    registry_unlock();
-    return result;
+    pthread_rwlock_t *host_lock = rwlock_host_ptr(object);
+    return host_lock ? pthread_rwlock_tryrdlock(host_lock) : EINVAL;
 }
 static int TITAN_GUEST_ABI guest_pthread_rwlock_trywrlock(void *object) {
     if (!object) return EINVAL;
-    registry_lock();
-    RwlockEntry *entry = rwlock_entry(object, 0);
-    int result = entry ? pthread_rwlock_trywrlock(&entry->host) : EINVAL;
-    registry_unlock();
-    return result;
+    pthread_rwlock_t *host_lock = rwlock_host_ptr(object);
+    return host_lock ? pthread_rwlock_trywrlock(host_lock) : EINVAL;
 }
 static int TITAN_GUEST_ABI guest_pthread_rwlock_timedrdlock(void *object,
         const struct timespec *deadline) {
     if (!object || !deadline) return EINVAL;
-    registry_lock();
-    RwlockEntry *entry = rwlock_entry(object, 0);
-    int result = entry ? pthread_rwlock_timedrdlock(&entry->host, deadline) : EINVAL;
-    registry_unlock();
-    return result;
+    pthread_rwlock_t *host_lock = rwlock_host_ptr(object);
+    return host_lock ? pthread_rwlock_timedrdlock(host_lock, deadline) : EINVAL;
 }
 static int TITAN_GUEST_ABI guest_pthread_rwlock_timedwrlock(void *object,
         const struct timespec *deadline) {
     if (!object || !deadline) return EINVAL;
-    registry_lock();
-    RwlockEntry *entry = rwlock_entry(object, 0);
-    int result = entry ? pthread_rwlock_timedwrlock(&entry->host, deadline) : EINVAL;
-    registry_unlock();
-    return result;
+    pthread_rwlock_t *host_lock = rwlock_host_ptr(object);
+    return host_lock ? pthread_rwlock_timedwrlock(host_lock, deadline) : EINVAL;
 }
 static int TITAN_GUEST_ABI guest_pthread_rwlock_unlock(void *object) {
     if (!object) return EINVAL;
-    registry_lock();
-    RwlockEntry *entry = rwlock_entry(object, 0);
-    int result = entry ? pthread_rwlock_unlock(&entry->host) : EINVAL;
-    registry_unlock();
-    return result;
+    pthread_rwlock_t *host_lock = rwlock_host_ptr(object);
+    return host_lock ? pthread_rwlock_unlock(host_lock) : EINVAL;
 }
 
 static int TITAN_GUEST_ABI guest_pthread_attr_init(void *object) {
