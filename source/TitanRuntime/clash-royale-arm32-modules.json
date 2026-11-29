@@ -1,0 +1,55 @@
+{
+  "format": 1,
+  "package": "com.supercell.clashroyale",
+  "version": "160402017",
+  "abi_split": "config.armeabi_v7a.apk",
+  "abi": "armeabi-v7a",
+  "elf": {
+    "class": "ELF32",
+    "endianness": "little",
+    "type": "ET_DYN",
+    "machine": "EM_ARM",
+    "machine_id": 40,
+    "e_flags": "0x05000200",
+    "eabi": "EABI5",
+    "float_abi": "soft"
+  },
+  "dex": {
+    "files": ["classes.dex", "classes2.dex"],
+    "version": "037"
+  },
+  "android": {
+    "min_sdk": 29,
+    "target_sdk": 35
+  },
+  "load_order": "not_yet_verified",
+  "modules": [
+    {"name":"libQuagoTool.so","needed":["libandroid.so","liblog.so","libm.so","libdl.so","libc.so"]},
+    {"name":"libandroidx.graphics.path.so","needed":["libm.so","libdl.so","libc.so"]},
+    {"name":"libapp.so","needed":[]},
+    {"name":"libc++_shared.so","needed":["libc.so","libm.so","libdl.so"]},
+    {"name":"libdatastore_shared_counter.so","needed":["libm.so","libdl.so","libc.so"]},
+    {"name":"libflutter.so","needed":["libc.so","libdl.so","libm.so","libandroid.so","libEGL.so","libGLESv2.so","liblog.so","libjnigraphics.so"]},
+    {"name":"libfmod.so","needed":["liblog.so","libstdc++.so","libm.so","libdl.so","libc.so"]},
+    {"name":"libfmodstudio.so","needed":["liblog.so","libfmod.so","libstdc++.so","libm.so","libdl.so","libc.so"]},
+    {"name":"libg.so","needed":["libscid_sdk.so","liblog.so","libandroid.so","libEGL.so","libfmod.so","libfmodstudio.so","libdl.so","libsentry-android.so","libsentry.so","libm.so","libc++_shared.so","libc.so"]},
+    {"name":"libimage_processing_util_jni.so","needed":["liblog.so","libandroid.so","libjnigraphics.so","libm.so","libdl.so","libc.so"]},
+    {"name":"libscid_sdk.so","needed":["libandroid.so","liblog.so","libm.so","libc++_shared.so","libdl.so","libc.so"]},
+    {"name":"libsentry-android.so","needed":["libsentry.so","libm.so","libdl.so","libc.so"]},
+    {"name":"libsentry.so","needed":["libdl.so","liblog.so","libm.so","libc.so"]},
+    {"name":"libsupercell_clashroyale.so","needed":["liblog.so","libz.so","libm.so","libdl.so","libc.so"]}
+  ],
+  "android_platform_dependencies": ["libc.so","libm.so","libdl.so","liblog.so","libandroid.so","libEGL.so","libGLESv2.so","libjnigraphics.so","libz.so","libstdc++.so"],
+  "internal_dependency_edges": [
+    ["libfmodstudio.so","libfmod.so"],
+    ["libg.so","libscid_sdk.so"],
+    ["libg.so","libfmod.so"],
+    ["libg.so","libfmodstudio.so"],
+    ["libg.so","libc++_shared.so"],
+    ["libg.so","libsentry-android.so"],
+    ["libg.so","libsentry.so"],
+    ["libsentry-android.so","libsentry.so"]
+  ],
+  "critical_compatibility_note": "Android armeabi-v7a objects are EABI5 soft-float flagged (0x05000200); the ArkOS launcher is ARMHF hard-float. Do not directly mix host and guest function calls without a verified ABI bridge or Android guest process.",
+  "execution_status": "static_audit_only"
+}
