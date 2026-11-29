@@ -444,7 +444,7 @@
     "security_policy": "No direct host filesystem or descriptor forwarding; those imports remain unresolved until sandboxed guest path/FD virtualization exists. No predictable stack canary is exported.",
     "libdl_scope": "Limited: only already-mapped Titan modules and built-in libc/libm/libdl/liblog namespaces; dlsym uses process-global symbol table; dlclose does not unmap.",
     "validation": {
-      "ci_run": 136,
+      "ci_run": 46300385111,
       "result": "success",
       "tests": [
         "host guest-PCS provider test",
@@ -456,7 +456,20 @@
         "external backend composition",
         "limited Titan-backed libdl dispatch"
       ],
-      "limitation": "Synthetic ELF fixtures and stubbed so_util only; no official APK module was loaded or relocated."
+      "limitation": "Synthetic ELF fixtures and stubbed so_util only; no official APK module was loaded or relocated.",
+      "host_test": "pass",
+      "armhf_qemu_test": "pass",
+      "device_test": "not_tested",
+      "additional_imports": [
+        "getuid",
+        "getgid",
+        "geteuid",
+        "getegid",
+        "clock_gettime",
+        "gettimeofday",
+        "nanosleep",
+        "sched_yield"
+      ]
     },
     "filesystem_sandbox": {
       "status": "implemented_host_and_qemu_armhf_ci_passed",
@@ -617,7 +630,7 @@
     }
   },
   "jni_object_class_checks": {
-    "status": "implemented_host_and_armhf_qemu_ci_pending",
+    "status": "implemented_host_and_armhf_qemu_ci_passed_not_device_tested",
     "functions": [
       "FindClass for java/lang/Class and byte[] descriptors",
       "GetObjectClass",
@@ -633,13 +646,14 @@
       "No class loader, inheritance graph, arbitrary Java objects, reflection or ART integration"
     ],
     "validation": {
-      "host_test": "pending",
-      "armhf_qemu_test": "pending",
-      "device_test": "not_tested"
+      "host_test": "pass",
+      "armhf_qemu_test": "pass",
+      "device_test": "not_tested",
+      "ci_run": 46300385111
     }
   },
   "art_runtime_preflight": {
-    "status": "implemented_preflight_only_ci_pending",
+    "status": "implemented_preflight_only_host_and_armhf_qemu_ci_passed_not_device_tested",
     "source": "source/TitanRuntime/src/titan_art_runtime.c",
     "api": "titan_art_runtime_probe",
     "checks": [
@@ -658,9 +672,10 @@
       "No app_process32 guest process launch, Binder or Android framework services"
     ],
     "validation": {
-      "host_test": "pending",
-      "armhf_qemu_test": "pending",
-      "device_test": "not_tested"
+      "host_test": "pass",
+      "armhf_qemu_test": "pass",
+      "device_test": "not_tested",
+      "ci_run": 46300385111
     }
   }
 }
