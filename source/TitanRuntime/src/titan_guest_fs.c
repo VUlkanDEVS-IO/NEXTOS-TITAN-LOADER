@@ -20,6 +20,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
+#include <sys/file.h>
 #include <sys/socket.h>
 #include <sys/random.h>
 #include <sys/un.h>
@@ -873,6 +874,19 @@ static ssize_t TITAN_GUEST_ABI guest_writev(int fd, const struct iovec *iov, int
     return result;
 }
 
+static int TITAN_GUEST_ABI guest_flock(int fd, int operation) {
+    const int allowed = LOCK_SH | LOCK_EX | LOCK_NB | LOCK_UN;
+    int host_fd, result, saved_errno;
+    if (operation & ~allowed) { errno = EINVAL; return -1; }
+    host_fd = duplicate_guest_fd(fd);
+    if (host_fd < 0) return -1;
+    result = flock(host_fd, operation);
+    saved_errno = errno;
+    close(host_fd);
+    errno = saved_errno;
+    return result;
+}
+
 static int TITAN_GUEST_ABI guest_fsync(int fd) {
     int result;
     fd_lock();
@@ -1473,6 +1487,7 @@ size_t titan_guest_fs_append_symbols(DynLibFunction *symbols, size_t capacity,
         { (char *)"pwrite", (uintptr_t)&guest_pwrite },
         { (char *)"pwrite64", (uintptr_t)&guest_pwrite },
         { (char *)"fsync", (uintptr_t)&guest_fsync },
+        { (char *)"flock", (uintptr_t)&guest_flock },
         { (char *)"ftruncate", (uintptr_t)&guest_ftruncate },
         { (char *)"ftruncate64", (uintptr_t)&guest_ftruncate64 },
         { (char *)"truncate", (uintptr_t)&guest_truncate },
