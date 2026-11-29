@@ -150,15 +150,18 @@ static int TITAN_GUEST_ABI guest_mutex_destroy(void *obj) {
     registry_unlock();return rc;
 }
 static int TITAN_GUEST_ABI guest_mutex_lock(void *obj) {
-    if(!obj)return EINVAL; registry_lock(); MutexEntry *e=mutex_entry(obj,1); registry_unlock();
+    if(!obj)return EINVAL;
+    registry_lock(); MutexEntry *e=mutex_entry(obj,1); registry_unlock();
     return e?pthread_mutex_lock(&e->host):ENOMEM;
 }
 static int TITAN_GUEST_ABI guest_mutex_trylock(void *obj) {
-    if(!obj)return EINVAL; registry_lock(); MutexEntry *e=mutex_entry(obj,1); registry_unlock();
+    if(!obj)return EINVAL;
+    registry_lock(); MutexEntry *e=mutex_entry(obj,1); registry_unlock();
     return e?pthread_mutex_trylock(&e->host):ENOMEM;
 }
 static int TITAN_GUEST_ABI guest_mutex_unlock(void *obj) {
-    if(!obj)return EINVAL; registry_lock(); MutexEntry *e=mutex_entry(obj,0); registry_unlock();
+    if(!obj)return EINVAL;
+    registry_lock(); MutexEntry *e=mutex_entry(obj,0); registry_unlock();
     return e?pthread_mutex_unlock(&e->host):EINVAL;
 }
 static int TITAN_GUEST_ABI guest_cond_init(void *obj,const void *attr) {
@@ -166,7 +169,8 @@ static int TITAN_GUEST_ABI guest_cond_init(void *obj,const void *attr) {
     registry_lock(); CondEntry *e=cond_entry(obj,1); registry_unlock(); return e?0:ENOMEM;
 }
 static int TITAN_GUEST_ABI guest_cond_destroy(void *obj) {
-    if(!obj)return EINVAL; registry_lock(); CondEntry *e=cond_entry(obj,0);
+    if(!obj)return EINVAL;
+    registry_lock(); CondEntry *e=cond_entry(obj,0);
     if(!e){registry_unlock();return EINVAL;} int rc=pthread_cond_destroy(&e->host);
     if(rc==0){e->used=0;e->guest=NULL;} registry_unlock();return rc;
 }
@@ -176,11 +180,13 @@ static int TITAN_GUEST_ABI guest_cond_wait(void *cond,void *mutex) {
     return (!c||!m)?ENOMEM:pthread_cond_wait(&c->host,&m->host);
 }
 static int TITAN_GUEST_ABI guest_cond_signal(void *cond) {
-    if(!cond)return EINVAL; registry_lock(); CondEntry *e=cond_entry(cond,1); registry_unlock();
+    if(!cond)return EINVAL;
+    registry_lock(); CondEntry *e=cond_entry(cond,1); registry_unlock();
     return e?pthread_cond_signal(&e->host):ENOMEM;
 }
 static int TITAN_GUEST_ABI guest_cond_broadcast(void *cond) {
-    if(!cond)return EINVAL; registry_lock(); CondEntry *e=cond_entry(cond,1); registry_unlock();
+    if(!cond)return EINVAL;
+    registry_lock(); CondEntry *e=cond_entry(cond,1); registry_unlock();
     return e?pthread_cond_broadcast(&e->host):ENOMEM;
 }
 
@@ -201,7 +207,8 @@ static void host_tls_value_destructor(void *opaque) {
     GuestTlsDestructor fn=v->fn;void *value=v->value;free(v);if(fn)fn(value);
 }
 static int TITAN_GUEST_ABI guest_tls_key_create(uint32_t *out,GuestTlsDestructor destructor) {
-    if(!out)return EINVAL; registry_lock();
+    if(!out)return EINVAL;
+    registry_lock();
     for(uint32_t i=0;i<GUEST_TLS_MAX;i++)if(!g_tls[i].used){
         int rc=pthread_key_create(&g_tls[i].host,host_tls_value_destructor);
         if(rc){registry_unlock();return rc;}
