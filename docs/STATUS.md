@@ -1,9 +1,9 @@
 # Estado do projeto
 
-Atualizado em 2026-11-29. Progresso incremental: Builds 1–68/100 aprovadas; Build 69/100 em validação. As Builds 49–51 passaram na suíte host/JNI, cross-compile ARMHF, testes ARMHF/QEMU e empacotamento DarkLauncher. A execução no R36S físico continua pendente.
+Atualizado em 2026-11-29. Progresso incremental: Builds 1–69/100 aprovadas; Build 70/100 em validação. As Builds 49–51 passaram na suíte host/JNI, cross-compile ARMHF, testes ARMHF/QEMU e empacotamento DarkLauncher. A execução no R36S físico continua pendente.
 
 ## Em validação
-- Build 69/100: adicionado `pthread_getcpuclockid`; traduz ID guest para thread host e retorna clock ID consumível por `clock_gettime`. Testes de clock CPU da thread atual, leitura do relógio, ID inexistente e ponteiro nulo. CI pendente.
+- Build 70/100: adicionados `pthread_rwlockattr_init/destroy`, `pthread_rwlockattr_getpshared/setpshared`; `pthread_rwlock_init` passa a aceitar atributos guest traduzidos. `PTHREAD_PROCESS_SHARED` continua retornando `ENOTSUP`. Testes de defaults, atributos inválidos e ciclo de vida com read/write locks. CI pendente.
 
 
 
@@ -25,6 +25,7 @@ Atualizado em 2026-11-29. Progresso incremental: Builds 1–68/100 aprovadas; Bu
 - Build 24/100: ampliado `fcntl` para aceitar stdin/stdout/stderr diretamente, preservando duplicação para o espaço de FDs virtuais; testes de `F_GETFL`, `F_GETFD` e `F_DUPFD` no stdout. CI #46318867932, #46318887664 e #46318896756 aprovados.
 
 ## Concluído nesta etapa
+- Build 69/100: adicionado `pthread_getcpuclockid`; IDs guest traduzidos para threads host e clock ID consumido com `clock_gettime`; testes de thread atual, clock válido, ID inexistente e ponteiro nulo; CI #46325721750 aprovado.
 - Build 68/100: adicionados `pthread_attr_getstack` e `pthread_attr_setstack`; consulta stack da thread principal via `pthread_getattr_np`, configura stack externa alinhada e valida endereço/tamanho e entradas inválidas; CI #46325583886 aprovado.
 - Build 67/100: adicionado `pthread_getattr_np` para threads guest gerenciadas, preenchendo a tabela de atributos host; testes de stack size e guard size na thread principal e worker, thread inexistente e reutilização do objeto guest; CI #46325432285 aprovado.
 - Build 66/100: adicionadas `pthread_mutexattr_set/getprotocol`, `pthread_mutexattr_set/getprioceiling`, `pthread_mutex_getprioceiling` e `pthread_mutex_setprioceiling`; testes de protocolo padrão, ceiling, argumentos inválidos e mutex sem protocolo PROTECT; CI #46325175914 aprovado.

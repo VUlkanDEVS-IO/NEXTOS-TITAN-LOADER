@@ -85,6 +85,10 @@ typedef int (TITAN_GUEST_ABI *SemInitFn)(void *, int, unsigned int);
 typedef int (TITAN_GUEST_ABI *SemOpFn)(void *);
 typedef int (TITAN_GUEST_ABI *SemTimedWaitFn)(void *, const struct timespec *);
 typedef int (TITAN_GUEST_ABI *SemGetValueFn)(void *, int *);
+typedef int (TITAN_GUEST_ABI *RwlockAttrInitFn)(void *);
+typedef int (TITAN_GUEST_ABI *RwlockAttrDestroyFn)(void *);
+typedef int (TITAN_GUEST_ABI *RwlockAttrSetPsharedFn)(void *, int);
+typedef int (TITAN_GUEST_ABI *RwlockAttrGetPsharedFn)(const void *, int *);
 typedef int (TITAN_GUEST_ABI *RwlockInitFn)(void *, const void *);
 typedef int (TITAN_GUEST_ABI *RwlockOpFn)(void *);
 typedef int (TITAN_GUEST_ABI *RwlockTimedFn)(void *, const struct timespec *);
@@ -162,13 +166,17 @@ static SemInitFn sem_init_fn;
 static SemOpFn sem_destroy_fn, sem_wait_fn, sem_trywait_fn, sem_post_fn;
 static SemTimedWaitFn sem_timedwait_fn;
 static SemGetValueFn sem_getvalue_fn;
+static RwlockAttrInitFn rwlockattr_init_fn;
+static RwlockAttrDestroyFn rwlockattr_destroy_fn;
+static RwlockAttrSetPsharedFn rwlockattr_setpshared_fn;
+static RwlockAttrGetPsharedFn rwlockattr_getpshared_fn;
 static RwlockInitFn rwlock_init_fn;
 static RwlockOpFn rwlock_destroy_fn, rwlock_rdlock_fn, rwlock_wrlock_fn;
 static RwlockOpFn rwlock_tryrdlock_fn, rwlock_trywrlock_fn, rwlock_unlock_fn;
 static RwlockTimedFn rwlock_timedrdlock_fn, rwlock_timedwrlock_fn;
 static unsigned char guest_mutex[64],guest_cond[64],guest_once[64],guest_rwlock[128],guest_monotonic_cond[64],guest_cond_bad_attr[64];
 static unsigned char guest_recursive_mutex[64], guest_errorcheck_mutex[64], guest_invalid_attr_mutex[64], guest_robust_mutex[64], guest_prio_mutex[64];
-static unsigned char guest_spinlock[64], guest_barrier[64], guest_semaphore[64];
+static unsigned char guest_spinlock[64], guest_barrier[64], guest_semaphore[64], guest_rwlock_attr[64];
 static unsigned char guest_worker_attr_storage[64];
 static _Alignas(4096) unsigned char guest_custom_stack[65536];
 static atomic_int ready,once_count,destructor_count;
@@ -344,6 +352,10 @@ int main(void){
     FIND("sem_timedwait",sem_timedwait_fn,SemTimedWaitFn);
     FIND("sem_post",sem_post_fn,SemOpFn);
     FIND("sem_getvalue",sem_getvalue_fn,SemGetValueFn);
+    FIND("pthread_rwlockattr_init",rwlockattr_init_fn,RwlockAttrInitFn);
+    FIND("pthread_rwlockattr_destroy",rwlockattr_destroy_fn,RwlockAttrDestroyFn);
+    FIND("pthread_rwlockattr_setpshared",rwlockattr_setpshared_fn,RwlockAttrSetPsharedFn);
+    FIND("pthread_rwlockattr_getpshared",rwlockattr_getpshared_fn,RwlockAttrGetPsharedFn);
     FIND("pthread_rwlock_init",rwlock_init_fn,RwlockInitFn);
     FIND("pthread_rwlock_destroy",rwlock_destroy_fn,RwlockOpFn);
     FIND("pthread_rwlock_rdlock",rwlock_rdlock_fn,RwlockOpFn);
@@ -353,7 +365,7 @@ int main(void){
     FIND("pthread_rwlock_timedrdlock",rwlock_timedrdlock_fn,RwlockTimedFn);
     FIND("pthread_rwlock_timedwrlock",rwlock_timedwrlock_fn,RwlockTimedFn);
     FIND("pthread_rwlock_unlock",rwlock_unlock_fn,RwlockOpFn);
-    if(!minit_fn||!mdestroy_fn||!mlock_fn||!munlock_fn||!mtimedlock_fn||!cinit_fn||!csignal_fn||!cdestroy_fn||!cwait_fn||!ctimedwait_fn||!create_fn||!join_fn||!getcpuclockid_fn||!cancel_fn||!testcancel_fn||!setcancelstate_fn||!setcanceltype_fn||!once_fn||!key_create_fn||!setspecific_fn||!getspecific_fn||!key_delete_fn||!self_fn||!setname_fn||!getname_fn||!getschedparam_fn||!setschedparam_fn||!setschedprio_fn||!sched_yield_fn||!spin_init_fn||!spin_destroy_fn||!spin_lock_fn||!spin_trylock_fn||!spin_unlock_fn||!barrierattr_init_fn||!barrierattr_destroy_fn||!barrierattr_setpshared_fn||!barrierattr_getpshared_fn||!barrier_init_fn||!barrier_destroy_fn||!barrier_wait_fn||!sem_init_fn||!sem_destroy_fn||!sem_wait_fn||!sem_trywait_fn||!sem_timedwait_fn||!sem_post_fn||!sem_getvalue_fn||!getattr_np_fn||!attr_init_fn||!attr_destroy_fn||!attr_setdetachstate_fn||!attr_getdetachstate_fn||!attr_setstack_fn||!attr_getstack_fn||!attr_setstacksize_fn||!attr_getstacksize_fn||!attr_setguardsize_fn||!attr_getguardsize_fn||!attr_setschedpolicy_fn||!attr_getschedpolicy_fn||!attr_setschedparam_fn||!attr_getschedparam_fn||!attr_setinheritsched_fn||!attr_getinheritsched_fn||!mutexattr_init_fn||!mutexattr_destroy_fn||!mutexattr_settype_fn||!mutexattr_gettype_fn||!mutexattr_setrobust_fn||!mutexattr_getrobust_fn||!mutex_consistent_fn||!mutexattr_setprotocol_fn||!mutexattr_getprotocol_fn||!mutexattr_setprioceiling_fn||!mutexattr_getprioceiling_fn||!mutex_getprioceiling_fn||!mutex_setprioceiling_fn||!mutexattr_setpshared_fn||!mutexattr_getpshared_fn||!condattr_init_fn||!condattr_destroy_fn||!condattr_setclock_fn||!condattr_getclock_fn||!condattr_setpshared_fn||!condattr_getpshared_fn||!rwlock_init_fn||!rwlock_destroy_fn||!rwlock_rdlock_fn||!rwlock_wrlock_fn||!rwlock_tryrdlock_fn||!rwlock_trywrlock_fn||!rwlock_timedrdlock_fn||!rwlock_timedwrlock_fn||!rwlock_unlock_fn)return 1;
+    if(!minit_fn||!mdestroy_fn||!mlock_fn||!munlock_fn||!mtimedlock_fn||!cinit_fn||!csignal_fn||!cdestroy_fn||!cwait_fn||!ctimedwait_fn||!create_fn||!join_fn||!getcpuclockid_fn||!cancel_fn||!testcancel_fn||!setcancelstate_fn||!setcanceltype_fn||!once_fn||!key_create_fn||!setspecific_fn||!getspecific_fn||!key_delete_fn||!self_fn||!setname_fn||!getname_fn||!getschedparam_fn||!setschedparam_fn||!setschedprio_fn||!sched_yield_fn||!spin_init_fn||!spin_destroy_fn||!spin_lock_fn||!spin_trylock_fn||!spin_unlock_fn||!barrierattr_init_fn||!barrierattr_destroy_fn||!barrierattr_setpshared_fn||!barrierattr_getpshared_fn||!barrier_init_fn||!barrier_destroy_fn||!barrier_wait_fn||!sem_init_fn||!sem_destroy_fn||!sem_wait_fn||!sem_trywait_fn||!sem_timedwait_fn||!sem_post_fn||!sem_getvalue_fn||!getattr_np_fn||!attr_init_fn||!attr_destroy_fn||!attr_setdetachstate_fn||!attr_getdetachstate_fn||!attr_setstack_fn||!attr_getstack_fn||!attr_setstacksize_fn||!attr_getstacksize_fn||!attr_setguardsize_fn||!attr_getguardsize_fn||!attr_setschedpolicy_fn||!attr_getschedpolicy_fn||!attr_setschedparam_fn||!attr_getschedparam_fn||!attr_setinheritsched_fn||!attr_getinheritsched_fn||!mutexattr_init_fn||!mutexattr_destroy_fn||!mutexattr_settype_fn||!mutexattr_gettype_fn||!mutexattr_setrobust_fn||!mutexattr_getrobust_fn||!mutex_consistent_fn||!mutexattr_setprotocol_fn||!mutexattr_getprotocol_fn||!mutexattr_setprioceiling_fn||!mutexattr_getprioceiling_fn||!mutex_getprioceiling_fn||!mutex_setprioceiling_fn||!mutexattr_setpshared_fn||!mutexattr_getpshared_fn||!condattr_init_fn||!condattr_destroy_fn||!condattr_setclock_fn||!condattr_getclock_fn||!condattr_setpshared_fn||!condattr_getpshared_fn||!rwlockattr_init_fn||!rwlockattr_destroy_fn||!rwlockattr_setpshared_fn||!rwlockattr_getpshared_fn||!rwlock_init_fn||!rwlock_destroy_fn||!rwlock_rdlock_fn||!rwlock_wrlock_fn||!rwlock_tryrdlock_fn||!rwlock_trywrlock_fn||!rwlock_timedrdlock_fn||!rwlock_timedwrlock_fn||!rwlock_unlock_fn)return 1;
     if(minit_fn(guest_mutex,NULL)||cinit_fn(guest_cond,NULL))return 2;
     if(mlock_fn(guest_mutex))return 3;
     struct timespec deadline; if(clock_gettime(CLOCK_REALTIME,&deadline)!=0)return 14;
@@ -833,10 +845,24 @@ int main(void){
     if (sem_wait_fn(guest_semaphore) != -1 || errno != EINVAL ||
         sem_post_fn(NULL) != -1 || errno != EINVAL) return 194;
 
-    if (rwlock_init_fn(NULL, NULL) != EINVAL) return 65;
-    if (rwlock_init_fn(guest_rwlock, guest_mutex) != ENOTSUP) return 66;
-    if (rwlock_init_fn(guest_rwlock, NULL) != 0) return 67;
-    if (rwlock_init_fn(guest_rwlock, NULL) != EBUSY) return 68;
+    if (rwlockattr_init_fn(NULL) != EINVAL) return 222;
+    if (rwlockattr_init_fn(guest_rwlock_attr) != 0 ||
+        rwlockattr_init_fn(guest_rwlock_attr) != EBUSY) return 223;
+    int rwlock_pshared = -1;
+    if (rwlockattr_getpshared_fn(guest_rwlock_attr, &rwlock_pshared) != 0 ||
+        rwlock_pshared != PTHREAD_PROCESS_PRIVATE) return 224;
+    if (rwlockattr_setpshared_fn(guest_rwlock_attr,
+                                 PTHREAD_PROCESS_SHARED) != ENOTSUP)
+        return 225;
+    if (rwlockattr_setpshared_fn(guest_rwlock_attr, -1) != EINVAL ||
+        rwlockattr_setpshared_fn(guest_rwlock_attr,
+                                 PTHREAD_PROCESS_PRIVATE) != 0 ||
+        rwlockattr_getpshared_fn(guest_rwlock_attr, NULL) != EINVAL)
+        return 226;
+    if (rwlock_init_fn(NULL, guest_rwlock_attr) != EINVAL) return 227;
+    if (rwlock_init_fn(guest_rwlock, guest_mutex) != EINVAL) return 228;
+    if (rwlock_init_fn(guest_rwlock, guest_rwlock_attr) != 0 ||
+        rwlock_init_fn(guest_rwlock, guest_rwlock_attr) != EBUSY) return 229;
     if (rwlock_rdlock_fn(guest_rwlock) != 0) return 69;
     if (rwlock_trywrlock_fn(guest_rwlock) != EBUSY) return 70;
 
@@ -867,6 +893,8 @@ int main(void){
         rwlock_timedwrlock_fn(guest_rwlock, NULL) != EINVAL) return 82;
     if (rwlock_destroy_fn(guest_rwlock) != 0 ||
         rwlock_destroy_fn(guest_rwlock) != EINVAL) return 83;
+    if (rwlockattr_destroy_fn(guest_rwlock_attr) != 0 ||
+        rwlockattr_destroy_fn(guest_rwlock_attr) != EINVAL) return 230;
     if (rwlock_rdlock_fn(NULL) != EINVAL ||
         rwlock_wrlock_fn(NULL) != EINVAL ||
         rwlock_unlock_fn(NULL) != EINVAL) return 84;

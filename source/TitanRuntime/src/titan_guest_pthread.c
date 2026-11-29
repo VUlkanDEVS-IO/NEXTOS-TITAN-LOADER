@@ -21,6 +21,7 @@
 #define GUEST_TLS_MAX 64
 #define GUEST_ATTR_MAX 32
 #define GUEST_RWLOCK_MAX 32
+#define GUEST_RWLOCK_ATTR_MAX 32
 #define GUEST_SPINLOCK_MAX 32
 #define GUEST_BARRIER_MAX 16
 #define GUEST_BARRIER_ATTR_MAX 16
@@ -34,6 +35,7 @@ typedef struct { const void *guest; pthread_mutex_t lock; pthread_cond_t changed
 typedef struct { uint32_t id; pthread_t host; int used; int detached; int finished; } ThreadEntry;
 typedef struct { const void *guest; pthread_attr_t host; int used; } AttrEntry;
 typedef struct { const void *guest; pthread_rwlock_t host; int used; } RwlockEntry;
+typedef struct { const void *guest; pthread_rwlockattr_t host; int used; } RwlockAttrEntry;
 typedef struct { const void *guest; pthread_spinlock_t host; int used; } SpinlockEntry;
 typedef struct { const void *guest; pthread_barrier_t host; int used; } BarrierEntry;
 typedef struct { const void *guest; pthread_barrierattr_t host; int used; } BarrierAttrEntry;
@@ -51,6 +53,7 @@ static OnceEntry g_onces[GUEST_ONCE_MAX];
 static ThreadEntry g_threads[GUEST_THREAD_MAX];
 static AttrEntry g_attrs[GUEST_ATTR_MAX];
 static RwlockEntry g_rwlocks[GUEST_RWLOCK_MAX];
+static RwlockAttrEntry g_rwlock_attrs[GUEST_RWLOCK_ATTR_MAX];
 static SpinlockEntry g_spinlocks[GUEST_SPINLOCK_MAX];
 static BarrierEntry g_barriers[GUEST_BARRIER_MAX];
 static BarrierAttrEntry g_barrier_attrs[GUEST_BARRIER_ATTR_MAX];
@@ -363,7 +366,8 @@ static pthread_spinlock_t *spinlock_host_ptr(const void *object) {
     return host_lock;
 }
 
-static RwlockEntry *rwlock_entry(const void *guest, int create) {
+static RwlockEntry *rwlock_entry_with_attr(const void *guest, int create,
+        const pthread_rwlockattr_t *attribute) {
     RwlockEntry *free_entry = NULL;
     for (size_t i = 0; i < GUEST_RWLOCK_MAX; ++i) {
         if (g_rwlocks[i].used && g_rwlocks[i].guest == guest)
@@ -372,7 +376,24 @@ static RwlockEntry *rwlock_entry(const void *guest, int create) {
             free_entry = &g_rwlocks[i];
     }
     if (!create || !free_entry) return NULL;
-    if (pthread_rwlock_init(&free_entry->host, NULL) != 0) return NULL;
+    if (pthread_rwlock_init(&free_entry->host, attribute) != 0) return NULL;
+    free_entry->guest = guest;
+    free_entry->used = 1;
+    return free_entry;
+}
+static RwlockEntry *rwlock_entry(const void *guest, int create) {
+    return rwlock_entry_with_attr(guest, create, NULL);
+}
+static RwlockAttrEntry *rwlock_attr_entry(const void *guest, int create) {
+    RwlockAttrEntry *free_entry = NULL;
+    for (size_t i = 0; i < GUEST_RWLOCK_ATTR_MAX; ++i) {
+        if (g_rwlock_attrs[i].used && g_rwlock_attrs[i].guest == guest)
+            return &g_rwlock_attrs[i];
+        if (!g_rwlock_attrs[i].used && !free_entry)
+            free_entry = &g_rwlock_attrs[i];
+    }
+    if (!create || !free_entry) return NULL;
+    if (pthread_rwlockattr_init(&free_entry->host) != 0) return NULL;
     free_entry->guest = guest;
     free_entry->used = 1;
     return free_entry;
@@ -602,16 +623,74 @@ static int TITAN_GUEST_ABI guest_pthread_spin_unlock(void *object) {
     return host_lock ? pthread_spin_unlock(host_lock) : EINVAL;
 }
 
+static int TITAN_GUEST_ABI guest_rwlockattr_init(void *object) {
+    if (!object) return EINVAL;
+    registry_lock();
+    if (rwlock_attr_entry(object, 0)) {
+        registry_unlock();
+        return EBUSY;
+    }
+    RwlockAttrEntry *entry = rwlock_attr_entry(object, 1);
+    registry_unlock();
+    return entry ? 0 : EAGAIN;
+}
+static int TITAN_GUEST_ABI guest_rwlockattr_destroy(void *object) {
+    if (!object) return EINVAL;
+    registry_lock();
+    RwlockAttrEntry *entry = rwlock_attr_entry(object, 0);
+    if (!entry) {
+        registry_unlock();
+        return EINVAL;
+    }
+    int result = pthread_rwlockattr_destroy(&entry->host);
+    if (result == 0) {
+        entry->used = 0;
+        entry->guest = NULL;
+    }
+    registry_unlock();
+    return result;
+}
+static int TITAN_GUEST_ABI guest_rwlockattr_setpshared(void *object,
+        int process_shared) {
+    if (!object) return EINVAL;
+    if (process_shared == PTHREAD_PROCESS_SHARED) return ENOTSUP;
+    if (process_shared != PTHREAD_PROCESS_PRIVATE) return EINVAL;
+    registry_lock();
+    RwlockAttrEntry *entry = rwlock_attr_entry(object, 0);
+    int result = entry ? pthread_rwlockattr_setpshared(&entry->host,
+                                                       process_shared) : EINVAL;
+    registry_unlock();
+    return result;
+}
+static int TITAN_GUEST_ABI guest_rwlockattr_getpshared(const void *object,
+        int *process_shared) {
+    if (!object || !process_shared) return EINVAL;
+    registry_lock();
+    RwlockAttrEntry *entry = rwlock_attr_entry(object, 0);
+    int result = entry ? pthread_rwlockattr_getpshared(&entry->host,
+                                                       process_shared) : EINVAL;
+    registry_unlock();
+    return result;
+}
+
 static int TITAN_GUEST_ABI guest_pthread_rwlock_init(void *object,
         const void *attribute) {
     if (!object) return EINVAL;
-    if (attribute) return ENOTSUP;
     registry_lock();
     if (rwlock_entry(object, 0)) {
         registry_unlock();
         return EBUSY;
     }
-    RwlockEntry *entry = rwlock_entry(object, 1);
+    const pthread_rwlockattr_t *host_attribute = NULL;
+    if (attribute) {
+        RwlockAttrEntry *attribute_entry = rwlock_attr_entry(attribute, 0);
+        if (!attribute_entry) {
+            registry_unlock();
+            return EINVAL;
+        }
+        host_attribute = &attribute_entry->host;
+    }
+    RwlockEntry *entry = rwlock_entry_with_attr(object, 1, host_attribute);
     registry_unlock();
     return entry ? 0 : EAGAIN;
 }
@@ -1348,6 +1427,10 @@ static DynLibFunction g_symbols[] = {
     PENTRY("pthread_spin_lock",guest_pthread_spin_lock),
     PENTRY("pthread_spin_trylock",guest_pthread_spin_trylock),
     PENTRY("pthread_spin_unlock",guest_pthread_spin_unlock),
+    PENTRY("pthread_rwlockattr_init",guest_rwlockattr_init),
+    PENTRY("pthread_rwlockattr_destroy",guest_rwlockattr_destroy),
+    PENTRY("pthread_rwlockattr_setpshared",guest_rwlockattr_setpshared),
+    PENTRY("pthread_rwlockattr_getpshared",guest_rwlockattr_getpshared),
     PENTRY("pthread_rwlock_init",guest_pthread_rwlock_init),
     PENTRY("pthread_rwlock_destroy",guest_pthread_rwlock_destroy),
     PENTRY("pthread_rwlock_rdlock",guest_pthread_rwlock_rdlock),
@@ -1431,6 +1514,7 @@ void titan_guest_pthread_reset(void) {
     for(size_t i=0;i<GUEST_BARRIER_ATTR_MAX;i++)if(g_barrier_attrs[i].used){pthread_barrierattr_destroy(&g_barrier_attrs[i].host);memset(&g_barrier_attrs[i],0,sizeof(g_barrier_attrs[i]));}
     for(size_t i=0;i<GUEST_BARRIER_MAX;i++)if(g_barriers[i].used){pthread_barrier_destroy(&g_barriers[i].host);memset(&g_barriers[i],0,sizeof(g_barriers[i]));}
     for(size_t i=0;i<GUEST_SPINLOCK_MAX;i++)if(g_spinlocks[i].used){pthread_spin_destroy(&g_spinlocks[i].host);memset(&g_spinlocks[i],0,sizeof(g_spinlocks[i]));}
+    for(size_t i=0;i<GUEST_RWLOCK_ATTR_MAX;i++)if(g_rwlock_attrs[i].used){pthread_rwlockattr_destroy(&g_rwlock_attrs[i].host);memset(&g_rwlock_attrs[i],0,sizeof(g_rwlock_attrs[i]));}
     for(size_t i=0;i<GUEST_RWLOCK_MAX;i++)if(g_rwlocks[i].used){pthread_rwlock_destroy(&g_rwlocks[i].host);memset(&g_rwlocks[i],0,sizeof(g_rwlocks[i]));}
     for(size_t i=0;i<GUEST_MUTEX_ATTR_MAX;i++)if(g_mutex_attrs[i].used){pthread_mutexattr_destroy(&g_mutex_attrs[i].host);memset(&g_mutex_attrs[i],0,sizeof(g_mutex_attrs[i]));}
     for(size_t i=0;i<GUEST_MUTEX_MAX;i++)if(g_mutexes[i].used){pthread_mutex_destroy(&g_mutexes[i].host);memset(&g_mutexes[i],0,sizeof(g_mutexes[i]));}
