@@ -427,7 +427,7 @@ static ssize_t TITAN_GUEST_ABI guest_writev(int fd, const struct iovec *iov, int
 static int TITAN_GUEST_ABI guest_fsync(int fd) {
     int result;
     fd_lock();
-    int host_fd = guest_host_fd_locked(fd);
+    int host_fd = (fd >= 0 && fd <= 2) ? fd : guest_host_fd_locked(fd);
     if (host_fd < 0) { fd_unlock(); errno = EBADF; return -1; }
     result = fsync(host_fd);
     fd_unlock();
@@ -436,7 +436,7 @@ static int TITAN_GUEST_ABI guest_fsync(int fd) {
 static int TITAN_GUEST_ABI guest_fdatasync(int fd) {
     int result;
     fd_lock();
-    int host_fd = guest_host_fd_locked(fd);
+    int host_fd = (fd >= 0 && fd <= 2) ? fd : guest_host_fd_locked(fd);
     if (host_fd < 0) { fd_unlock(); errno = EBADF; return -1; }
     result = fdatasync(host_fd);
     fd_unlock();
