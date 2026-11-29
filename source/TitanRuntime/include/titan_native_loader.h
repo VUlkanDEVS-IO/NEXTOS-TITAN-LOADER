@@ -29,6 +29,8 @@ int titan_native_loader_init_clash_royale(TitanNativeLoader *loader,
                                          DynLibFunction *base_symbols,
                                          size_t base_symbol_count,
                                          const char *native_lib_dir);
+int titan_native_loader_init_clash_royale_platform(TitanNativeLoader *loader,
+                                                  const char *native_lib_dir);
 int titan_native_loader_init(TitanNativeLoader *loader,
                              DynLibFunction *base_symbols,
                              size_t base_symbol_count,
