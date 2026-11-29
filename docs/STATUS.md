@@ -3,7 +3,7 @@
 Atualizado em 2026-11-29. Progresso incremental: Builds 1–58/100 aprovadas; Build 59/100 em validação. As Builds 49–51 passaram na suíte host/JNI, cross-compile ARMHF, testes ARMHF/QEMU e empacotamento DarkLauncher. A execução no R36S físico continua pendente.
 
 ## Em validação
-- Build 59/100: adicionados atributos guest de condition variable, com `pthread_condattr_init/destroy`, get/set clock e pshared; `pthread_cond_init` aceita atributos traduzidos e `CLOCK_MONOTONIC`. `PTHREAD_PROCESS_SHARED` permanece explicitamente não suportado. Testes de defaults, relógio monotônico, timeout monotônico e parâmetros inválidos. CI pendente.
+- Build 59/100: adicionados atributos guest de condition variable (`pthread_condattr_init/destroy`, get/set clock e pshared); `pthread_cond_init` aceita atributos traduzidos, incluindo `CLOCK_MONOTONIC`. `PTHREAD_PROCESS_SHARED` retorna `ENOTSUP`. Testes de defaults, relógio monotônico, timeout monotônico, condvar duplicada, atributos inválidos e parâmetros nulos. CI pendente.
 
 
 
