@@ -957,6 +957,15 @@ static int guest_host_thread(uint32_t guest_id, pthread_t *host_thread) {
     return found ? 0 : ESRCH;
 }
 
+static int TITAN_GUEST_ABI guest_pthread_getcpuclockid(uint32_t guest_id,
+        clockid_t *clock_id) {
+    pthread_t host_thread;
+    if (!clock_id) return EINVAL;
+    int rc = guest_host_thread(guest_id, &host_thread);
+    if (rc != 0) return rc;
+    return pthread_getcpuclockid(host_thread, clock_id);
+}
+
 static int TITAN_GUEST_ABI guest_pthread_cancel(uint32_t guest_id) {
     pthread_t host_thread;
     int rc = guest_host_thread(guest_id, &host_thread);
@@ -1315,6 +1324,7 @@ static DynLibFunction g_symbols[] = {
     PENTRY("pthread_detach",guest_pthread_detach),
     PENTRY("pthread_self",guest_pthread_self),
     PENTRY("pthread_equal",guest_pthread_equal),
+    PENTRY("pthread_getcpuclockid",guest_pthread_getcpuclockid),
     PENTRY("pthread_cancel",guest_pthread_cancel),
     PENTRY("pthread_testcancel",guest_pthread_testcancel),
     PENTRY("pthread_setcancelstate",guest_pthread_setcancelstate),
