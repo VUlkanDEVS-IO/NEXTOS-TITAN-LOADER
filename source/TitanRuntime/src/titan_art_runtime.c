@@ -15,7 +15,11 @@
 #endif
 static int path_for(char *out,size_t cap,const char *root,const char *rel){
  size_t a,b;if(!out||!root||!root[0]||!rel)return -1;a=strlen(root);b=strlen(rel);
- if(a+1+b+1>cap)return -1;memcpy(out,root,a);out[a]='/';memcpy(out+a+1,rel,b+1);return 0;
+ if (a + 1 + b + 1 > cap) return -1;
+ memcpy(out, root, a);
+ out[a] = '/';
+ memcpy(out + a + 1, rel, b + 1);
+ return 0;
 }
 static int valid_arm32_elf(const char *root,const char *rel,int shared){
  char path[1024];Elf32_Ehdr eh;Elf32_Phdr ph;struct stat st;int fd,load=0;uint64_t end;
@@ -29,13 +33,16 @@ static int valid_arm32_elf(const char *root,const char *rel,int shared){
 }
 static int valid_zip(const char *root,const char *rel){
  char path[1024];unsigned char sig[4];struct stat st;int fd,ok;
- if(path_for(path,sizeof(path),root,rel))return 0;fd=open(path,O_RDONLY|O_CLOEXEC|O_NOFOLLOW);if(fd<0)return 0;
+ if (path_for(path, sizeof(path), root, rel)) return 0;
+ fd = open(path, O_RDONLY | O_CLOEXEC | O_NOFOLLOW);
+ if (fd < 0) return 0;
  ok=!fstat(fd,&st)&&S_ISREG(st.st_mode)&&st.st_size>=4&&read(fd,sig,4)==4&&sig[0]=='P'&&sig[1]=='K'&&sig[2]==3&&sig[3]==4;
  close(fd);return ok;
 }
 TitanArtProbeResult titan_art_runtime_probe(const char *root){
  TitanArtProbeResult r={TITAN_ART_PROBE_ROOT_MISSING,0,0};struct stat st;
- if(!root||!root[0]||stat(root,&st)||!S_ISDIR(st.st_mode))return r;r.status=TITAN_ART_PROBE_INCOMPLETE;
+ if (!root || !root[0] || stat(root, &st) || !S_ISDIR(st.st_mode)) return r;
+ r.status = TITAN_ART_PROBE_INCOMPLETE;
 #define CHECK_ELF(bit,rel,shared) do{char p[1024];if(path_for(p,sizeof(p),root,rel)||access(p,F_OK))r.missing_components|=(bit);else if(!valid_arm32_elf(root,rel,shared))r.invalid_components|=(bit);}while(0)
 #define CHECK_ZIP(bit,rel) do{char p[1024];if(path_for(p,sizeof(p),root,rel)||access(p,F_OK))r.missing_components|=(bit);else if(!valid_zip(root,rel))r.invalid_components|=(bit);}while(0)
  CHECK_ELF(TITAN_ART_NEED_APP_PROCESS32,"system/bin/app_process32",0);
