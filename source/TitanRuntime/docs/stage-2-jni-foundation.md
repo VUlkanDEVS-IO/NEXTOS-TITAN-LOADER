@@ -50,7 +50,7 @@ The `--jni-selftest` executable mode exercises `GetEnv`, `FindClass`,
 
 ## Not implemented yet
 
-The JNI table is partial. It does not implement Java strings, class-loader
+The JNI table is partial. It does not implement ART-backed Java strings, class-loader
 lookup beyond the explicit class handles, method/field IDs, method calls,
 exceptions, monitors, native registration, weak references, arbitrary objects,
 or callback dispatch. `AttachCurrentThread` currently returns the process
@@ -82,3 +82,10 @@ that rendering/audio work, or that gameplay is possible on the R36S.
 The partial JNI table now implements `NewStringUTF`, `GetStringUTFLength`, `GetStringUTFChars`, and `ReleaseStringUTFChars` at the standard JNI slots 167–170. Strings are opaque runtime-owned objects with immutable modified-UTF-8 storage. Input validation accepts the modified-UTF-8 forms used for JNI (including the two-byte encoding of U+0000 and UTF-16 surrogate code units) and rejects malformed sequences and four-byte standard UTF-8 sequences. `GetStringUTFChars` returns the object's stable storage and reports `isCopy = JNI_FALSE`; release validates the matching object/pointer pair.
 
 The host self-test covers string creation, byte length, character access, release, modified NUL encoding, and malformed input rejection. This is not a full Java String implementation: UTF-16 `NewString`/`GetStringChars`, Java object semantics, method calls, class loading, exceptions, and callbacks remain unimplemented. It also does not establish that the official Clash Royale library calls these exact string APIs; the current test validates the JNI table contract only.
+
+
+## JNI UTF-16 strings — first slice
+
+The JNI table now also implements `NewString`, `GetStringLength`, `GetStringChars`, and `ReleaseStringChars` at slots 163–166. The implementation copies exact UTF-16 code units into an opaque, reference-counted runtime object. It preserves embedded U+0000 and surrogate code units without normalization. `GetStringChars` returns immutable object-owned storage and reports `isCopy = JNI_FALSE`.
+
+The host and ARMHF/QEMU self-tests cover a string containing an embedded zero and a surrogate pair, exact length and round-trip code-unit equality, plus negative-length and null-input rejection. CI run 225 passed. This does not create an ART `java.lang.String`, implement Java heap semantics, or provide conversion between UTF-16 and modified UTF-8. No official APK native library has yet been executed against this table.
