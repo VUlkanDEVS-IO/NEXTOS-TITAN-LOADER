@@ -310,13 +310,13 @@ int main(void){
     if (mdestroy_fn(guest_recursive_mutex) != 0) return 96;
 
     if (mutexattr_settype_fn(guest_mutex_attr, PTHREAD_MUTEX_ERRORCHECK_NP) != 0 ||
-        mutex_init_fn(guest_errorcheck_mutex, guest_mutex_attr) != 0) return 97;
+        minit_fn(guest_errorcheck_mutex, guest_mutex_attr) != 0) return 97;
     if (mlock_fn(guest_errorcheck_mutex) != 0) return 98;
     if (mlock_fn(guest_errorcheck_mutex) != EDEADLK) return 99;
     if (munlock_fn(guest_errorcheck_mutex) != 0 ||
         mdestroy_fn(guest_errorcheck_mutex) != 0) return 100;
-    if (mutex_init_fn(guest_errorcheck_mutex, guest_mutex_attr) != 0) return 101;
-    if (mutex_init_fn(guest_errorcheck_mutex, (const void *)0x1234) != EINVAL)
+    if (minit_fn(guest_errorcheck_mutex, guest_mutex_attr) != 0) return 101;
+    if (minit_fn(guest_errorcheck_mutex, (const void *)0x1234) != EINVAL)
         return 102;
     if (mdestroy_fn(guest_errorcheck_mutex) != 0) return 103;
     if (mutexattr_destroy_fn(guest_mutex_attr) != 0 ||
