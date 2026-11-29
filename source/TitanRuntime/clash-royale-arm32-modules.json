@@ -405,14 +405,12 @@
       "GLES",
       "struct-layout-sensitive APIs",
       "__cxa_thread_atexit_impl",
-      "dl_unwind_find_exidx",
       "__stack_chk_guard",
       "__register_atfork",
       "__system_property_get",
       "__read_chk",
       "access",
       "getcwd",
-      "dladdr",
       "stat",
       "fstat",
       "opendir",
@@ -423,7 +421,7 @@
       "connect",
       "poll",
       "select",
-      "advanced pthread features: non-NULL attrs, timed waits, cancellation/cleanup, robust/priority protocols and complete TLS key deletion lifecycle"
+      "advanced pthread features: non-NULL attributes, cancellation/cleanup, robust/priority protocols and fork semantics"
     ],
     "rule": "Unimplemented imports remain unresolved; loader stops before ELF constructors and JNI_OnLoad. No host dlopen or guessed Android-success stubs.",
     "backend_extension": {
@@ -432,7 +430,7 @@
       "duplicate_symbols": "rejected",
       "purpose": "Accept only explicitly supplied guest-PCS symbols from future Android Native, EGL and GLES backends; no such backend is bundled yet."
     },
-    "base_symbol_entries": 145,
+    "base_symbol_entries": 147,
     "security_policy": "No direct host filesystem or descriptor forwarding; those imports remain unresolved until sandboxed guest path/FD virtualization exists. No predictable stack canary is exported.",
     "libdl_scope": "Limited: only already-mapped Titan modules and built-in libc/libm/libdl/liblog namespaces; dlsym uses process-global symbol table; dlclose does not unmap.",
     "validation": {
@@ -466,7 +464,7 @@
       }
     },
     "pthreads": {
-      "status": "first_opaque_object_host_bridge_implemented_pending_ci",
+      "status": "first_opaque_object_host_bridge_host_and_armhf_qemu_ci_passed_not_device_integrated",
       "source": "source/TitanRuntime/src/titan_guest_pthread.c",
       "header": "source/TitanRuntime/include/titan_guest_pthread.h",
       "test": "source/TitanRuntime/src/titan_guest_pthread_test.c",
@@ -485,16 +483,36 @@
         "cancellation and cleanup handlers",
         "robust and priority protocols",
         "fork semantics",
-        "complete TLS key deletion lifecycle",
         "automatic launcher/runtime initialization"
       ],
       "validation": {
-        "host_test": "pass previous revision; timed mutex test pending CI",
-        "armhf_qemu_test": "pass previous revision; timed mutex test pending CI",
+        "host_test": "pass",
+        "armhf_qemu_test": "pass",
         "device_test": "not_tested"
       },
-      "timed_wait": "pthread_cond_timedwait and pthread_mutex_timedlock use target ARM32 timespec layout; realtime clock; timeout tests included",
+      "timed_wait": "pthread_cond_timedwait and pthread_mutex_timedlock use target ARM32 timespec layout; realtime clock; timeout tests passed on host and ARMHF QEMU",
       "tls_value_lifecycle": "tracked wrappers are freed on value replacement and key deletion; key deletion does not invoke guest destructor; reset requires all guest threads quiesced"
+    },
+    "dynamic_loader": {
+      "status": "dladdr_and_arm_ehabi_exidx_metadata_lookup_host_and_armhf_qemu_ci_passed_not_device_tested",
+      "functions": [
+        "dladdr",
+        "dl_unwind_find_exidx"
+      ],
+      "dladdr": "module-range lookup; returns soname and mapping base; nearest preceding exported symbol is returned when present",
+      "arm_ehabi": "parses PT_ARM_EXIDX (0x70000001), validates table bounds/alignment and readable PT_LOAD containment; returns table pointer and 8-byte entry count for matching PC",
+      "limits": [
+        "does not decode PREL31 entries or execute an unwinder",
+        "no per-handle dlsym visibility or dlclose reference counting",
+        "official APK ELF modules not loaded by this test",
+        "not tested on R36S hardware"
+      ],
+      "validation": {
+        "host_test": "pass",
+        "armhf_qemu_test": "pass",
+        "device_test": "not_tested",
+        "ci_run": 204
+      }
     }
   }
 }
