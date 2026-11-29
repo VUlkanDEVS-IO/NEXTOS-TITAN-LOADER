@@ -25,8 +25,16 @@ Esta contagem é a sequência de etapas de engenharia combinadas com o usuário;
 - `dup2` só aceita destinos na faixa virtual, não expõe nem substitui descritores do host e faz a troca sob lock.
 - Descritores duplicados compartilham a descrição de arquivo/offset e podem ser fechados independentemente.
 - Testes cobrem compartilhamento do offset, substituição do destino e contagem de FDs virtuais.
+- CI #46307894419, #46307925221 e #46307941291: aprovados; ainda não há teste físico no R36S.
+
+## Build 4/100 — Filesystem: sincronização e permissões por FD
+
+- Adicionados exports guest-ABI `fdatasync()` e `fchmod()` para descritores virtuais.
+- As operações validam a tabela de descritores e nunca aceitam FDs do host.
+- `fchmod()` limita os bits de modo aplicados a `0777`; bits fora da máscara permitida são rejeitados.
+- Testes cobrem alteração de modo, sincronização e descritor inválido.
 - CI pendente; ainda não há teste físico no R36S.
 
 ## Próxima build
 
-Ampliar operações de metadados e controle de descritores com conversões ABI explícitas e testes host/ARMHF.
+Implementar consulta de metadados de arquivos com estrutura ABI Android explícita e validação de limites do sandbox.
