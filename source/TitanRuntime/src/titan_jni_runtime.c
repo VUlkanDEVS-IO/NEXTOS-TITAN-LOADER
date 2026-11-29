@@ -123,19 +123,97 @@ static void release_ref(TitanJObject object) {
     }
 }
 
+
+#define TITAN_JNI_LOCAL_REF_CAPACITY 512
+#define TITAN_JNI_LOCAL_FRAME_DEPTH 32
+static _Thread_local TitanJObject g_local_refs[TITAN_JNI_LOCAL_REF_CAPACITY];
+static _Thread_local uint16_t g_local_frame_marks[TITAN_JNI_LOCAL_FRAME_DEPTH];
+static _Thread_local unsigned g_local_ref_top;
+static _Thread_local unsigned g_local_frame_depth;
+
+static void local_refs_reset(void) {
+    memset(g_local_refs, 0, sizeof(g_local_refs));
+    memset(g_local_frame_marks, 0, sizeof(g_local_frame_marks));
+    g_local_ref_top = 0;
+    g_local_frame_depth = 1;
+}
+static int local_ref_add(TitanJObject object) {
+    unsigned mark;
+    if (!object) return 1;
+    if (g_local_frame_depth == 0) local_refs_reset();
+    mark = g_local_frame_marks[g_local_frame_depth - 1u];
+    for (unsigned i = mark; i < g_local_ref_top; ++i) {
+        if (!g_local_refs[i]) { g_local_refs[i] = object; return 1; }
+    }
+    if (g_local_ref_top >= TITAN_JNI_LOCAL_REF_CAPACITY) return 0;
+    g_local_refs[g_local_ref_top++] = object;
+    return 1;
+}
+static int local_ref_remove(TitanJObject object) {
+    if (!object) return 1;
+    for (unsigned i = g_local_ref_top; i > 0; --i) {
+        if (g_local_refs[i - 1u] == object) {
+            g_local_refs[i - 1u] = NULL;
+            return 1;
+        }
+    }
+    return 0;
+}
+static unsigned local_ref_count_from(unsigned mark) {
+    unsigned count = 0;
+    for (unsigned i = mark; i < g_local_ref_top; ++i)
+        if (g_local_refs[i]) ++count;
+    return count;
+}
+static void local_refs_clear_from(unsigned mark) {
+    while (g_local_ref_top > mark) {
+        TitanJObject object = g_local_refs[--g_local_ref_top];
+        g_local_refs[g_local_ref_top] = NULL;
+        if (object) release_ref(object);
+    }
+}
 static void TITAN_GUEST_ABI jni_delete_global_ref(TitanJNIEnv *env, TitanJObject object) {
     if (valid_env(env)) release_ref(object);
 }
 
 static void TITAN_GUEST_ABI jni_delete_local_ref(TitanJNIEnv *env, TitanJObject object) {
-    if (valid_env(env)) release_ref(object);
+    if (valid_env(env) && object && local_ref_remove(object)) release_ref(object);
 }
 
 static TitanJObject TITAN_GUEST_ABI jni_new_local_ref(TitanJNIEnv *env, TitanJObject object) {
     struct TitanJObjectRef *ref;
     if (!valid_env(env) || !(ref = as_object(object))) return NULL;
-    __atomic_add_fetch(&ref->refs, 1u, __ATOMIC_RELAXED);
+    if (!local_ref_add(object)) return NULL;
+    if (!ref->is_static) __atomic_add_fetch(&ref->refs, 1u, __ATOMIC_RELAXED);
     return object;
+}
+static int32_t TITAN_GUEST_ABI jni_ensure_local_capacity(TitanJNIEnv *env, int32_t capacity) {
+    unsigned mark;
+    if (!valid_env(env) || capacity < 0 || capacity > (int32_t)TITAN_JNI_LOCAL_REF_CAPACITY) return TITAN_JNI_ERR;
+    if (g_local_frame_depth == 0) local_refs_reset();
+    mark = g_local_frame_marks[g_local_frame_depth - 1u];
+    return capacity <= (int32_t)(TITAN_JNI_LOCAL_REF_CAPACITY - mark - local_ref_count_from(mark)) ? TITAN_JNI_OK : TITAN_JNI_ERR;
+}
+static int32_t TITAN_GUEST_ABI jni_push_local_frame(TitanJNIEnv *env, int32_t capacity) {
+    if (!valid_env(env) || capacity < 0 || g_local_frame_depth >= TITAN_JNI_LOCAL_FRAME_DEPTH || jni_ensure_local_capacity(env, capacity) != TITAN_JNI_OK) return TITAN_JNI_ERR;
+    g_local_frame_marks[g_local_frame_depth++] = (uint16_t)g_local_ref_top;
+    return TITAN_JNI_OK;
+}
+static TitanJObject TITAN_GUEST_ABI jni_pop_local_frame(TitanJNIEnv *env, TitanJObject result) {
+    TitanJObject preserved = NULL;
+    if (!valid_env(env) || g_local_frame_depth <= 1u) return NULL;
+    if (result) {
+        struct TitanJObjectRef *ref = as_object(result);
+        if (!ref) return NULL;
+        if (!ref->is_static) __atomic_add_fetch(&ref->refs, 1u, __ATOMIC_RELAXED);
+        preserved = result;
+    }
+    local_refs_clear_from(g_local_frame_marks[--g_local_frame_depth]);
+    if (preserved && !local_ref_add(preserved)) {
+        release_ref(preserved);
+        return NULL;
+    }
+    return preserved;
 }
 
 static TitanJBoolean TITAN_GUEST_ABI jni_is_same_object(TitanJNIEnv *env,
@@ -277,6 +355,7 @@ static int32_t TITAN_GUEST_ABI vm_destroy(TitanJavaVM *vm) {
 static int32_t TITAN_GUEST_ABI vm_attach(TitanJavaVM *vm, void **out_env, void *args) {
     (void)args;
     if (!valid_vm(vm) || !out_env) return TITAN_JNI_ERR;
+    local_refs_reset();
     g_env_handle = &g_jni_table;
     g_thread_attached = 1;
     *out_env = &g_env_handle;
@@ -285,6 +364,8 @@ static int32_t TITAN_GUEST_ABI vm_attach(TitanJavaVM *vm, void **out_env, void *
 
 static int32_t TITAN_GUEST_ABI vm_detach(TitanJavaVM *vm) {
     if (!valid_vm(vm) || !g_thread_attached) return TITAN_JNI_ERR;
+    local_refs_clear_from(0);
+    local_refs_reset();
     g_thread_attached = 0;
     g_env_handle = NULL;
     return TITAN_JNI_OK;
@@ -316,6 +397,9 @@ int titan_jni_runtime_init(void) {
     SET_JNI_SLOT(TITAN_JNI_SLOT_DELETE_LOCAL_REF, jni_delete_local_ref);
     SET_JNI_SLOT(TITAN_JNI_SLOT_IS_SAME_OBJECT, jni_is_same_object);
     SET_JNI_SLOT(TITAN_JNI_SLOT_NEW_LOCAL_REF, jni_new_local_ref);
+    SET_JNI_SLOT(TITAN_JNI_SLOT_PUSH_LOCAL_FRAME, jni_push_local_frame);
+    SET_JNI_SLOT(TITAN_JNI_SLOT_POP_LOCAL_FRAME, jni_pop_local_frame);
+    SET_JNI_SLOT(TITAN_JNI_SLOT_ENSURE_LOCAL_CAPACITY, jni_ensure_local_capacity);
     SET_JNI_SLOT(TITAN_JNI_SLOT_NEW_STRING, jni_new_string);
     SET_JNI_SLOT(TITAN_JNI_SLOT_GET_STRING_LENGTH, jni_get_string_length);
     SET_JNI_SLOT(TITAN_JNI_SLOT_GET_STRING_CHARS, jni_get_string_chars);
@@ -339,6 +423,7 @@ int titan_jni_runtime_init(void) {
 #undef SET_JNI_SLOT
 #undef SET_VM_SLOT
 
+    local_refs_reset();
     g_env_handle = &g_jni_table;
     g_thread_attached = 1; /* The thread creating the VM is attached. */
     g_vm_handle = &g_vm_table;
@@ -410,6 +495,7 @@ TitanJString titan_jni_runtime_new_string_utf(const char *modified_utf8) {
     ref->kind = TITAN_JNI_OBJECT_STRING;
     ref->refs = 1;
     ref->value.string.utf16_length = (int32_t)units;
+    if (!local_ref_add((TitanJObject)ref)) { release_ref((TitanJObject)ref); return NULL; }
     return (TitanJString)ref;
 }
 
@@ -431,6 +517,7 @@ TitanJString titan_jni_runtime_new_string_utf16(const uint16_t *chars, int32_t l
     ref->kind = TITAN_JNI_OBJECT_STRING;
     ref->refs = 1;
     ref->value.string.utf16_length = length;
+    if (!local_ref_add((TitanJObject)ref)) { release_ref((TitanJObject)ref); return NULL; }
     return (TitanJString)ref;
 }
 
@@ -450,6 +537,7 @@ TitanJByteArray titan_jni_runtime_new_byte_array(int32_t length) {
     ref->kind = TITAN_JNI_OBJECT_BYTE_ARRAY;
     ref->refs = 1;
     ref->value.bytes.length = length;
+    if (!local_ref_add((TitanJObject)ref)) { release_ref((TitanJObject)ref); return NULL; }
     return (TitanJByteArray)ref;
 }
 
