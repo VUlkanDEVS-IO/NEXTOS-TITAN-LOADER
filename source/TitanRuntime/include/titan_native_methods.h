@@ -115,5 +115,3 @@ TitanJInt Java_org_fmod_MediaCodec_fmodReadAt(TitanJNIEnv *env, TitanJClass claz
 #endif
 
 #endif /* TITAN_NATIVE_METHODS_H */
-
-[executed on device: SnyX-PC (cde0589c-0418-41c7-a0c5-371e66fb4eb6)]
