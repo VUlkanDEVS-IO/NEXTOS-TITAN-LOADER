@@ -49,7 +49,11 @@ static struct TitanJObjectRef g_classes[] = {
     { TITAN_JNI_OBJECT_MAGIC, TITAN_JNI_OBJECT_CLASS, 1, 1,
       { .class_name = "java/lang/Object" } },
     { TITAN_JNI_OBJECT_MAGIC, TITAN_JNI_OBJECT_CLASS, 1, 1,
-      { .class_name = "java/lang/String" } }
+      { .class_name = "java/lang/String" } },
+    { TITAN_JNI_OBJECT_MAGIC, TITAN_JNI_OBJECT_CLASS, 1, 1,
+      { .class_name = "java/lang/Class" } },
+    { TITAN_JNI_OBJECT_MAGIC, TITAN_JNI_OBJECT_CLASS, 1, 1,
+      { .class_name = "[B" } }
 };
 
 #if UINTPTR_MAX == 0xffffffffu
@@ -92,6 +96,37 @@ static TitanJClass TITAN_GUEST_ABI jni_find_class(TitanJNIEnv *env, const char *
     }
     fprintf(stderr, "[TitanJNI] FindClass unsupported: %s\n", name);
     return NULL;
+}
+
+static TitanJClass TITAN_GUEST_ABI jni_get_object_class(TitanJNIEnv *env, TitanJObject object) {
+    struct TitanJObjectRef *ref;
+    const char *name = NULL;
+    if (!valid_env(env) || !(ref = as_object(object))) return NULL;
+    if (ref->kind == TITAN_JNI_OBJECT_CLASS) name = "java/lang/Class";
+    else if (ref->kind == TITAN_JNI_OBJECT_STRING) name = "java/lang/String";
+    else if (ref->kind == TITAN_JNI_OBJECT_BYTE_ARRAY) name = "[B";
+    if (!name) return NULL;
+    for (size_t i = 0; i < sizeof(g_classes) / sizeof(g_classes[0]); ++i)
+        if (strcmp(name, g_classes[i].value.class_name) == 0)
+            return (TitanJClass)&g_classes[i];
+    return NULL;
+}
+static TitanJBoolean TITAN_GUEST_ABI jni_is_instance_of(
+    TitanJNIEnv *env, TitanJObject object, TitanJClass clazz) {
+    struct TitanJObjectRef *target;
+    struct TitanJObjectRef *instance;
+    if (!valid_env(env) || !(target = as_object((TitanJObject)clazz)) ||
+        target->kind != TITAN_JNI_OBJECT_CLASS) return 0;
+    if (!object) return 1;
+    if (!(instance = as_object(object))) return 0;
+    if (strcmp(target->value.class_name, "java/lang/Object") == 0) return 1;
+    if (instance->kind == TITAN_JNI_OBJECT_CLASS)
+        return (TitanJBoolean)(strcmp(target->value.class_name, "java/lang/Class") == 0);
+    if (instance->kind == TITAN_JNI_OBJECT_STRING)
+        return (TitanJBoolean)(strcmp(target->value.class_name, "java/lang/String") == 0);
+    if (instance->kind == TITAN_JNI_OBJECT_BYTE_ARRAY)
+        return (TitanJBoolean)(strcmp(target->value.class_name, "[B") == 0);
+    return 0;
 }
 
 static TitanJObject TITAN_GUEST_ABI jni_new_global_ref(TitanJNIEnv *env, TitanJObject object) {
@@ -392,6 +427,8 @@ int titan_jni_runtime_init(void) {
 
     SET_JNI_SLOT(TITAN_JNI_SLOT_GET_VERSION, jni_get_version);
     SET_JNI_SLOT(TITAN_JNI_SLOT_FIND_CLASS, jni_find_class);
+    SET_JNI_SLOT(TITAN_JNI_SLOT_GET_OBJECT_CLASS, jni_get_object_class);
+    SET_JNI_SLOT(TITAN_JNI_SLOT_IS_INSTANCE_OF, jni_is_instance_of);
     SET_JNI_SLOT(TITAN_JNI_SLOT_NEW_GLOBAL_REF, jni_new_global_ref);
     SET_JNI_SLOT(TITAN_JNI_SLOT_DELETE_GLOBAL_REF, jni_delete_global_ref);
     SET_JNI_SLOT(TITAN_JNI_SLOT_DELETE_LOCAL_REF, jni_delete_local_ref);
