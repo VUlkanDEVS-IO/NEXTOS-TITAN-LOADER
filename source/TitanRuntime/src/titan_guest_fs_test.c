@@ -27,6 +27,9 @@ typedef int (TITAN_GUEST_ABI *GuestFstat)(int, TitanAndroidStat32 *);
 typedef void *(TITAN_GUEST_ABI *GuestOpendir)(const char *);
 typedef TitanAndroidDirent32 *(TITAN_GUEST_ABI *GuestReaddir)(void *);
 typedef int (TITAN_GUEST_ABI *GuestClosedir)(void *);
+typedef long (TITAN_GUEST_ABI *GuestTelldir)(void *);
+typedef void (TITAN_GUEST_ABI *GuestSeekdir)(void *, long);
+typedef void (TITAN_GUEST_ABI *GuestRewinddir)(void *);
 
 int main(void) {
     char root[]="/tmp/titan-fs-root-XXXXXX";
@@ -49,7 +52,7 @@ int main(void) {
     if(n < 18) return 6;
     GuestOpen op=NULL; GuestRead rd=NULL; GuestWrite wr=NULL;
     GuestClose cl=NULL; GuestSeek sk=NULL; GuestAccess ac=NULL;
-    GuestPread pr=NULL; GuestPwrite pw=NULL; GuestDup du=NULL; GuestDup2 du2=NULL; GuestFdOp fdsync=NULL; GuestFchmod fchmod_guest=NULL; GuestStat stat_guest=NULL; GuestFstat fstat_guest=NULL; GuestOpendir dir_open=NULL; GuestReaddir dir_read=NULL; GuestClosedir dir_close=NULL;
+    GuestPread pr=NULL; GuestPwrite pw=NULL; GuestDup du=NULL; GuestDup2 du2=NULL; GuestFdOp fdsync=NULL; GuestFchmod fchmod_guest=NULL; GuestStat stat_guest=NULL; GuestFstat fstat_guest=NULL; GuestOpendir dir_open=NULL; GuestReaddir dir_read=NULL; GuestClosedir dir_close=NULL; GuestTelldir dir_tell=NULL; GuestSeekdir dir_seek=NULL; GuestRewinddir dir_rewind=NULL;
     for(size_t i=0;i<n;i++){
         if(!strcmp(symbols[i].symbol,"open")) op=(GuestOpen)symbols[i].func;
         if(!strcmp(symbols[i].symbol,"read")) rd=(GuestRead)symbols[i].func;
@@ -68,8 +71,11 @@ int main(void) {
         if(!strcmp(symbols[i].symbol,"opendir")) dir_open=(GuestOpendir)symbols[i].func;
         if(!strcmp(symbols[i].symbol,"readdir")) dir_read=(GuestReaddir)symbols[i].func;
         if(!strcmp(symbols[i].symbol,"closedir")) dir_close=(GuestClosedir)symbols[i].func;
+        if(!strcmp(symbols[i].symbol,"telldir")) dir_tell=(GuestTelldir)symbols[i].func;
+        if(!strcmp(symbols[i].symbol,"seekdir")) dir_seek=(GuestSeekdir)symbols[i].func;
+        if(!strcmp(symbols[i].symbol,"rewinddir")) dir_rewind=(GuestRewinddir)symbols[i].func;
     }
-    if(!op||!rd||!wr||!cl||!sk||!ac||!pr||!pw||!du||!du2||!fdsync||!fchmod_guest||!stat_guest||!fstat_guest||!dir_open||!dir_read||!dir_close) return 7;
+    if(!op||!rd||!wr||!cl||!sk||!ac||!pr||!pw||!du||!du2||!fdsync||!fchmod_guest||!stat_guest||!fstat_guest||!dir_open||!dir_read||!dir_close||!dir_tell||!dir_seek||!dir_rewind) return 7;
     int fd=op("/data/save.bin",O_CREAT|O_RDWR|O_TRUNC,(mode_t)0600);
     if(fd<3||titan_guest_fs_virtual_fd_count()!=1) return 8;
     if(fchmod_guest(fd,0600)!=0) return 32;
@@ -88,6 +94,23 @@ int main(void) {
     if(fstat_guest(fd,NULL)==0 || errno!=EFAULT) return 41;
     void *dir = dir_open("/data");
     if (!dir) { fprintf(stderr,"opendir failed errno=%d\\n",errno); return 42; }
+    errno = 0;
+    long start_cookie = dir_tell(dir);
+    if (start_cookie < 0) return 56;
+    TitanAndroidDirent32 *first_entry = dir_read(dir);
+    if (!first_entry) return 57;
+    char first_name[256];
+    snprintf(first_name, sizeof(first_name), "%s", first_entry->d_name);
+    long after_first_cookie = dir_tell(dir);
+    if (after_first_cookie < 0) return 58;
+    dir_rewind(dir);
+    long rewound_cookie = dir_tell(dir);
+    if (rewound_cookie != start_cookie) return 59;
+    first_entry = dir_read(dir);
+    if (!first_entry || strcmp(first_entry->d_name, first_name) != 0) return 60;
+    dir_seek(dir, after_first_cookie);
+    long sought_cookie = dir_tell(dir);
+    if (sought_cookie != after_first_cookie) return 61;
     int saw_save = 0;
     TitanAndroidDirent32 *entry = NULL;
     for (int i=0; i<64; ++i) {
@@ -105,6 +128,14 @@ int main(void) {
     if (dir_close(dir) != 0) return 46;
     errno = 0;
     if (dir_read(stale_dir) != NULL || errno != EBADF) return 47;
+    errno = 0;
+    if (dir_tell(stale_dir) != -1L || errno != EBADF) return 62;
+    errno = 0;
+    dir_rewind(stale_dir);
+    if (errno != EBADF) return 63;
+    errno = 0;
+    dir_seek(stale_dir, 0L);
+    if (errno != EBADF) return 64;
     errno = 0;
     if (dir_close(stale_dir) == 0 || errno != EBADF) return 48;
     void *root_dir = dir_open("/");
