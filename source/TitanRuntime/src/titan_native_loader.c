@@ -214,6 +214,20 @@ int titan_native_loader_init_clash_royale_platform(TitanNativeLoader *loader,
     return titan_native_loader_init_clash_royale(loader, symbols, count,
                                                   native_lib_dir);
 }
+int titan_native_loader_init_clash_royale_with_backend(
+    TitanNativeLoader *loader, const char *native_lib_dir,
+    const DynLibFunction *backend_symbols, size_t backend_symbol_count) {
+    DynLibFunction *combined = NULL;
+    size_t combined_count = 0;
+    if (titan_platform_compose_symbols(backend_symbols, backend_symbol_count,
+                                       &combined, &combined_count) != 0)
+        return -1;
+    int result = titan_native_loader_init_clash_royale(loader, combined,
+                                                        combined_count,
+                                                        native_lib_dir);
+    titan_platform_free_symbols(combined);
+    return result;
+}
 uintptr_t titan_native_loader_find(TitanNativeLoader *loader,
                                    const char *symbol_name) {
     if (!loader || !symbol_name) return 0;
