@@ -109,7 +109,11 @@ int main(void) {
     if (dir_close(stale_dir) == 0 || errno != EBADF) return 48;
     void *root_dir = dir_open("/");
     if (!root_dir) return 49;
+    errno = 0;
+    if (dir_read(stale_dir) != NULL || errno != EBADF) return 54;
     if (dir_close(root_dir) != 0) return 50;
+    void *trailing_dir = dir_open("/data/");
+    if (!trailing_dir || dir_close(trailing_dir) != 0) return 55;
     errno = 0;
     if (dir_open("../secret") != NULL || errno != EACCES) return 51;
     errno = 0;
