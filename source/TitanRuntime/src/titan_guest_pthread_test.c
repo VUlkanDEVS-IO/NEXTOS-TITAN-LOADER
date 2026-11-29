@@ -38,6 +38,9 @@ typedef int (TITAN_GUEST_ABI *AttrSetSchedParamFn)(void *, const struct sched_pa
 typedef int (TITAN_GUEST_ABI *AttrGetSchedParamFn)(const void *, struct sched_param *);
 typedef int (TITAN_GUEST_ABI *AttrSetInheritFn)(void *, int);
 typedef int (TITAN_GUEST_ABI *AttrGetInheritFn)(const void *, int *);
+typedef int (TITAN_GUEST_ABI *RwlockInitFn)(void *, const void *);
+typedef int (TITAN_GUEST_ABI *RwlockOpFn)(void *);
+typedef int (TITAN_GUEST_ABI *RwlockTimedFn)(void *, const struct timespec *);
 static MutexFn mlock_fn,munlock_fn,mdestroy_fn;
 static MutexTimedLockFn mtimedlock_fn;
 static InitFn minit_fn;
@@ -67,10 +70,15 @@ static AttrSetSchedParamFn attr_setschedparam_fn;
 static AttrGetSchedParamFn attr_getschedparam_fn;
 static AttrSetInheritFn attr_setinheritsched_fn;
 static AttrGetInheritFn attr_getinheritsched_fn;
-static unsigned char guest_mutex[64],guest_cond[64],guest_once[64];
+static RwlockInitFn rwlock_init_fn;
+static RwlockOpFn rwlock_destroy_fn, rwlock_rdlock_fn, rwlock_wrlock_fn;
+static RwlockOpFn rwlock_tryrdlock_fn, rwlock_trywrlock_fn, rwlock_unlock_fn;
+static RwlockTimedFn rwlock_timedrdlock_fn, rwlock_timedwrlock_fn;
+static unsigned char guest_mutex[64],guest_cond[64],guest_once[64],guest_rwlock[128];
 static atomic_int ready,once_count,destructor_count;
 static atomic_int name_ready,name_release;
 static atomic_int detached_started,detached_release,detached_completed;
+static atomic_int rwlock_writer_acquired;
 static uint32_t tls_key, tls_delete_key;
 static void TITAN_GUEST_ABI tls_destructor(void *p){if(p==(void *)(uintptr_t)0x1234)atomic_fetch_add(&destructor_count,1);}
 static void TITAN_GUEST_ABI once_callback(void){atomic_fetch_add(&once_count,1);}
@@ -91,6 +99,13 @@ static void *TITAN_GUEST_ABI named_worker(void *unused) {
     atomic_store(&name_ready, 1);
     while (!atomic_load(&name_release)) sched_yield();
     return (void *)(uintptr_t)0x66;
+}
+static void *TITAN_GUEST_ABI rwlock_writer_worker(void *unused) {
+    (void)unused;
+    if (rwlock_wrlock_fn(guest_rwlock) != 0) return (void *)1;
+    atomic_store(&rwlock_writer_acquired, 1);
+    if (rwlock_unlock_fn(guest_rwlock) != 0) return (void *)2;
+    return (void *)(uintptr_t)0x88;
 }
 static void *TITAN_GUEST_ABI worker(void *unused){
     (void)unused;
@@ -130,7 +145,16 @@ int main(void){
     FIND("pthread_attr_getschedparam",attr_getschedparam_fn,AttrGetSchedParamFn);
     FIND("pthread_attr_setinheritsched",attr_setinheritsched_fn,AttrSetInheritFn);
     FIND("pthread_attr_getinheritsched",attr_getinheritsched_fn,AttrGetInheritFn);
-    if(!minit_fn||!mdestroy_fn||!mlock_fn||!munlock_fn||!mtimedlock_fn||!cinit_fn||!csignal_fn||!cdestroy_fn||!cwait_fn||!ctimedwait_fn||!create_fn||!join_fn||!once_fn||!key_create_fn||!setspecific_fn||!getspecific_fn||!key_delete_fn||!self_fn||!setname_fn||!getname_fn||!attr_init_fn||!attr_destroy_fn||!attr_setdetachstate_fn||!attr_getdetachstate_fn||!attr_setstacksize_fn||!attr_getstacksize_fn||!attr_setguardsize_fn||!attr_getguardsize_fn||!attr_setschedpolicy_fn||!attr_getschedpolicy_fn||!attr_setschedparam_fn||!attr_getschedparam_fn||!attr_setinheritsched_fn||!attr_getinheritsched_fn)return 1;
+    FIND("pthread_rwlock_init",rwlock_init_fn,RwlockInitFn);
+    FIND("pthread_rwlock_destroy",rwlock_destroy_fn,RwlockOpFn);
+    FIND("pthread_rwlock_rdlock",rwlock_rdlock_fn,RwlockOpFn);
+    FIND("pthread_rwlock_wrlock",rwlock_wrlock_fn,RwlockOpFn);
+    FIND("pthread_rwlock_tryrdlock",rwlock_tryrdlock_fn,RwlockOpFn);
+    FIND("pthread_rwlock_trywrlock",rwlock_trywrlock_fn,RwlockOpFn);
+    FIND("pthread_rwlock_timedrdlock",rwlock_timedrdlock_fn,RwlockTimedFn);
+    FIND("pthread_rwlock_timedwrlock",rwlock_timedwrlock_fn,RwlockTimedFn);
+    FIND("pthread_rwlock_unlock",rwlock_unlock_fn,RwlockOpFn);
+    if(!minit_fn||!mdestroy_fn||!mlock_fn||!munlock_fn||!mtimedlock_fn||!cinit_fn||!csignal_fn||!cdestroy_fn||!cwait_fn||!ctimedwait_fn||!create_fn||!join_fn||!once_fn||!key_create_fn||!setspecific_fn||!getspecific_fn||!key_delete_fn||!self_fn||!setname_fn||!getname_fn||!attr_init_fn||!attr_destroy_fn||!attr_setdetachstate_fn||!attr_getdetachstate_fn||!attr_setstacksize_fn||!attr_getstacksize_fn||!attr_setguardsize_fn||!attr_getguardsize_fn||!attr_setschedpolicy_fn||!attr_getschedpolicy_fn||!attr_setschedparam_fn||!attr_getschedparam_fn||!attr_setinheritsched_fn||!attr_getinheritsched_fn||!rwlock_init_fn||!rwlock_destroy_fn||!rwlock_rdlock_fn||!rwlock_wrlock_fn||!rwlock_tryrdlock_fn||!rwlock_trywrlock_fn||!rwlock_timedrdlock_fn||!rwlock_timedwrlock_fn||!rwlock_unlock_fn)return 1;
     if(minit_fn(guest_mutex,NULL)||cinit_fn(guest_cond,NULL))return 2;
     if(mlock_fn(guest_mutex))return 3;
     struct timespec deadline; if(clock_gettime(CLOCK_REALTIME,&deadline)!=0)return 14;
@@ -241,6 +265,44 @@ int main(void){
     if (create_fn(&invalid_attr_tid, invalid_guest_attr,
                   detached_worker, NULL) != EINVAL) return 49;
     if (attr_init_fn(NULL) != EINVAL) return 50;
+    if (rwlock_init_fn(NULL, NULL) != EINVAL) return 65;
+    if (rwlock_init_fn(guest_rwlock, guest_mutex) != ENOTSUP) return 66;
+    if (rwlock_init_fn(guest_rwlock, NULL) != 0) return 67;
+    if (rwlock_init_fn(guest_rwlock, NULL) != EBUSY) return 68;
+    if (rwlock_rdlock_fn(guest_rwlock) != 0) return 69;
+    if (rwlock_trywrlock_fn(guest_rwlock) != EBUSY) return 70;
+
+    /* A writer must wait without holding the global registry lock, so the
+     * current reader can enter the guest unlock wrapper and release it. */
+    uint32_t rwlock_writer_tid = 0;
+    if (create_fn(&rwlock_writer_tid, NULL, rwlock_writer_worker, NULL) != 0 ||
+        !rwlock_writer_tid) return 71;
+    sched_yield();
+    if (rwlock_unlock_fn(guest_rwlock) != 0) return 72;
+    void *rwlock_writer_result = NULL;
+    if (join_fn(rwlock_writer_tid, &rwlock_writer_result) != 0 ||
+        rwlock_writer_result != (void *)(uintptr_t)0x88 ||
+        !atomic_load(&rwlock_writer_acquired)) return 73;
+
+    if (rwlock_wrlock_fn(guest_rwlock) != 0) return 74;
+    if (rwlock_tryrdlock_fn(guest_rwlock) != EBUSY ||
+        rwlock_trywrlock_fn(guest_rwlock) != EBUSY) return 75;
+    if (rwlock_unlock_fn(guest_rwlock) != 0) return 76;
+    struct timespec rwlock_deadline;
+    if (clock_gettime(CLOCK_REALTIME, &rwlock_deadline) != 0) return 77;
+    rwlock_deadline.tv_sec += 1;
+    if (rwlock_timedrdlock_fn(guest_rwlock, &rwlock_deadline) != 0) return 78;
+    if (rwlock_unlock_fn(guest_rwlock) != 0) return 79;
+    if (rwlock_timedwrlock_fn(guest_rwlock, &rwlock_deadline) != 0) return 80;
+    if (rwlock_unlock_fn(guest_rwlock) != 0) return 81;
+    if (rwlock_timedrdlock_fn(guest_rwlock, NULL) != EINVAL ||
+        rwlock_timedwrlock_fn(guest_rwlock, NULL) != EINVAL) return 82;
+    if (rwlock_destroy_fn(guest_rwlock) != 0 ||
+        rwlock_destroy_fn(guest_rwlock) != EINVAL) return 83;
+    if (rwlock_rdlock_fn(NULL) != EINVAL ||
+        rwlock_wrlock_fn(NULL) != EINVAL ||
+        rwlock_unlock_fn(NULL) != EINVAL) return 84;
+
     if(mdestroy_fn(guest_mutex))return 17;
     if(cdestroy_fn(guest_cond))return 18;
     titan_guest_pthread_reset();
