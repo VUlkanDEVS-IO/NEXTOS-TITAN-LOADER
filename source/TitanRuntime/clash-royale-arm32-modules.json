@@ -290,7 +290,7 @@
     "unresolved_external_platform_imports_must_be_supplied_by_base_symbols": true
   },
   "platform_import_implementation": {
-    "status": "partial_guest_pcs_provider_implemented",
+    "status": "partial_guest_pcs_provider_implemented_ci_validation_pending_latest_fortify_and_backend_changes",
     "source": "source/TitanRuntime/src/titan_platform_imports.c",
     "header": "source/TitanRuntime/include/titan_platform_imports.h",
     "loader_entrypoint": "titan_native_loader_init_clash_royale_platform",
@@ -385,6 +385,8 @@
       "loader_api": "titan_native_loader_init_clash_royale_with_backend",
       "duplicate_symbols": "rejected",
       "purpose": "Accept only explicitly supplied guest-PCS symbols from future Android Native, EGL and GLES backends; no such backend is bundled yet."
-    }
+    },
+    "base_symbol_entries": 105,
+    "security_policy": "No direct host filesystem or descriptor forwarding; those imports remain unresolved until sandboxed guest path/FD virtualization exists. No predictable stack canary is exported."
   }
 }
