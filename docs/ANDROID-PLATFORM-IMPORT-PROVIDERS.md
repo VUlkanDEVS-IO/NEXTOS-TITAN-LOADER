@@ -28,7 +28,7 @@ These are not safe to forward by name alone:
 
 - remaining filesystem/descriptor APIs (`stat`, `fstat`, directory enumeration, `openat`, cwd, mmap, poll/select and sockets): the first sandboxed subset exists, but these APIs still need Android structure translation and virtual-FD integration
 
-- pthread APIs: Bionic and host pthread object layouts/TLS and callback PCS must be reconciled first
+- pthread APIs: a first opaque-object/host-pthread bridge now exists for mutexes, conditions, create/join/detach/self/equal, once and TLS keys; attr objects, timed waits, cancellation, robust/priority protocols, full Bionic object semantics and key-delete cleanup still need work
 - `dlopen`, `dlsym`, `dlclose`, `dlerror`: a limited guest dispatcher is implemented. It accepts only already-mapped Titan modules and built-in libc/libm/libdl/liblog namespaces; `dlsym` currently uses the process-global Titan symbol table, and `dlclose` does not unmap modules. `dladdr` and `dl_unwind_find_exidx` remain unresolved. The host dynamic linker is never asked to load guest ARM softfp modules
 - `AAsset*`, `ANativeWindow_*`: require JNI object conversion, Android asset-manager semantics and a real window/surface backend
 - EGL/GLES: require a verified guest-compatible EGL/GLES implementation and surface lifecycle; do not alias arbitrary host symbols
@@ -44,7 +44,7 @@ CI compiles and runs the provider self-test on the host and as ARMHF under QEMU.
 ## Next implementation order
 
 1. Expand the filesystem sandbox with stat/fstat translation, directory enumeration, cwd, openat, mmap and virtual-FD poll/select.
-2. Implement Bionic pthread mutexes, conditions, thread creation/join, TLS keys and guest-PCS callback trampolines.
+2. Expand and harden the first Bionic pthread bridge: attribute translation, timed waits, cancellation/cleanup, complete TLS lifecycle and concurrent stress tests.
 3. Improve the guest dynamic-loader scope to honor per-handle dependency visibility, add `dladdr` and ARM EHABI `dl_unwind_find_exidx`, and track handle references.
 4. Connect Android assets and native window calls to a real JNI/surface bridge.
 5. Add EGL/GLES only after the R36S GPU driver and surface path are measured on device.
@@ -78,3 +78,20 @@ The root must be created and configured by the host before guest execution; no A
 ## Filesystem sandbox CI result
 
 CI run #159 passed both the native host filesystem test and the ARMHF/QEMU filesystem test, including the guest AAPCS wrappers. The same run passed ARMHF cross-compilation and assembled the DarkLauncher artifact. The test proves the sandbox helper's tested path/FD behavior under QEMU; it does not mean the launcher currently starts an Android runtime or configures a per-game root automatically. The host runtime must call `titan_guest_fs_init()` with a trusted, pre-created game directory before any guest code runs.
+
+
+## Bionic pthread compatibility — first slice
+
+Added `titan_guest_pthread.c` and `titan_guest_pthread.h`. Android guest synchronization objects are treated as opaque guest-memory addresses and mapped to private host `pthread_mutex_t`, `pthread_cond_t`, and once-state records; host pthread layouts are never written into guest objects.
+
+The first exported guest-PCS surface includes:
+
+- `pthread_mutex_init/destroy/lock/trylock/unlock`
+- `pthread_cond_init/destroy/wait/signal/broadcast`
+- `pthread_create/join/detach/self/equal`
+- `pthread_once`
+- `pthread_key_create/delete`, `pthread_setspecific`, `pthread_getspecific`
+
+Thread start routines, once callbacks and TLS destructors are called through explicitly typed `TITAN_GUEST_ABI` function pointers. Guest thread IDs are 32-bit opaque IDs, not host `pthread_t` values. Thread attributes and mutex/condition attributes are accepted only when NULL; non-NULL attributes return `ENOTSUP` rather than being misinterpreted. Registry capacities are bounded (64 mutexes, 64 conditions, 64 once objects, 32 tracked threads and 64 TLS keys).
+
+The host and ARMHF/QEMU self-test checks symbol registration, guest callback PCS, mutex/condition hand-off, thread create/join and return values, TLS destructor execution, and once-only callback execution. This is a first compatibility slice, not full Bionic pthread parity. Timed waits, attributes, cancellation/cleanup handlers, robust and priority protocols, fork behavior, full TLS key deletion lifecycle, contention stress, and integration with an actual guest ELF remain outstanding. The guest runtime must initialize/reset this registry at the correct application lifecycle boundaries; the launcher does not yet invoke it automatically.
