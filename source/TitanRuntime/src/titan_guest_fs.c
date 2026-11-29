@@ -24,6 +24,7 @@
 #include <sys/un.h>
 #include <sys/syscall.h>
 #include <sys/types.h>
+#include <sys/utsname.h>
 #include <sys/uio.h>
 #include <unistd.h>
 
@@ -382,6 +383,15 @@ static int TITAN_GUEST_ABI guest_getsockname(int fd, struct sockaddr *address,
 static int TITAN_GUEST_ABI guest_getpeername(int fd, struct sockaddr *address,
                                              socklen_t *address_length) {
     return guest_socket_name(fd, address, address_length, 1);
+}
+
+static int TITAN_GUEST_ABI guest_uname(struct utsname *information) {
+    if (!information) { errno = EFAULT; return -1; }
+    return uname(information);
+}
+static int TITAN_GUEST_ABI guest_gethostname(char *name, size_t length) {
+    if (!name && length != 0) { errno = EFAULT; return -1; }
+    return gethostname(name, length);
 }
 
 static int TITAN_GUEST_ABI guest_getifaddrs(struct ifaddrs **interfaces) {
@@ -1430,6 +1440,8 @@ size_t titan_guest_fs_append_symbols(DynLibFunction *symbols, size_t capacity,
         { (char *)"setsockopt", (uintptr_t)&guest_setsockopt },
         { (char *)"getsockopt", (uintptr_t)&guest_getsockopt },
         { (char *)"shutdown", (uintptr_t)&guest_shutdown },
+        { (char *)"uname", (uintptr_t)&guest_uname },
+        { (char *)"gethostname", (uintptr_t)&guest_gethostname },
         { (char *)"getifaddrs", (uintptr_t)&guest_getifaddrs },
         { (char *)"freeifaddrs", (uintptr_t)&guest_freeifaddrs },
         { (char *)"if_nametoindex", (uintptr_t)&guest_if_nametoindex },
