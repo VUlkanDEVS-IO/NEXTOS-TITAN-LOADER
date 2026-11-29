@@ -327,6 +327,64 @@ static int TITAN_GUEST_ABI guest_connect(int fd, const struct sockaddr *address,
     return result;
 }
 
+static ssize_t TITAN_GUEST_ABI guest_send(int fd, const void *buffer,
+                                                size_t length, int flags) {
+    int host_fd, saved_errno;
+    ssize_t result;
+    host_fd = duplicate_guest_fd(fd);
+    if (host_fd < 0) return -1;
+    result = send(host_fd, buffer, length, flags);
+    saved_errno = errno;
+    close(host_fd);
+    errno = saved_errno;
+    return result;
+}
+
+static ssize_t TITAN_GUEST_ABI guest_recv(int fd, void *buffer,
+                                           size_t length, int flags) {
+    int host_fd, saved_errno;
+    ssize_t result;
+    host_fd = duplicate_guest_fd(fd);
+    if (host_fd < 0) return -1;
+    result = recv(host_fd, buffer, length, flags);
+    saved_errno = errno;
+    close(host_fd);
+    errno = saved_errno;
+    return result;
+}
+
+static ssize_t TITAN_GUEST_ABI guest_sendto(int fd, const void *buffer,
+        size_t length, int flags, const struct sockaddr *destination,
+        socklen_t destination_length) {
+    int host_fd, saved_errno;
+    ssize_t result;
+    if (!destination && destination_length != 0) { errno = EFAULT; return -1; }
+    if (destination && validate_guest_sockaddr(destination, destination_length) != 0)
+        return -1;
+    host_fd = duplicate_guest_fd(fd);
+    if (host_fd < 0) return -1;
+    result = sendto(host_fd, buffer, length, flags, destination, destination_length);
+    saved_errno = errno;
+    close(host_fd);
+    errno = saved_errno;
+    return result;
+}
+
+static ssize_t TITAN_GUEST_ABI guest_recvfrom(int fd, void *buffer,
+        size_t length, int flags, struct sockaddr *source,
+        socklen_t *source_length) {
+    int host_fd, saved_errno;
+    ssize_t result;
+    if (source && !source_length) { errno = EFAULT; return -1; }
+    host_fd = duplicate_guest_fd(fd);
+    if (host_fd < 0) return -1;
+    result = recvfrom(host_fd, buffer, length, flags, source, source_length);
+    saved_errno = errno;
+    close(host_fd);
+    errno = saved_errno;
+    return result;
+}
+
 static int TITAN_GUEST_ABI guest_open_impl(const char *path, int flags,
                                            mode_t mode) {
     char leaf[PATH_MAX];
@@ -1218,6 +1276,10 @@ size_t titan_guest_fs_append_symbols(DynLibFunction *symbols, size_t capacity,
         { (char *)"socket", (uintptr_t)&guest_socket },
         { (char *)"bind", (uintptr_t)&guest_bind },
         { (char *)"connect", (uintptr_t)&guest_connect },
+        { (char *)"send", (uintptr_t)&guest_send },
+        { (char *)"recv", (uintptr_t)&guest_recv },
+        { (char *)"sendto", (uintptr_t)&guest_sendto },
+        { (char *)"recvfrom", (uintptr_t)&guest_recvfrom },
         { (char *)"socketpair", (uintptr_t)&guest_socketpair },
         { (char *)"close", (uintptr_t)&guest_close },
         { (char *)"fcntl", (uintptr_t)&guest_fcntl },
