@@ -44,6 +44,16 @@ typedef struct TitanAndroidStat32 {
     uint64_t st_ino;
 } TitanAndroidStat32;
 
+/* Bionic ARM32 dirent layout (dirent and dirent64 are identical).
+ * DIR handles returned to the guest are opaque virtual tokens, never host DIR*. */
+typedef struct TitanAndroidDirent32 {
+    uint64_t d_ino;
+    int64_t d_off;
+    uint16_t d_reclen;
+    uint8_t d_type;
+    char d_name[256];
+} TitanAndroidDirent32;
+
 /* Internal: append guest filesystem exports to a caller-owned table. */
 size_t titan_guest_fs_append_symbols(DynLibFunction *symbols, size_t capacity,
                                      size_t offset);
