@@ -380,6 +380,42 @@ static int TITAN_GUEST_ABI guest_getpeername(int fd, struct sockaddr *address,
     return guest_socket_name(fd, address, address_length, 1);
 }
 
+static int TITAN_GUEST_ABI guest_setsockopt(int fd, int level, int option,
+        const void *value, socklen_t value_length) {
+    int host_fd, result, saved_errno;
+    host_fd = duplicate_guest_fd(fd);
+    if (host_fd < 0) return -1;
+    result = setsockopt(host_fd, level, option, value, value_length);
+    saved_errno = errno;
+    close(host_fd);
+    errno = saved_errno;
+    return result;
+}
+
+static int TITAN_GUEST_ABI guest_getsockopt(int fd, int level, int option,
+        void *value, socklen_t *value_length) {
+    int host_fd, result, saved_errno;
+    if (!value_length) { errno = EFAULT; return -1; }
+    host_fd = duplicate_guest_fd(fd);
+    if (host_fd < 0) return -1;
+    result = getsockopt(host_fd, level, option, value, value_length);
+    saved_errno = errno;
+    close(host_fd);
+    errno = saved_errno;
+    return result;
+}
+
+static int TITAN_GUEST_ABI guest_shutdown(int fd, int how) {
+    int host_fd, result, saved_errno;
+    host_fd = duplicate_guest_fd(fd);
+    if (host_fd < 0) return -1;
+    result = shutdown(host_fd, how);
+    saved_errno = errno;
+    close(host_fd);
+    errno = saved_errno;
+    return result;
+}
+
 static ssize_t TITAN_GUEST_ABI guest_send(int fd, const void *buffer,
                                                 size_t length, int flags) {
     int host_fd, saved_errno;
@@ -1338,6 +1374,9 @@ size_t titan_guest_fs_append_symbols(DynLibFunction *symbols, size_t capacity,
         { (char *)"accept4", (uintptr_t)&guest_accept4 },
         { (char *)"getsockname", (uintptr_t)&guest_getsockname },
         { (char *)"getpeername", (uintptr_t)&guest_getpeername },
+        { (char *)"setsockopt", (uintptr_t)&guest_setsockopt },
+        { (char *)"getsockopt", (uintptr_t)&guest_getsockopt },
+        { (char *)"shutdown", (uintptr_t)&guest_shutdown },
         { (char *)"socketpair", (uintptr_t)&guest_socketpair },
         { (char *)"close", (uintptr_t)&guest_close },
         { (char *)"fcntl", (uintptr_t)&guest_fcntl },
