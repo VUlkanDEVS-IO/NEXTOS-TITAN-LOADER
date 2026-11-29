@@ -347,8 +347,9 @@ int main(void) {
         mprotect_guest(shared_mapping, runtime_page, PROT_READ) != 0 ||
         mprotect_guest(shared_mapping, runtime_page,
                        PROT_READ | PROT_WRITE) != 0) return 369;
-    if (pr(mapping_file, memfd_data, 1, 0) != 1 || memfd_data[0] != 'M')
-        return 370;
+    char mapping_readback[2] = {0};
+    if (pr(mapping_file, mapping_readback, 1, 0) != 1 ||
+        mapping_readback[0] != 'M') return 370;
     if (munmap_guest(shared_mapping, runtime_page) != 0) return 371;
 
     void *offset64_mapping = mmap64_guest(NULL, runtime_page,
