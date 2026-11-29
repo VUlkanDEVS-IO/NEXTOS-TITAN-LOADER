@@ -64,3 +64,7 @@ A second static classification was run against the same official ARM32 split for
 | `libsentry.so` | 129 | 39 other review, 22 pthread, 22 libc/string, 11 Android fortify |
 
 This confirms that libc++/FMOD cannot be made loadable by adding only a handful of `libc` names. The next substantial blockers are C++ ABI completeness, pthread/TLS, stdio/filesystem layout, ARM unwind support, and network semantics. The current provider table is a deliberately small verified subset; the synthetic loader test does not load any of these official ELF files.
+
+## CI result
+
+CI run #136 passed the host provider self-test, ARMHF cross-compilation, and QEMU execution. The test exercised guest-PCS libc/libm/log calls, checked fortify routines, ARM EABI memory helpers, C++ destructor callbacks, external backend table composition, duplicate rejection, and the limited Titan-backed libdl dispatcher. The loader-order test still uses synthetic ELF fixtures and a stubbed `so_util` backend; no official APK library was loaded or relocated by this test.
