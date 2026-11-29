@@ -274,6 +274,19 @@ static int TITAN_GUEST_ABI guest_mkdir(const char *path, mode_t mode) {
     result = mkdirat(parent, leaf, mode & 0777); saved_errno = errno; close(parent); errno = saved_errno;
     return result;
 }
+static int TITAN_GUEST_ABI guest_access(const char *path, int mode) {
+    char leaf[PATH_MAX];
+    int parent = -1, result, saved_errno;
+    if (mode & ~(R_OK | W_OK | X_OK | F_OK)) { errno = EINVAL; return -1; }
+    if (resolve_parent(path, &parent, leaf) != 0) return -1;
+    /* faccessat operates relative to the sandboxed parent descriptor. */
+    result = faccessat(parent, leaf, mode, 0);
+    saved_errno = errno;
+    close(parent);
+    errno = saved_errno;
+    return result;
+}
+
 static int TITAN_GUEST_ABI guest_rename(const char *old_path, const char *new_path) {
     char old_leaf[PATH_MAX], new_leaf[PATH_MAX];
     int old_parent, new_parent, result, saved_errno;
@@ -302,7 +315,8 @@ size_t titan_guest_fs_append_symbols(DynLibFunction *symbols, size_t capacity,
         { (char *)"unlink", (uintptr_t)&guest_unlink },
         { (char *)"rmdir", (uintptr_t)&guest_rmdir },
         { (char *)"mkdir", (uintptr_t)&guest_mkdir },
-        { (char *)"rename", (uintptr_t)&guest_rename }
+        { (char *)"rename", (uintptr_t)&guest_rename },
+        { (char *)"access", (uintptr_t)&guest_access }
     };
     size_t count = sizeof(entries) / sizeof(entries[0]);
     if (!symbols || offset > capacity || count > capacity - offset) return 0;
