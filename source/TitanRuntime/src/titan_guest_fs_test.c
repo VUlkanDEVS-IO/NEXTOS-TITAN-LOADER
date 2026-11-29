@@ -189,6 +189,7 @@ int main(void) {
 #endif
     memset(&guest_st,0xA5,sizeof(guest_st));
     if(fstat_guest(fd,&guest_st)!=0 || guest_st.st_size!=0 || (guest_st.st_mode & 0777)!=0600) return 35;
+    if (fstat_guest(1, &guest_st) != 0 || guest_st.st_mode == 0) return 169;
     if(stat_guest("/data/save.bin",&guest_st)!=0 || guest_st.st_size!=0 || (guest_st.st_mode & 0777)!=0600) return 36;
     if (fstatat_guest(AT_FDCWD, "/data/save.bin", &guest_st, 0) != 0 ||
         guest_st.st_size != 0 || (guest_st.st_mode & 0777) != 0600) return 128;
