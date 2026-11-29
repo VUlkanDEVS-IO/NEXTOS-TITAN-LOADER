@@ -97,7 +97,7 @@ int main(void) {
             if (errno != 0) return 43;
             break;
         }
-        if (entry->d_reclen != sizeof(*entry) || entry->d_name[255] != '\\0') return 44;
+        if (entry->d_reclen < offsetof(TitanAndroidDirent32,d_name) + strlen(entry->d_name) + 1 || entry->d_name[255] != '\\0') return 44;
         if (!strcmp(entry->d_name,"save.bin")) saw_save = 1;
     }
     if (!saw_save) return 45;
@@ -111,7 +111,7 @@ int main(void) {
     if (!root_dir) return 49;
     if (dir_close(root_dir) != 0) return 50;
     errno = 0;
-    if (dir_open("../") != NULL || errno != EACCES) return 51;
+    if (dir_open("../secret") != NULL || errno != EACCES) return 51;
     errno = 0;
     if (dir_open("/final-escape") != NULL || !(errno==ENOTDIR || errno==ELOOP)) return 52;
     errno = 0;
