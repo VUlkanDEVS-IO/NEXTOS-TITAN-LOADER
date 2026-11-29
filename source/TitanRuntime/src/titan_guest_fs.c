@@ -238,6 +238,29 @@ static off_t TITAN_GUEST_ABI guest_lseek(int fd, off_t offset, int whence) {
     fd_unlock();
     return result;
 }
+static ssize_t TITAN_GUEST_ABI guest_pread(int fd, void *buffer,
+                                                    size_t count, off_t offset) {
+    ssize_t result;
+    if (fd >= 0 && fd <= 2) { errno = EBADF; return -1; }
+    fd_lock();
+    int host_fd = guest_host_fd_locked(fd);
+    if (host_fd < 0) { fd_unlock(); errno = EBADF; return -1; }
+    result = pread(host_fd, buffer, count, offset);
+    fd_unlock();
+    return result;
+}
+static ssize_t TITAN_GUEST_ABI guest_pwrite(int fd, const void *buffer,
+                                             size_t count, off_t offset) {
+    ssize_t result;
+    if (fd >= 0 && fd <= 2) { errno = EBADF; return -1; }
+    fd_lock();
+    int host_fd = guest_host_fd_locked(fd);
+    if (host_fd < 0) { fd_unlock(); errno = EBADF; return -1; }
+    result = pwrite(host_fd, buffer, count, offset);
+    fd_unlock();
+    return result;
+}
+
 static int TITAN_GUEST_ABI guest_fsync(int fd) {
     int result;
     fd_lock();
@@ -365,6 +388,10 @@ size_t titan_guest_fs_append_symbols(DynLibFunction *symbols, size_t capacity,
         { (char *)"close", (uintptr_t)&guest_close },
         { (char *)"lseek", (uintptr_t)&guest_lseek },
         { (char *)"lseek64", (uintptr_t)&guest_lseek },
+        { (char *)"pread", (uintptr_t)&guest_pread },
+        { (char *)"pread64", (uintptr_t)&guest_pread },
+        { (char *)"pwrite", (uintptr_t)&guest_pwrite },
+        { (char *)"pwrite64", (uintptr_t)&guest_pwrite },
         { (char *)"fsync", (uintptr_t)&guest_fsync },
         { (char *)"ftruncate", (uintptr_t)&guest_ftruncate },
         { (char *)"unlink", (uintptr_t)&guest_unlink },
