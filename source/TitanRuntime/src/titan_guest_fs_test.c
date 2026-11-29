@@ -374,6 +374,7 @@ int main(void) {
     if (tcp_accepted < 3) return 237;
     if (!(fcntl_guest(tcp_accepted, F_GETFL) & O_NONBLOCK) ||
         !(fcntl_guest(tcp_accepted, F_GETFD) & FD_CLOEXEC)) return 238;
+    if (fcntl_guest(tcp_accepted, F_SETFL, 0) != 0) return 244;
     if (send_guest(tcp_client, "tcp", 3, 0) != 3) return 239;
     memset(pipe_buffer, 0, sizeof(pipe_buffer));
     if (recv_guest(tcp_accepted, pipe_buffer, 3, 0) != 3 ||
