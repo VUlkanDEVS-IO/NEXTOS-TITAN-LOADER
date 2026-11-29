@@ -34,9 +34,9 @@ jobs:
           cc -std=c11 -Wall -Wextra -Werror -O2 -Isource/TitanRuntime/include -c source/TitanRuntime/src/titan_jni_abi_probe.c -o /tmp/titan-jni-abi-probe-host.o
           cc -std=c11 -Wall -Wextra -Werror -O2 source/src/titan_abi_probe.c -o /tmp/titan-abi-probe-host
           /tmp/titan-abi-probe-host
-          cc -std=c11 -Wall -Wextra -Werror -O2 -Isource/TitanRuntime/include source/TitanRuntime/src/titan_native_loader.c source/TitanRuntime/src/titan_platform_imports.c source/TitanRuntime/src/titan_native_loader_provider_test.c -lm -o /tmp/titan-native-provider-test
+          cc -std=c11 -Wall -Wextra -Werror -O2 -Isource/TitanRuntime/include source/TitanRuntime/src/titan_native_loader.c source/TitanRuntime/src/titan_platform_imports.c source/TitanRuntime/src/titan_guest_fs.c source/TitanRuntime/src/titan_native_loader_provider_test.c -lm -o /tmp/titan-native-provider-test
           /tmp/titan-native-provider-test
-          cc -std=c11 -Wall -Wextra -Werror -O2 -Isource/TitanRuntime/include source/TitanRuntime/src/titan_platform_imports.c source/TitanRuntime/src/titan_platform_imports_test.c -lm -o /tmp/titan-platform-imports-test
+          cc -std=c11 -Wall -Wextra -Werror -O2 -Isource/TitanRuntime/include source/TitanRuntime/src/titan_platform_imports.c source/TitanRuntime/src/titan_guest_fs.c source/TitanRuntime/src/titan_platform_imports_test.c -lm -o /tmp/titan-platform-imports-test
           /tmp/titan-platform-imports-test
       - name: Cross-compile launcher and legacy Titan objects for ARMHF
         shell: bash
@@ -68,7 +68,8 @@ jobs:
             arm-linux-gnueabihf-gcc $CFLAGS -Isource/TitanRuntime/include -c source/TitanRuntime/src/titan_jni_abi_probe.c -o /tmp/titan_jni_abi_probe.o
             arm-linux-gnueabihf-gcc $CFLAGS -Isource/TitanRuntime/include -c source/TitanRuntime/src/titan_native_loader.c -o /tmp/titan_native_loader.o
             arm-linux-gnueabihf-gcc $CFLAGS -Isource/TitanRuntime/include -c source/TitanRuntime/src/titan_platform_imports.c -o /tmp/titan_platform_imports.o
-            arm-linux-gnueabihf-gcc $CFLAGS -Isource/TitanRuntime/include source/TitanRuntime/src/titan_platform_imports.c source/TitanRuntime/src/titan_platform_imports_test.c -lm -o /tmp/titan-platform-imports-armhf-test
+            arm-linux-gnueabihf-gcc $CFLAGS -Isource/TitanRuntime/include -c source/TitanRuntime/src/titan_guest_fs.c -o /tmp/titan_guest_fs.o
+            arm-linux-gnueabihf-gcc $CFLAGS -Isource/TitanRuntime/include source/TitanRuntime/src/titan_platform_imports.c source/TitanRuntime/src/titan_guest_fs.c source/TitanRuntime/src/titan_platform_imports_test.c -lm -o /tmp/titan-platform-imports-armhf-test
             qemu-arm -L /usr/arm-linux-gnueabihf /tmp/titan-platform-imports-armhf-test
             arm-linux-gnueabihf-readelf -A /tmp/titan-platform-imports-armhf-test > /tmp/titan-platform-imports-abi.txt
             arm-linux-gnueabihf-gcc $CFLAGS -Isource/TitanRuntime/include -c source/TitanRuntime/src/royale_offline_nextos_main.c -o /tmp/royale_offline_nextos_main.o
