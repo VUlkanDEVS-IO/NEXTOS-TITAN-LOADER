@@ -3,7 +3,7 @@
 Atualizado em 2026-11-29. Progresso incremental: Builds 1–57/100 aprovadas; Build 58/100 em validação. As Builds 49–51 passaram na suíte host/JNI, cross-compile ARMHF, testes ARMHF/QEMU e empacotamento DarkLauncher. A execução no R36S físico continua pendente.
 
 ## Em validação
-- Build 58/100: adicionada tabela guest de `pthread_mutexattr_t`; `pthread_mutex_init` aceita atributos traduzidos. Expostos init/destroy, get/set type e pshared; `PTHREAD_PROCESS_SHARED` será rejeitado explicitamente porque o runtime ainda não compartilha a tabela de sincronização entre processos. Testes de mutex recursivo e error-checking, defaults e entradas inválidas. CI pendente.
+- Build 58/100: adicionada tabela guest de `pthread_mutexattr_t`; `pthread_mutex_init` aceita atributos traduzidos. Expostos init/destroy e get/set de type e pshared; `PTHREAD_PROCESS_SHARED` retorna `ENOTSUP`, pois a tabela de sincronização ainda é por processo. Testes de mutex recursivo e error-checking, defaults, inicialização duplicada, atributos inválidos e rejeição de process-shared. CI pendente.
 
 
 
