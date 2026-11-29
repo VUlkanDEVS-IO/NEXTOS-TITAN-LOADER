@@ -240,7 +240,7 @@ static ssize_t TITAN_GUEST_ABI guest_write(int fd, const void *buffer, size_t co
 static int TITAN_GUEST_ABI guest_dup(int fd) {
     int copy;
     fd_lock();
-    int host_fd = guest_host_fd_locked(fd);
+    int host_fd = (fd >= 0 && fd <= 2) ? fd : guest_host_fd_locked(fd);
     if (host_fd < 0) { fd_unlock(); errno = EBADF; return -1; }
     copy = dup(host_fd);
     fd_unlock();
@@ -253,7 +253,7 @@ static int TITAN_GUEST_ABI guest_dup2(int old_fd, int new_fd) {
     int old_host, replacement, index;
     if (new_fd < TITAN_GUEST_FD_BASE || new_fd >= TITAN_GUEST_FD_BASE + TITAN_GUEST_FD_CAPACITY) { errno = EBADF; return -1; }
     fd_lock();
-    old_host = guest_host_fd_locked(old_fd);
+    old_host = (old_fd >= 0 && old_fd <= 2) ? old_fd : guest_host_fd_locked(old_fd);
     if (old_host < 0) { fd_unlock(); errno = EBADF; return -1; }
     if (old_fd == new_fd) { fd_unlock(); return new_fd; }
     replacement = dup(old_host);
@@ -281,7 +281,7 @@ static int TITAN_GUEST_ABI guest_close(int fd) {
 static off_t TITAN_GUEST_ABI guest_lseek(int fd, off_t offset, int whence) {
     off_t result;
     fd_lock();
-    int host_fd = guest_host_fd_locked(fd);
+    int host_fd = (fd >= 0 && fd <= 2) ? fd : guest_host_fd_locked(fd);
     if (host_fd < 0) { fd_unlock(); errno = EBADF; return (off_t)-1; }
     result = lseek(host_fd, offset, whence);
     fd_unlock();
