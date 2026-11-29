@@ -3,7 +3,7 @@
 Atualizado em 2026-11-29. Progresso incremental: Builds 1–56/100 aprovadas; Build 57/100 em validação. As Builds 49–51 passaram na suíte host/JNI, cross-compile ARMHF, testes ARMHF/QEMU e empacotamento DarkLauncher. A execução no R36S físico continua pendente.
 
 ## Em validação
-- Build 57/100: adicionadas APIs guest `pthread_rwlock_*` para inicialização/destruição, read/write lock, trylock e timed lock; estado fica em tabela host separada do objeto Bionic. Testes de exclusão leitor/escritor, atributos não suportados e FDs/ponteiros inválidos. CI pendente.
+- Build 57/100: adicionadas APIs guest `pthread_rwlock_*` para init/destroy, read/write, try/timed lock e unlock; os objetos Bionic são mapeados para uma tabela host separada. Operações potencialmente bloqueantes soltam o registry lock antes de esperar, evitando deadlock entre leitor e escritor. Testes de concorrência leitor/escritor, try/timed locks, atributos não suportados e argumentos inválidos. CI pendente.
 
 
 
