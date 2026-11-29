@@ -35,33 +35,33 @@ void titan_platform_set_dl_backend(void *opaque, TitanHostDlOpen open_fn,
     g_dl_open = open_fn;
     g_dl_sym = sym_fn;
     g_dl_close = close_fn;
-    g_dl_error[0] = '\\0';
+    g_dl_error[0] = '\0';
 }
 static void *TITAN_GUEST_ABI guest_dlopen(const char *name, int flags) {
     if (!g_dl_open) { set_dl_error("Titan guest dlopen backend is not attached"); return NULL; }
     void *handle = g_dl_open(g_dl_opaque, name, flags);
     if (!handle) set_dl_error("Titan guest dlopen: library is not already mapped");
-    else g_dl_error[0] = '\\0';
+    else g_dl_error[0] = '\0';
     return handle;
 }
 static void *TITAN_GUEST_ABI guest_dlsym(void *handle, const char *symbol) {
     if (!g_dl_sym || !symbol) { set_dl_error("Titan guest dlsym: invalid request"); return NULL; }
     uintptr_t address = g_dl_sym(g_dl_opaque, handle, symbol);
     if (!address) set_dl_error("Titan guest dlsym: symbol not found in mapped guest scope");
-    else g_dl_error[0] = '\\0';
+    else g_dl_error[0] = '\0';
     return (void *)address;
 }
 static int TITAN_GUEST_ABI guest_dlclose(void *handle) {
     if (!g_dl_close) { set_dl_error("Titan guest dlclose backend is not attached"); return -1; }
     int result = g_dl_close(g_dl_opaque, handle);
     if (result != 0) set_dl_error("Titan guest dlclose: invalid handle");
-    else g_dl_error[0] = '\\0';
+    else g_dl_error[0] = '\0';
     return result;
 }
 static char *TITAN_GUEST_ABI guest_dlerror(void) {
     if (!g_dl_error[0]) return NULL;
     char *result = g_dl_error;
-    g_dl_error[0] = '\\0';
+    g_dl_error[0] = '\0';
     return result;
 }
 
