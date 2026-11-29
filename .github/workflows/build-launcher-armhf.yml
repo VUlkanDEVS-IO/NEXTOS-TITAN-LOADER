@@ -50,7 +50,7 @@ jobs:
             arm-linux-gnueabihf-gcc $CFLAGS $(pkg-config --cflags sdl2) launcher/main.c launcher/runtime_adapter.c -o builds/nextos-titan-loader $(pkg-config --libs sdl2)
             arm-linux-gnueabihf-gcc $CFLAGS -Isource/TitanRuntime/include -c source/TitanRuntime/src/titan_abi_bridge.c -o /tmp/titan_abi_bridge_host.o
             arm-linux-gnueabihf-gcc $CFLAGS -Isource/TitanRuntime/include -c source/TitanRuntime/src/titan_abi_bridge_test.c -o /tmp/titan_abi_bridge_test_host.o
-            arm-linux-gnueabihf-gcc -std=c11 -O2 -Wall -Wextra -Werror -march=armv7-a -mfpu=vfpv3-d16 -mfloat-abi=softfp -Isource/TitanRuntime/include -c source/TitanRuntime/src/titan_abi_bridge_guest.c -o /tmp/titan_abi_bridge_guest_softfp.o
+            arm-linux-gnueabihf-gcc -std=c11 -O2 -Wall -Wextra -Werror -march=armv7-a -mfpu=vfpv3-d16 -mfloat-abi=softfp -ffreestanding -fno-builtin -Isource/TitanRuntime/include -c source/TitanRuntime/src/titan_abi_bridge_guest.c -o /tmp/titan_abi_bridge_guest_softfp.o
             arm-linux-gnueabihf-readelf -A /tmp/titan_abi_bridge_host.o > /tmp/abi-host-attributes.txt
             arm-linux-gnueabihf-readelf -A /tmp/titan_abi_bridge_guest_softfp.o > /tmp/abi-guest-attributes.txt
             grep -q "Tag_ABI_VFP_args: VFP registers" /tmp/abi-host-attributes.txt
