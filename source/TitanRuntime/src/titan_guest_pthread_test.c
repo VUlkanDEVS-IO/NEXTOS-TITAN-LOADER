@@ -37,13 +37,14 @@ static KeyDeleteFn key_delete_fn;
 static SelfFn self_fn;
 static unsigned char guest_mutex[64],guest_cond[64],guest_once[64];
 static atomic_int ready,once_count,destructor_count;
-static uint32_t tls_key;
+static uint32_t tls_key, tls_delete_key;
 static void TITAN_GUEST_ABI tls_destructor(void *p){if(p==(void *)(uintptr_t)0x1234)atomic_fetch_add(&destructor_count,1);}
 static void TITAN_GUEST_ABI once_callback(void){atomic_fetch_add(&once_count,1);}
 static void *TITAN_GUEST_ABI worker(void *unused){
     (void)unused;
     if(!self_fn())return (void *)1;
-    if(setspecific_fn(tls_key,(void *)(uintptr_t)0x1234)!=0)return (void *)2;
+    if(setspecific_fn(tls_key,(void *)(uintptr_t)0x9999)!=0)return (void *)2;
+    if(setspecific_fn(tls_key,(void *)(uintptr_t)0x1234)!=0)return (void *)5;
     if(getspecific_fn(tls_key)!=(void *)(uintptr_t)0x1234)return (void *)4;
     if(mlock_fn(guest_mutex)!=0)return (void *)3;
     atomic_store(&ready,1);
@@ -79,6 +80,10 @@ int main(void){
     if(atomic_load(&destructor_count)!=1)return 10;
     if(once_fn(guest_once,once_callback)||once_fn(guest_once,once_callback)||atomic_load(&once_count)!=1)return 11;
     if(key_delete_fn(tls_key))return 12;
+    if(key_create_fn(&tls_delete_key,tls_destructor))return 20;
+    if(setspecific_fn(tls_delete_key,(void *)(uintptr_t)0x1234))return 21;
+    if(key_delete_fn(tls_delete_key))return 22;
+    if(atomic_load(&destructor_count)!=1)return 23;
     if(mdestroy_fn(guest_mutex))return 17;
     if(cdestroy_fn(guest_cond))return 18;
     titan_guest_pthread_reset();
