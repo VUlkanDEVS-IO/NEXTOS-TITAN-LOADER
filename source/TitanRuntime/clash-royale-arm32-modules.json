@@ -427,12 +427,19 @@
       "limitation": "Synthetic ELF fixtures and stubbed so_util only; no official APK module was loaded or relocated."
     },
     "filesystem_sandbox": {
-      "status": "implemented_host_and_qemu_ci_validation_pending",
+      "status": "implemented_host_and_qemu_armhf_ci_passed",
       "virtual_fd_range": "3..258",
       "root_directory": "configured_by_host_runtime_before guest execution",
       "path_policy": "absolute Android paths become root-relative; dot and parent traversal rejected; intermediate and final symlinks are not followed",
       "host_fd_exposure": "guest receives virtual descriptors only; descriptors 0..2 are standard streams",
-      "unsupported": "stat/fstat, directory enumeration, cwd/chdir, mmap, poll/select, sockets, openat and Android-specific app-data mount mapping"
+      "unsupported": "stat/fstat, directory enumeration, cwd/chdir, mmap, poll/select, sockets, openat and Android-specific app-data mount mapping",
+      "validation": {
+        "ci_run": 159,
+        "host_test": "pass",
+        "armhf_qemu_test": "pass",
+        "armhf_cross_compile": "pass",
+        "runtime_integration": "not_yet_called_by_launcher_or_android_runtime"
+      }
     }
   }
 }
