@@ -176,6 +176,45 @@ static int allocate_guest_fd(int host_fd) {
     return result;
 }
 
+/* Allocate both ends together so a failed pipe setup cannot leak a half-pipe. */
+static int guest_pipe2(int guest_fds[2], int flags) {
+    int host_fds[2] = {-1, -1};
+    int slots[2] = {-1, -1};
+    int found = 0;
+    if (!guest_fds) { errno = EFAULT; return -1; }
+    if (flags & ~(O_CLOEXEC | O_NONBLOCK)) { errno = EINVAL; return -1; }
+    if (pipe2(host_fds, flags) != 0) return -1;
+
+    fd_lock();
+    if (g_root_fd < 0) {
+        errno = ENODEV;
+    } else {
+        for (int i = 0; i < TITAN_GUEST_FD_CAPACITY && found < 2; ++i) {
+            if (g_guest_fds[i] < 0) slots[found++] = i;
+        }
+        if (found == 2) {
+            g_guest_fds[slots[0]] = host_fds[0];
+            g_guest_fds[slots[1]] = host_fds[1];
+            guest_fds[0] = TITAN_GUEST_FD_BASE + slots[0];
+            guest_fds[1] = TITAN_GUEST_FD_BASE + slots[1];
+            host_fds[0] = host_fds[1] = -1;
+        } else {
+            errno = EMFILE;
+        }
+    }
+    fd_unlock();
+
+    if (host_fds[0] >= 0) close(host_fds[0]);
+    if (host_fds[1] >= 0) close(host_fds[1]);
+    return found == 2 && host_fds[0] < 0 && host_fds[1] < 0 ? 0 : -1;
+}
+static int TITAN_GUEST_ABI guest_pipe(int guest_fds[2]) {
+    return guest_pipe2(guest_fds, 0);
+}
+static int TITAN_GUEST_ABI guest_pipe2_export(int guest_fds[2], int flags) {
+    return guest_pipe2(guest_fds, flags);
+}
+
 static int guest_host_fd_locked(int guest_fd) {
     int index = guest_fd - TITAN_GUEST_FD_BASE;
     if (index < 0 || index >= TITAN_GUEST_FD_CAPACITY ||
@@ -981,6 +1020,8 @@ size_t titan_guest_fs_append_symbols(DynLibFunction *symbols, size_t capacity,
         { (char *)"write", (uintptr_t)&guest_write },
         { (char *)"readv", (uintptr_t)&guest_readv },
         { (char *)"writev", (uintptr_t)&guest_writev },
+        { (char *)"pipe", (uintptr_t)&guest_pipe },
+        { (char *)"pipe2", (uintptr_t)&guest_pipe2_export },
         { (char *)"close", (uintptr_t)&guest_close },
         { (char *)"fcntl", (uintptr_t)&guest_fcntl },
         { (char *)"dup", (uintptr_t)&guest_dup },
