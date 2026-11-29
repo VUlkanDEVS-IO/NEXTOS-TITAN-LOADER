@@ -76,5 +76,3 @@ remain null, and unsupported class names fail closed.
 
 Passing this stage's ABI self-test does not prove that the game libraries load,
 that rendering/audio work, or that gameplay is possible on the R36S.
-
-[executed on device: SnyX-PC (cde0589c-0418-41c7-a0c5-371e66fb4eb6)]
