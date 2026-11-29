@@ -33,6 +33,10 @@ typedef int (TITAN_GUEST_ABI *GuestSocketpair)(int, int, int, int [2]);
 typedef int (TITAN_GUEST_ABI *GuestSocket)(int, int, int);
 typedef int (TITAN_GUEST_ABI *GuestBind)(int, const struct sockaddr *, socklen_t);
 typedef int (TITAN_GUEST_ABI *GuestConnect)(int, const struct sockaddr *, socklen_t);
+typedef ssize_t (TITAN_GUEST_ABI *GuestSend)(int, const void *, size_t, int);
+typedef ssize_t (TITAN_GUEST_ABI *GuestRecv)(int, void *, size_t, int);
+typedef ssize_t (TITAN_GUEST_ABI *GuestSendto)(int, const void *, size_t, int, const struct sockaddr *, socklen_t);
+typedef ssize_t (TITAN_GUEST_ABI *GuestRecvfrom)(int, void *, size_t, int, struct sockaddr *, socklen_t *);
 typedef int (TITAN_GUEST_ABI *GuestFcntl)(int, int, ...);
 typedef off_t (TITAN_GUEST_ABI *GuestSeek)(int, off_t, int);
 typedef int (TITAN_GUEST_ABI *GuestAccess)(const char *, int);
@@ -93,7 +97,7 @@ int main(void) {
     size_t n=0; DynLibFunction *symbols=titan_platform_base_symbols(&n);
     if(n < 18) return 6;
     GuestOpen op=NULL; GuestRead rd=NULL; GuestWrite wr=NULL; GuestReadv rdv=NULL; GuestWritev wrv=NULL;
-    GuestClose cl=NULL; GuestPipe pipe_guest=NULL; GuestPipe2 pipe2_guest=NULL; GuestPoll poll_guest=NULL; GuestSocketpair socketpair_guest=NULL; GuestSocket socket_guest=NULL; GuestBind bind_guest=NULL; GuestConnect connect_guest=NULL; GuestFaccessat faccessat_guest=NULL; GuestReadlink readlink_guest=NULL; GuestReadlinkat readlinkat_guest=NULL; GuestSymlink symlink_guest=NULL; GuestSymlinkat symlinkat_guest=NULL; GuestFcntl fcntl_guest=NULL; GuestSeek sk=NULL; GuestAccess ac=NULL;
+    GuestClose cl=NULL; GuestPipe pipe_guest=NULL; GuestPipe2 pipe2_guest=NULL; GuestPoll poll_guest=NULL; GuestSocketpair socketpair_guest=NULL; GuestSocket socket_guest=NULL; GuestBind bind_guest=NULL; GuestConnect connect_guest=NULL; GuestSend send_guest=NULL; GuestRecv recv_guest=NULL; GuestSendto sendto_guest=NULL; GuestRecvfrom recvfrom_guest=NULL; GuestFaccessat faccessat_guest=NULL; GuestReadlink readlink_guest=NULL; GuestReadlinkat readlinkat_guest=NULL; GuestSymlink symlink_guest=NULL; GuestSymlinkat symlinkat_guest=NULL; GuestFcntl fcntl_guest=NULL; GuestSeek sk=NULL; GuestAccess ac=NULL;
     GuestPread pr=NULL; GuestPwrite pw=NULL; GuestDup du=NULL; GuestDup2 du2=NULL; GuestFdOp fdsync=NULL; GuestFdOp fsync_guest=NULL; GuestIsatty isatty_guest=NULL; GuestFchmod fchmod_guest=NULL; GuestChmod chmod_guest=NULL; GuestFchmodat fchmodat_guest=NULL; GuestStat stat_guest=NULL; GuestFstatat fstatat_guest=NULL; GuestFstat fstat_guest=NULL; GuestTruncate truncate_guest=NULL; GuestTruncate64 truncate64_guest=NULL; GuestFtruncate ftruncate_guest=NULL; GuestFtruncate64 ftruncate64_guest=NULL; GuestPathOp unlink_guest=NULL; GuestPathOp rmdir_guest=NULL; GuestMkdir mkdir_guest=NULL; GuestRename rename_guest=NULL; GuestMkdirat mkdirat_guest=NULL; GuestUnlinkat unlinkat_guest=NULL; GuestRenameat renameat_guest=NULL; GuestLink link_guest=NULL; GuestLinkat linkat_guest=NULL; GuestRenameat2 renameat2_guest=NULL; GuestOpendir dir_open=NULL; GuestReaddir dir_read=NULL; GuestClosedir dir_close=NULL; GuestTelldir dir_tell=NULL; GuestSeekdir dir_seek=NULL; GuestRewinddir dir_rewind=NULL;
     for(size_t i=0;i<n;i++){
         if(!strcmp(symbols[i].symbol,"open")) op=(GuestOpen)symbols[i].func;
@@ -109,6 +113,10 @@ int main(void) {
         if(!strcmp(symbols[i].symbol,"socket")) socket_guest=(GuestSocket)symbols[i].func;
         if(!strcmp(symbols[i].symbol,"bind")) bind_guest=(GuestBind)symbols[i].func;
         if(!strcmp(symbols[i].symbol,"connect")) connect_guest=(GuestConnect)symbols[i].func;
+        if(!strcmp(symbols[i].symbol,"send")) send_guest=(GuestSend)symbols[i].func;
+        if(!strcmp(symbols[i].symbol,"recv")) recv_guest=(GuestRecv)symbols[i].func;
+        if(!strcmp(symbols[i].symbol,"sendto")) sendto_guest=(GuestSendto)symbols[i].func;
+        if(!strcmp(symbols[i].symbol,"recvfrom")) recvfrom_guest=(GuestRecvfrom)symbols[i].func;
         if(!strcmp(symbols[i].symbol,"fcntl")) fcntl_guest=(GuestFcntl)symbols[i].func;
         if(!strcmp(symbols[i].symbol,"lseek")) sk=(GuestSeek)symbols[i].func;
         if(!strcmp(symbols[i].symbol,"access")) ac=(GuestAccess)symbols[i].func;
@@ -151,7 +159,7 @@ int main(void) {
         if(!strcmp(symbols[i].symbol,"seekdir")) dir_seek=(GuestSeekdir)symbols[i].func;
         if(!strcmp(symbols[i].symbol,"rewinddir")) dir_rewind=(GuestRewinddir)symbols[i].func;
     }
-    if(!op||!rd||!wr||!rdv||!wrv||!cl||!pipe_guest||!pipe2_guest||!poll_guest||!socketpair_guest||!socket_guest||!bind_guest||!connect_guest||!faccessat_guest||!readlink_guest||!readlinkat_guest||!symlink_guest||!symlinkat_guest||!fcntl_guest||!sk||!ac||!pr||!pw||!du||!du2||!fdsync||!fsync_guest||!fchmod_guest||!chmod_guest||!fchmodat_guest||!stat_guest||!fstatat_guest||!fstat_guest||!truncate_guest||!truncate64_guest||!ftruncate_guest||!ftruncate64_guest||!unlink_guest||!rmdir_guest||!mkdir_guest||!rename_guest||!mkdirat_guest||!unlinkat_guest||!renameat_guest||!link_guest||!linkat_guest||!renameat2_guest||!dir_open||!dir_read||!dir_close||!dir_tell||!dir_seek||!dir_rewind) return 7;
+    if(!op||!rd||!wr||!rdv||!wrv||!cl||!pipe_guest||!pipe2_guest||!poll_guest||!socketpair_guest||!socket_guest||!bind_guest||!connect_guest||!send_guest||!recv_guest||!sendto_guest||!recvfrom_guest||!faccessat_guest||!readlink_guest||!readlinkat_guest||!symlink_guest||!symlinkat_guest||!fcntl_guest||!sk||!ac||!pr||!pw||!du||!du2||!fdsync||!fsync_guest||!fchmod_guest||!chmod_guest||!fchmodat_guest||!stat_guest||!fstatat_guest||!fstat_guest||!truncate_guest||!truncate64_guest||!ftruncate_guest||!ftruncate64_guest||!unlink_guest||!rmdir_guest||!mkdir_guest||!rename_guest||!mkdirat_guest||!unlinkat_guest||!renameat_guest||!link_guest||!linkat_guest||!renameat2_guest||!dir_open||!dir_read||!dir_close||!dir_tell||!dir_seek||!dir_rewind) return 7;
     TitanAndroidStat32 guest_st;
     int fd=op("/data/save.bin",O_CREAT|O_RDWR|O_TRUNC,(mode_t)0600);
     if(fd<3||titan_guest_fs_virtual_fd_count()!=1) return 8;
@@ -248,7 +256,29 @@ int main(void) {
     if (wr(unix_pair[0], "ipc", 3) != 3) return 200;
     memset(pipe_buffer, 0, sizeof(pipe_buffer));
     if (rd(unix_pair[1], pipe_buffer, 3) != 3 || memcmp(pipe_buffer, "ipc", 3) != 0) return 201;
+    if (send_guest(unix_pair[0], "send", 4, 0) != 4) return 221;
+    memset(pipe_buffer, 0, sizeof(pipe_buffer));
+    if (recv_guest(unix_pair[1], pipe_buffer, 4, 0) != 4 ||
+        memcmp(pipe_buffer, "send", 4) != 0) return 222;
     if (cl(unix_pair[0]) != 0 || cl(unix_pair[1]) != 0) return 202;
+    int datagram_pair[2] = {-1, -1};
+    if (socketpair_guest(AF_UNIX, SOCK_DGRAM, 0, datagram_pair) != 0) return 223;
+    errno = 0;
+    if (recv_guest(datagram_pair[1], pipe_buffer, 1, MSG_DONTWAIT) != -1 ||
+        (errno != EAGAIN && errno != EWOULDBLOCK)) return 224;
+    if (sendto_guest(datagram_pair[0], "dgram", 5, 0, NULL, 0) != 5) return 225;
+    memset(pipe_buffer, 0, sizeof(pipe_buffer));
+    if (recvfrom_guest(datagram_pair[1], pipe_buffer, 5, 0, NULL, NULL) != 5 ||
+        memcmp(pipe_buffer, "dgram", 5) != 0) return 226;
+    errno = 0;
+    if (send_guest(-1, "", 0, 0) != -1 || errno != EBADF) return 227;
+    errno = 0;
+    if (sendto_guest(datagram_pair[0], "x", 1, 0, NULL, 1) != -1 ||
+        errno != EFAULT) return 228;
+    errno = 0;
+    if (recvfrom_guest(datagram_pair[1], pipe_buffer, 1, 0, (struct sockaddr *)pipe_buffer, NULL) != -1 ||
+        errno != EFAULT) return 229;
+    if (cl(datagram_pair[0]) != 0 || cl(datagram_pair[1]) != 0) return 230;
     int nonblock_pair[2] = {-1, -1};
     if (socketpair_guest(AF_UNIX, SOCK_STREAM | SOCK_NONBLOCK | SOCK_CLOEXEC,
                          0, nonblock_pair) != 0) return 203;
