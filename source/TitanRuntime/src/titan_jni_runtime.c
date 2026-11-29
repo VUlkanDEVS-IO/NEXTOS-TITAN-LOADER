@@ -1,0 +1,333 @@
+#define _GNU_SOURCE
+#include "titan_jni_runtime.h"
+
+#include <limits.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#define TITAN_JNI_OBJECT_MAGIC 0x544A4E49u
+
+enum TitanJNIObjectKind {
+    TITAN_JNI_OBJECT_CLASS = 1,
+    TITAN_JNI_OBJECT_BYTE_ARRAY = 2
+};
+
+struct TitanJObjectRef {
+    uint32_t magic;
+    uint32_t kind;
+    uint32_t refs;
+    uint32_t is_static;
+    union {
+        const char *class_name;
+        struct {
+            int8_t *data;
+            int32_t length;
+        } bytes;
+    } value;
+};
+
+static struct TitanJNINativeInterface g_jni_table;
+static struct TitanJNIInvokeInterface g_vm_table;
+static TitanJNIEnv g_env_handle;
+static TitanJavaVM g_vm_handle;
+static int g_initialized;
+
+static struct TitanJObjectRef g_classes[] = {
+    { TITAN_JNI_OBJECT_MAGIC, TITAN_JNI_OBJECT_CLASS, 1, 1,
+      { .class_name = "org/fmod/AudioDevice" } },
+    { TITAN_JNI_OBJECT_MAGIC, TITAN_JNI_OBJECT_CLASS, 1, 1,
+      { .class_name = "org/fmod/MediaCodec" } },
+    { TITAN_JNI_OBJECT_MAGIC, TITAN_JNI_OBJECT_CLASS, 1, 1,
+      { .class_name = "org/fmod/FMOD" } },
+    { TITAN_JNI_OBJECT_MAGIC, TITAN_JNI_OBJECT_CLASS, 1, 1,
+      { .class_name = "com/supercell/titan/GameApp" } },
+    { TITAN_JNI_OBJECT_MAGIC, TITAN_JNI_OBJECT_CLASS, 1, 1,
+      { .class_name = "java/lang/Object" } },
+    { TITAN_JNI_OBJECT_MAGIC, TITAN_JNI_OBJECT_CLASS, 1, 1,
+      { .class_name = "java/lang/String" } }
+};
+
+#if UINTPTR_MAX == 0xffffffffu
+_Static_assert(sizeof(uintptr_t) == 4, "ARM32 JNI pointers must be 32-bit");
+_Static_assert(TITAN_JNI_SLOT_FIND_CLASS * sizeof(uintptr_t) == 0x18,
+               "FindClass slot offset mismatch");
+_Static_assert(TITAN_JNI_SLOT_NEW_GLOBAL_REF * sizeof(uintptr_t) == 0x54,
+               "NewGlobalRef slot offset mismatch");
+_Static_assert(TITAN_JNI_SLOT_GET_BYTE_ARRAY_ELEMENTS * sizeof(uintptr_t) == 0x2e0,
+               "GetByteArrayElements slot offset mismatch");
+_Static_assert(TITAN_JNI_SLOT_RELEASE_BYTE_ARRAY_ELEMENTS * sizeof(uintptr_t) == 0x300,
+               "ReleaseByteArrayElements slot offset mismatch");
+_Static_assert(TITAN_JNI_INVOKE_GET_ENV * sizeof(uintptr_t) == 0x18,
+               "JavaVM.GetEnv slot offset mismatch");
+#endif
+
+static int valid_env(TitanJNIEnv *env) {
+    return env && *env == &g_jni_table;
+}
+
+static int valid_vm(TitanJavaVM *vm) {
+    return vm && *vm == &g_vm_table;
+}
+
+static struct TitanJObjectRef *as_object(TitanJObject object) {
+    struct TitanJObjectRef *ref = (struct TitanJObjectRef *)object;
+    if (!ref || ref->magic != TITAN_JNI_OBJECT_MAGIC) return NULL;
+    return ref;
+}
+
+static int32_t jni_get_version(TitanJNIEnv *env) {
+    return valid_env(env) ? TITAN_JNI_VERSION_1_6 : 0;
+}
+
+static TitanJClass jni_find_class(TitanJNIEnv *env, const char *name) {
+    if (!valid_env(env) || !name || !name[0]) return NULL;
+    for (size_t i = 0; i < sizeof(g_classes) / sizeof(g_classes[0]); ++i) {
+        if (strcmp(name, g_classes[i].value.class_name) == 0)
+            return (TitanJClass)&g_classes[i];
+    }
+    fprintf(stderr, "[TitanJNI] FindClass unsupported: %s\n", name);
+    return NULL;
+}
+
+static TitanJObject jni_new_global_ref(TitanJNIEnv *env, TitanJObject object) {
+    struct TitanJObjectRef *ref;
+    if (!valid_env(env) || !(ref = as_object(object))) return NULL;
+    __atomic_add_fetch(&ref->refs, 1u, __ATOMIC_RELAXED);
+    return object;
+}
+
+static void release_ref(TitanJObject object) {
+    struct TitanJObjectRef *ref = as_object(object);
+    if (!ref || ref->is_static) return;
+    uint32_t previous = __atomic_load_n(&ref->refs, __ATOMIC_RELAXED);
+    while (previous != 0u) {
+        if (__atomic_compare_exchange_n(&ref->refs, &previous, previous - 1u,
+                                        0, __ATOMIC_ACQ_REL, __ATOMIC_RELAXED)) {
+            if (previous == 1u) {
+                if (ref->kind == TITAN_JNI_OBJECT_BYTE_ARRAY)
+                    free(ref->value.bytes.data);
+                ref->magic = 0;
+                free(ref);
+            }
+            return;
+        }
+    }
+}
+
+static void jni_delete_global_ref(TitanJNIEnv *env, TitanJObject object) {
+    if (valid_env(env)) release_ref(object);
+}
+
+static void jni_delete_local_ref(TitanJNIEnv *env, TitanJObject object) {
+    if (valid_env(env)) release_ref(object);
+}
+
+static TitanJObject jni_new_local_ref(TitanJNIEnv *env, TitanJObject object) {
+    struct TitanJObjectRef *ref;
+    if (!valid_env(env) || !(ref = as_object(object))) return NULL;
+    __atomic_add_fetch(&ref->refs, 1u, __ATOMIC_RELAXED);
+    return object;
+}
+
+static TitanJBoolean jni_is_same_object(TitanJNIEnv *env,
+                                         TitanJObject first,
+                                         TitanJObject second) {
+    if (!valid_env(env)) return 0;
+    return (TitanJBoolean)(first == second);
+}
+
+static int32_t jni_get_array_length(TitanJNIEnv *env, TitanJObject array) {
+    struct TitanJObjectRef *ref;
+    if (!valid_env(env) || !(ref = as_object(array)) ||
+        ref->kind != TITAN_JNI_OBJECT_BYTE_ARRAY)
+        return -1;
+    return ref->value.bytes.length;
+}
+
+static int8_t *jni_get_byte_array_elements(TitanJNIEnv *env,
+                                            TitanJByteArray array,
+                                            TitanJBoolean *is_copy) {
+    struct TitanJObjectRef *ref;
+    if (is_copy) *is_copy = 0;
+    if (!valid_env(env) || !(ref = as_object((TitanJObject)array)) ||
+        ref->kind != TITAN_JNI_OBJECT_BYTE_ARRAY)
+        return NULL;
+    return ref->value.bytes.data;
+}
+
+static void jni_release_byte_array_elements(TitanJNIEnv *env,
+                                             TitanJByteArray array,
+                                             int8_t *elements,
+                                             TitanJInt mode) {
+    struct TitanJObjectRef *ref;
+    (void)mode;
+    if (!valid_env(env) || !(ref = as_object((TitanJObject)array)) ||
+        ref->kind != TITAN_JNI_OBJECT_BYTE_ARRAY ||
+        elements != ref->value.bytes.data) {
+        fprintf(stderr, "[TitanJNI] invalid ReleaseByteArrayElements handle\n");
+    }
+    /* GetByteArrayElements returns the array's pinned storage, so no copy back. */
+}
+
+static int32_t vm_destroy(TitanJavaVM *vm) {
+    return valid_vm(vm) ? TITAN_JNI_OK : TITAN_JNI_ERR;
+}
+
+static int32_t vm_attach(TitanJavaVM *vm, void **out_env, void *args) {
+    (void)args;
+    if (!valid_vm(vm) || !out_env) return TITAN_JNI_ERR;
+    *out_env = &g_env_handle;
+    return TITAN_JNI_OK;
+}
+
+static int32_t vm_detach(TitanJavaVM *vm) {
+    return valid_vm(vm) ? TITAN_JNI_OK : TITAN_JNI_ERR;
+}
+
+static int32_t vm_get_env(TitanJavaVM *vm, void **out_env, int32_t version) {
+    if (!valid_vm(vm) || !out_env) return TITAN_JNI_ERR;
+    if (version != 0x00010001 && version != 0x00010002 &&
+        version != 0x00010004 && version != TITAN_JNI_VERSION_1_6)
+        return TITAN_JNI_EVERSION;
+    *out_env = &g_env_handle;
+    return TITAN_JNI_OK;
+}
+
+int titan_jni_runtime_init(void) {
+    memset(&g_jni_table, 0, sizeof(g_jni_table));
+    memset(&g_vm_table, 0, sizeof(g_vm_table));
+
+#define SET_JNI_SLOT(index, function) \
+    (g_jni_table.slots[(index)] = (uintptr_t)(function))
+#define SET_VM_SLOT(index, function) \
+    (g_vm_table.slots[(index)] = (uintptr_t)(function))
+
+    SET_JNI_SLOT(TITAN_JNI_SLOT_GET_VERSION, jni_get_version);
+    SET_JNI_SLOT(TITAN_JNI_SLOT_FIND_CLASS, jni_find_class);
+    SET_JNI_SLOT(TITAN_JNI_SLOT_NEW_GLOBAL_REF, jni_new_global_ref);
+    SET_JNI_SLOT(TITAN_JNI_SLOT_DELETE_GLOBAL_REF, jni_delete_global_ref);
+    SET_JNI_SLOT(TITAN_JNI_SLOT_DELETE_LOCAL_REF, jni_delete_local_ref);
+    SET_JNI_SLOT(TITAN_JNI_SLOT_IS_SAME_OBJECT, jni_is_same_object);
+    SET_JNI_SLOT(TITAN_JNI_SLOT_NEW_LOCAL_REF, jni_new_local_ref);
+    SET_JNI_SLOT(TITAN_JNI_SLOT_GET_ARRAY_LENGTH, jni_get_array_length);
+    SET_JNI_SLOT(TITAN_JNI_SLOT_GET_BYTE_ARRAY_ELEMENTS,
+                 jni_get_byte_array_elements);
+    SET_JNI_SLOT(TITAN_JNI_SLOT_RELEASE_BYTE_ARRAY_ELEMENTS,
+                 jni_release_byte_array_elements);
+
+    SET_VM_SLOT(TITAN_JNI_INVOKE_DESTROY_VM, vm_destroy);
+    SET_VM_SLOT(TITAN_JNI_INVOKE_ATTACH_THREAD, vm_attach);
+    SET_VM_SLOT(TITAN_JNI_INVOKE_DETACH_THREAD, vm_detach);
+    SET_VM_SLOT(TITAN_JNI_INVOKE_GET_ENV, vm_get_env);
+    SET_VM_SLOT(TITAN_JNI_INVOKE_ATTACH_DAEMON, vm_attach);
+
+#undef SET_JNI_SLOT
+#undef SET_VM_SLOT
+
+    g_env_handle = &g_jni_table;
+    g_vm_handle = &g_vm_table;
+    g_initialized = 1;
+    return 0;
+}
+
+TitanJavaVM *titan_jni_runtime_vm(void) {
+    return g_initialized ? &g_vm_handle : NULL;
+}
+
+TitanJNIEnv *titan_jni_runtime_env(void) {
+    return g_initialized ? &g_env_handle : NULL;
+}
+
+TitanJByteArray titan_jni_runtime_new_byte_array(int32_t length) {
+    struct TitanJObjectRef *ref;
+    if (!g_initialized || length < 0) return NULL;
+    ref = (struct TitanJObjectRef *)calloc(1, sizeof(*ref));
+    if (!ref) return NULL;
+    if (length > 0) {
+        ref->value.bytes.data = (int8_t *)calloc((size_t)length, 1u);
+        if (!ref->value.bytes.data) {
+            free(ref);
+            return NULL;
+        }
+    }
+    ref->magic = TITAN_JNI_OBJECT_MAGIC;
+    ref->kind = TITAN_JNI_OBJECT_BYTE_ARRAY;
+    ref->refs = 1;
+    ref->value.bytes.length = length;
+    return (TitanJByteArray)ref;
+}
+
+int titan_jni_runtime_selftest(void) {
+    typedef int32_t (*GetEnvFn)(TitanJavaVM *, void **, int32_t);
+    typedef TitanJClass (*FindClassFn)(TitanJNIEnv *, const char *);
+    typedef TitanJObject (*NewGlobalRefFn)(TitanJNIEnv *, TitanJObject);
+    typedef int32_t (*GetArrayLengthFn)(TitanJNIEnv *, TitanJObject);
+    typedef int8_t *(*GetByteArrayElementsFn)(TitanJNIEnv *, TitanJByteArray,
+                                               TitanJBoolean *);
+    typedef void (*ReleaseByteArrayElementsFn)(TitanJNIEnv *, TitanJByteArray,
+                                                int8_t *, TitanJInt);
+    TitanJavaVM *vm = titan_jni_runtime_vm();
+    void *env_out = NULL;
+    TitanJNIEnv *env;
+    GetEnvFn get_env;
+    FindClassFn find_class;
+    NewGlobalRefFn new_global_ref;
+    GetArrayLengthFn get_array_length;
+    GetByteArrayElementsFn get_elements;
+    ReleaseByteArrayElementsFn release_elements;
+    TitanJClass clazz;
+    TitanJObject global_class;
+    TitanJByteArray array;
+    TitanJBoolean is_copy = 1;
+    int8_t *bytes;
+
+    if (!vm || !*vm) return -1;
+    get_env = (GetEnvFn)(uintptr_t)(*vm)->slots[TITAN_JNI_INVOKE_GET_ENV];
+    if (!get_env || get_env(vm, &env_out, TITAN_JNI_VERSION_1_6) != TITAN_JNI_OK)
+        return -2;
+    env = (TitanJNIEnv *)env_out;
+    if (!env || !*env) return -3;
+
+    find_class = (FindClassFn)(uintptr_t)(*env)->slots[TITAN_JNI_SLOT_FIND_CLASS];
+    new_global_ref = (NewGlobalRefFn)(uintptr_t)
+        (*env)->slots[TITAN_JNI_SLOT_NEW_GLOBAL_REF];
+    get_array_length = (GetArrayLengthFn)(uintptr_t)
+        (*env)->slots[TITAN_JNI_SLOT_GET_ARRAY_LENGTH];
+    get_elements = (GetByteArrayElementsFn)(uintptr_t)
+        (*env)->slots[TITAN_JNI_SLOT_GET_BYTE_ARRAY_ELEMENTS];
+    release_elements = (ReleaseByteArrayElementsFn)(uintptr_t)
+        (*env)->slots[TITAN_JNI_SLOT_RELEASE_BYTE_ARRAY_ELEMENTS];
+    if (!find_class || !new_global_ref || !get_array_length ||
+        !get_elements || !release_elements) return -4;
+
+    clazz = find_class(env, "org/fmod/MediaCodec");
+    if (!clazz) return -5;
+    global_class = new_global_ref(env, (TitanJObject)clazz);
+    if (global_class != (TitanJObject)clazz) return -6;
+
+    array = titan_jni_runtime_new_byte_array(8);
+    if (!array) return -7;
+    if (get_array_length(env, (TitanJObject)array) != 8) return -8;
+    bytes = get_elements(env, array, &is_copy);
+    if (!bytes || is_copy) return -9;
+    bytes[0] = 0x2a;
+    release_elements(env, array, bytes, 0);
+    if (bytes[0] != 0x2a) return -10;
+
+    /* Release the test array's local reference and the class global reference. */
+    {
+        void (*delete_local)(TitanJNIEnv *, TitanJObject) =
+            (void (*)(TitanJNIEnv *, TitanJObject))(uintptr_t)
+            (*env)->slots[TITAN_JNI_SLOT_DELETE_LOCAL_REF];
+        void (*delete_global)(TitanJNIEnv *, TitanJObject) =
+            (void (*)(TitanJNIEnv *, TitanJObject))(uintptr_t)
+            (*env)->slots[TITAN_JNI_SLOT_DELETE_GLOBAL_REF];
+        if (!delete_local || !delete_global) return -11;
+        delete_local(env, (TitanJObject)array);
+        delete_global(env, global_class);
+    }
+    return 0;
+}
+
+[executed on device: SnyX-PC (cde0589c-0418-41c7-a0c5-371e66fb4eb6)]
