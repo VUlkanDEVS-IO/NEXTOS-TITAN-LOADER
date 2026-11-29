@@ -148,6 +148,42 @@ int main(void) {
         }
     }
 
+
+    {
+        TitanJNIEnv *env = titan_jni_runtime_env();
+        typedef int32_t (TITAN_GUEST_ABI *EnsureFn)(TitanJNIEnv *, int32_t);
+        typedef int32_t (TITAN_GUEST_ABI *PushFn)(TitanJNIEnv *, int32_t);
+        typedef TitanJObject (TITAN_GUEST_ABI *PopFn)(TitanJNIEnv *, TitanJObject);
+        typedef TitanJString (TITAN_GUEST_ABI *NewStringFn)(TitanJNIEnv *, const char *);
+        typedef int32_t (TITAN_GUEST_ABI *LengthFn)(TitanJNIEnv *, TitanJString);
+        typedef void (TITAN_GUEST_ABI *DeleteFn)(TitanJNIEnv *, TitanJObject);
+        EnsureFn ensure = (EnsureFn)(uintptr_t)(*env)->slots[TITAN_JNI_SLOT_ENSURE_LOCAL_CAPACITY];
+        PushFn push = (PushFn)(uintptr_t)(*env)->slots[TITAN_JNI_SLOT_PUSH_LOCAL_FRAME];
+        PopFn pop = (PopFn)(uintptr_t)(*env)->slots[TITAN_JNI_SLOT_POP_LOCAL_FRAME];
+        NewStringFn make = (NewStringFn)(uintptr_t)(*env)->slots[TITAN_JNI_SLOT_NEW_STRING_UTF];
+        LengthFn length = (LengthFn)(uintptr_t)(*env)->slots[TITAN_JNI_SLOT_GET_STRING_UTF_LENGTH];
+        DeleteFn del = (DeleteFn)(uintptr_t)(*env)->slots[TITAN_JNI_SLOT_DELETE_LOCAL_REF];
+        if (!ensure || !push || !pop || !make || !length || !del ||
+            ensure(env, 8) != TITAN_JNI_OK || ensure(env, -1) != TITAN_JNI_ERR ||
+            push(env, 8) != TITAN_JNI_OK) {
+            fputs("JNI local-frame setup test failed\n", stderr); return 1;
+        }
+        TitanJString child = make(env, "child-frame");
+        if (!child || length(env, child) != 11 || push(env, 4) != TITAN_JNI_OK) return 1;
+        TitanJString nested = make(env, "nested");
+        if (!nested || length(env, nested) != 6 || pop(env, NULL) != NULL || length(env, child) != 11) {
+            fputs("JNI nested PopLocalFrame test failed\n", stderr); return 1;
+        }
+        TitanJString kept = make(env, "preserved");
+        if (!kept || pop(env, (TitanJObject)kept) != (TitanJObject)kept || length(env, kept) != 9) {
+            fputs("JNI PopLocalFrame result preservation failed\n", stderr); return 1;
+        }
+        del(env, (TitanJObject)kept);
+        if (pop(env, NULL) != NULL) {
+            fputs("JNI base local frame must not be popped\n", stderr); return 1;
+        }
+    }
+
     rc = titan_jni_runtime_selftest();
     if (rc != 0) {
         fprintf(stderr, "JNI ABI self-test failed: %d\n", rc);
@@ -155,6 +191,7 @@ int main(void) {
     }
     puts("JNI ABI self-test: PASS");
     puts("JNI per-thread attach/detach test: PASS");
+    puts("JNI local-reference frame test: PASS");
     puts("Confirmed slots: JavaVM.GetEnv, JNIEnv.FindClass, NewGlobalRef,");
     puts("GetArrayLength, GetByteArrayElements, ReleaseByteArrayElements");
     return 0;
