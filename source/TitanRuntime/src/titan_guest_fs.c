@@ -5,6 +5,7 @@
 
 #include <errno.h>
 #include <fcntl.h>
+#include <limits.h>
 #include <dirent.h>
 #include <stdarg.h>
 #include <stdatomic.h>
@@ -26,6 +27,9 @@
 #endif
 #ifndef PATH_MAX
 #define PATH_MAX 4096
+#endif
+#ifndef IOV_MAX
+#define IOV_MAX 1024
 #endif
 
 #define TITAN_GUEST_FD_BASE 3
@@ -389,9 +393,18 @@ static int TITAN_GUEST_ABI guest_fcntl(int fd, int command, ...) {
     return result;
 }
 
+/* Linux/Bionic cap the vector count at IOV_MAX. Validate the scalar ABI
+ * arguments here; the kernel still validates each user buffer and its range. */
+static int guest_validate_iov(const struct iovec *iov, int iovcnt) {
+    if (iovcnt < 0 || iovcnt > IOV_MAX) { errno = EINVAL; return -1; }
+    if (iovcnt > 0 && !iov) { errno = EFAULT; return -1; }
+    return 0;
+}
+
 /* Vector I/O is confined to virtual guest descriptors; host FDs never cross the ABI. */
 static ssize_t TITAN_GUEST_ABI guest_readv(int fd, const struct iovec *iov, int iovcnt) {
     ssize_t result;
+    if (guest_validate_iov(iov, iovcnt) != 0) return -1;
     if (fd >= 0 && fd <= 2) return readv(fd, iov, iovcnt);
     fd_lock();
     int host_fd = guest_host_fd_locked(fd);
@@ -402,6 +415,7 @@ static ssize_t TITAN_GUEST_ABI guest_readv(int fd, const struct iovec *iov, int 
 }
 static ssize_t TITAN_GUEST_ABI guest_writev(int fd, const struct iovec *iov, int iovcnt) {
     ssize_t result;
+    if (guest_validate_iov(iov, iovcnt) != 0) return -1;
     if (fd >= 0 && fd <= 2) return writev(fd, iov, iovcnt);
     fd_lock();
     int host_fd = guest_host_fd_locked(fd);
