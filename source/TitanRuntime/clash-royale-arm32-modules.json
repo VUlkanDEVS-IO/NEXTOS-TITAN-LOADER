@@ -573,5 +573,37 @@
       "device_test": "not_tested",
       "ci_run": 46298362152
     }
+  },
+  "jni_local_references": {
+    "status": "implemented_host_armhf_qemu_ci_pending",
+    "source": "source/TitanRuntime/src/titan_jni_runtime.c",
+    "header": "source/TitanRuntime/include/titan_jni_runtime.h",
+    "test": "source/TitanRuntime/src/titan_jni_runtime_test.c",
+    "functions": [
+      "PushLocalFrame",
+      "PopLocalFrame",
+      "EnsureLocalCapacity",
+      "DeleteLocalRef",
+      "NewLocalRef"
+    ],
+    "behavior": [
+      "per-thread local-reference registry with bounded capacity of 512 handles",
+      "nested local frames with a maximum depth of 32",
+      "PopLocalFrame releases references created in the popped frame and can preserve one result in the parent frame",
+      "DeleteLocalRef releases a tracked local reference",
+      "NewLocalRef registers a new local reference",
+      "thread attach initializes local-reference state and detach releases remaining locals"
+    ],
+    "limitations": [
+      "opaque object pointers are still reused as handles; local and global handles are not distinct wrapper objects",
+      "FindClass returns static class descriptors rather than class-loader-backed local objects",
+      "no JNI local-reference frame allocation through ART or garbage collector integration",
+      "fixed bounded registry; no dynamically allocated local-reference table"
+    ],
+    "validation": {
+      "host_test": "pending",
+      "armhf_qemu_test": "pending",
+      "device_test": "not_tested"
+    }
   }
 }
