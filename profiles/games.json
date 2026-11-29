@@ -1,0 +1,20 @@
+{
+  "games": [
+    {
+      "id": "clash-royale",
+      "name": "Clash Royale",
+      "package": "com.supercell.clashroyale",
+      "launchEnabled": false,
+      "runtimeRequired": "android-arm64-or-compatible",
+      "status": "blocked-runtime-missing"
+    },
+    {
+      "id": "brawl-stars",
+      "name": "Brawl Stars",
+      "package": "com.supercell.brawlstars",
+      "launchEnabled": false,
+      "runtimeRequired": "android-arm64-or-compatible",
+      "status": "blocked-runtime-missing"
+    }
+  ]
+}
