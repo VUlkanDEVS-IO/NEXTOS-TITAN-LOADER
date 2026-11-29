@@ -319,6 +319,87 @@ static int TITAN_GUEST_ABI guest_fchmod(int fd, mode_t mode) {
     return result;
 }
 
+
+/* Android Bionic LP32 ARM stat ABI (from bionic/libc/include/sys/stat.h).
+ * Do not pass the host libc struct stat across the guest boundary. */
+typedef struct TitanAndroidTimespec32 {
+    int32_t tv_sec;
+    int32_t tv_nsec;
+} TitanAndroidTimespec32;
+
+typedef struct TitanAndroidStat32 {
+    uint64_t st_dev;
+    uint8_t __pad0[4];
+    uint32_t __st_ino;
+    uint32_t st_mode;
+    uint32_t st_nlink;
+    uint32_t st_uid;
+    uint32_t st_gid;
+    uint64_t st_rdev;
+    uint8_t __pad3[4];
+    int64_t st_size;
+    uint32_t st_blksize;
+    uint64_t st_blocks;
+    TitanAndroidTimespec32 st_atim;
+    TitanAndroidTimespec32 st_mtim;
+    TitanAndroidTimespec32 st_ctim;
+    uint64_t st_ino;
+} TitanAndroidStat32;
+
+static void copy_android_stat32(TitanAndroidStat32 *out, const struct stat *in) {
+    memset(out, 0, sizeof(*out));
+    out->st_dev = (uint64_t)in->st_dev;
+    out->__st_ino = (uint32_t)in->st_ino;
+    out->st_mode = (uint32_t)in->st_mode;
+    out->st_nlink = (uint32_t)in->st_nlink;
+    out->st_uid = (uint32_t)in->st_uid;
+    out->st_gid = (uint32_t)in->st_gid;
+    out->st_rdev = (uint64_t)in->st_rdev;
+    out->st_size = (int64_t)in->st_size;
+    out->st_blksize = (uint32_t)in->st_blksize;
+    out->st_blocks = (uint64_t)in->st_blocks;
+    out->st_atim.tv_sec = (int32_t)in->st_atim.tv_sec;
+    out->st_atim.tv_nsec = (int32_t)in->st_atim.tv_nsec;
+    out->st_mtim.tv_sec = (int32_t)in->st_mtim.tv_sec;
+    out->st_mtim.tv_nsec = (int32_t)in->st_mtim.tv_nsec;
+    out->st_ctim.tv_sec = (int32_t)in->st_ctim.tv_sec;
+    out->st_ctim.tv_nsec = (int32_t)in->st_ctim.tv_nsec;
+    out->st_ino = (uint64_t)in->st_ino;
+}
+
+static int stat_guest_path(const char *path, TitanAndroidStat32 *out, int nofollow) {
+    char leaf[PATH_MAX];
+    int parent = -1, result, saved_errno;
+    struct stat host_stat;
+    if (!out) { errno = EFAULT; return -1; }
+    if (resolve_parent(path, &parent, leaf) != 0) return -1;
+    result = fstatat(parent, leaf, &host_stat, nofollow ? AT_SYMLINK_NOFOLLOW : 0);
+    saved_errno = errno;
+    close(parent);
+    if (result == 0) copy_android_stat32(out, &host_stat);
+    errno = saved_errno;
+    return result;
+}
+
+static int TITAN_GUEST_ABI guest_stat(const char *path, TitanAndroidStat32 *out) {
+    return stat_guest_path(path, out, 1);
+}
+static int TITAN_GUEST_ABI guest_lstat(const char *path, TitanAndroidStat32 *out) {
+    return stat_guest_path(path, out, 1);
+}
+static int TITAN_GUEST_ABI guest_fstat(int fd, TitanAndroidStat32 *out) {
+    int result;
+    struct stat host_stat;
+    if (!out) { errno = EFAULT; return -1; }
+    fd_lock();
+    int host_fd = guest_host_fd_locked(fd);
+    if (host_fd < 0) { fd_unlock(); errno = EBADF; return -1; }
+    result = fstat(host_fd, &host_stat);
+    fd_unlock();
+    if (result == 0) copy_android_stat32(out, &host_stat);
+    return result;
+}
+
 static int TITAN_GUEST_ABI guest_ftruncate(int fd, off_t length) {
     int result;
     fd_lock();
@@ -447,6 +528,12 @@ size_t titan_guest_fs_append_symbols(DynLibFunction *symbols, size_t capacity,
         { (char *)"ftruncate", (uintptr_t)&guest_ftruncate },
         { (char *)"fdatasync", (uintptr_t)&guest_fdatasync },
         { (char *)"fchmod", (uintptr_t)&guest_fchmod },
+        { (char *)"stat", (uintptr_t)&guest_stat },
+        { (char *)"stat64", (uintptr_t)&guest_stat },
+        { (char *)"lstat", (uintptr_t)&guest_lstat },
+        { (char *)"lstat64", (uintptr_t)&guest_lstat },
+        { (char *)"fstat", (uintptr_t)&guest_fstat },
+        { (char *)"fstat64", (uintptr_t)&guest_fstat },
         { (char *)"unlink", (uintptr_t)&guest_unlink },
         { (char *)"rmdir", (uintptr_t)&guest_rmdir },
         { (char *)"mkdir", (uintptr_t)&guest_mkdir },
