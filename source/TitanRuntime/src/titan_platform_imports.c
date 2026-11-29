@@ -402,7 +402,7 @@ static DynLibFunction k_base_symbols[] = {
     { (char *)"__errno", (uintptr_t)&guest_android_errno }
 };
 
-#define TITAN_PLATFORM_MAX_SYMBOLS 192
+#define TITAN_PLATFORM_MAX_SYMBOLS 256
 static DynLibFunction k_all_symbols[TITAN_PLATFORM_MAX_SYMBOLS];
 static size_t g_all_symbol_count;
 static atomic_flag g_symbol_table_lock = ATOMIC_FLAG_INIT;
