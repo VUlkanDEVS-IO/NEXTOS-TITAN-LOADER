@@ -1,9 +1,8 @@
 # Estado do projeto
 
-Atualizado em 2026-11-29. Progresso incremental: Builds 1–52/100 aprovadas; Build 53/100 em validação. As Builds 49–51 passaram na suíte host/JNI, cross-compile ARMHF, testes ARMHF/QEMU e empacotamento DarkLauncher. A execução no R36S físico continua pendente.
+Atualizado em 2026-11-29. Progresso incremental: Builds 1–53/100 aprovadas; Build 54/100 em validação. As Builds 49–51 passaram na suíte host/JNI, cross-compile ARMHF, testes ARMHF/QEMU e empacotamento DarkLauncher. A execução no R36S físico continua pendente.
 
 ## Em validação
-- Build 53/100: adicionados `mlock`, `munlock` e `mincore` para bloqueio e consulta de residência de páginas; testes sobre mapeamento guest, vetor de residência, alinhamento e ponteiro nulo. CI pendente.
 
 
 
@@ -25,6 +24,7 @@ Atualizado em 2026-11-29. Progresso incremental: Builds 1–52/100 aprovadas; Bu
 - Build 24/100: ampliado `fcntl` para aceitar stdin/stdout/stderr diretamente, preservando duplicação para o espaço de FDs virtuais; testes de `F_GETFL`, `F_GETFD` e `F_DUPFD` no stdout. CI #46318867932, #46318887664 e #46318896756 aprovados.
 
 ## Concluído nesta etapa
+- Build 53/100: adicionados `mlock`, `munlock` e `mincore`; testes de bloqueio de página mapeada, residência da página, alinhamento inválido e vetor nulo; CI de código #46322139361 e suíte host/ARMHF/QEMU #46322152274 aprovados.
 - Build 52/100: adicionado `mremap` com suporte validado a `MREMAP_MAYMOVE` e `MREMAP_FIXED`; testes de crescimento preservando conteúdo, relocação fixa e rejeição de flags/argumentos inválidos; CI de código #46322013996 e suíte host/ARMHF/QEMU #46322028557 aprovados.
 - Build 51/100: adicionados `sysconf` e `getpagesize`; ampliada a capacidade da tabela de símbolos para 384 após a contagem atingir 258 e truncar exports pthread. Testes `_SC_PAGESIZE`, `_SC_OPEN_MAX` e selector inválido. CI #46321850623 e #46321862678 aprovados.
 - Build 50/100: adicionados `mmap`, `mmap64`, `mmap2`, `munmap`, `mprotect`, `msync` e `madvise`; testes de mapeamento anônimo/arquivo, sync, proteção e offsets ARM32. CI #46321850623 e #46321862678 aprovados.
