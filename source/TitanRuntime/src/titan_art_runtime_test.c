@@ -12,5 +12,7 @@ int main(void){char root[]="/tmp/titan-art-probe-XXXXXX";TitanArtProbeResult r;i
  if(dir(root,"system")||dir(root,"system/bin")||dir(root,"system/lib")||dir(root,"system/framework"))return 3;
  if(elf_file(root,"system/bin/app_process32",ET_DYN)||elf_file(root,"system/bin/linker",ET_DYN)||elf_file(root,"system/lib/libart.so",ET_DYN)||elf_file(root,"system/lib/libc.so",ET_DYN)||elf_file(root,"system/lib/libandroid_runtime.so",ET_DYN)||zip_file(root,"system/framework/core-oj.jar")||zip_file(root,"system/framework/framework.jar"))return 4;
  r=titan_art_runtime_probe(root);if(r.status!=TITAN_ART_PROBE_READY_FOR_BOOTSTRAP||r.missing_components||r.invalid_components)return 5;
- if(elf_file(root,"system/lib/libart.so",ET_EXEC))return 6;r=titan_art_runtime_probe(root);if(r.status!=TITAN_ART_PROBE_INCOMPLETE||!(r.invalid_components&TITAN_ART_NEED_LIBART))return 7;
+ if (elf_file(root, "system/lib/libart.so", ET_EXEC)) return 6;
+ r = titan_art_runtime_probe(root);
+ if (r.status != TITAN_ART_PROBE_INCOMPLETE || !(r.invalid_components & TITAN_ART_NEED_LIBART)) return 7;
  puts("Titan Android ARM32 ART image validation test: PASS");return 0;}
