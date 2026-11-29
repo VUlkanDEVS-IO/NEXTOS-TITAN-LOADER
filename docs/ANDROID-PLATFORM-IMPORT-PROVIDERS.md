@@ -4,7 +4,7 @@
 
 `titan_platform_imports.c` exposes a guest AAPCS symbol table. Each exported function has an explicit `TITAN_GUEST_ABI` entrypoint and calls the normal ARMHF host libc/libm internally.
 
-Current supported subset (123 exported symbol-table entries at this revision):
+Current supported subset (145 exported symbol-table entries at this revision):
 
 - libc memory/string: `memchr`, `memcmp`, `memcpy`, `memmove`, `memset`, common string comparison/search/copy functions, `wmemchr`
 - allocation: `malloc`, `calloc`, `realloc`, `free`, `posix_memalign`
@@ -28,7 +28,7 @@ These are not safe to forward by name alone:
 
 - remaining filesystem/descriptor APIs (`stat`, `fstat`, directory enumeration, `openat`, cwd, mmap, poll/select and sockets): the first sandboxed subset exists, but these APIs still need Android structure translation and virtual-FD integration
 
-- pthread APIs: a first opaque-object/host-pthread bridge now exists for mutexes, conditions, create/join/detach/self/equal, once and TLS keys; attr objects, timed waits, cancellation, robust/priority protocols, full Bionic object semantics and key-delete cleanup still need work
+- advanced pthread APIs: a first opaque-object/host-pthread bridge now exists for mutexes, conditions (including timed waits), create/join/detach/self/equal, once and TLS keys; non-NULL attributes, cancellation/cleanup, robust/priority protocols and full Bionic object semantics remain incomplete
 - `dlopen`, `dlsym`, `dlclose`, `dlerror`: a limited guest dispatcher is implemented. It accepts only already-mapped Titan modules and built-in libc/libm/libdl/liblog namespaces; `dlsym` currently uses the process-global Titan symbol table, and `dlclose` does not unmap modules. `dladdr` and `dl_unwind_find_exidx` remain unresolved. The host dynamic linker is never asked to load guest ARM softfp modules
 - `AAsset*`, `ANativeWindow_*`: require JNI object conversion, Android asset-manager semantics and a real window/surface backend
 - EGL/GLES: require a verified guest-compatible EGL/GLES implementation and surface lifecycle; do not alias arbitrary host symbols
