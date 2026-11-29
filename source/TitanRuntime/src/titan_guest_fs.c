@@ -492,6 +492,15 @@ static int TITAN_GUEST_ABI guest_stat(const char *path, TitanAndroidStat32 *out)
 static int TITAN_GUEST_ABI guest_lstat(const char *path, TitanAndroidStat32 *out) {
     return stat_guest_path(path, out, 1);
 }
+/* fstatat exposes only sandbox-relative AT_FDCWD lookups. Final symlinks
+ * are rejected by stat_guest_path for both flag modes to preserve confinement. */
+static int TITAN_GUEST_ABI guest_fstatat(int dirfd, const char *path,
+                                          TitanAndroidStat32 *out, int flags) {
+    if (dirfd != AT_FDCWD) { errno = EBADF; return -1; }
+    if (flags != 0 && flags != AT_SYMLINK_NOFOLLOW) { errno = EINVAL; return -1; }
+    return stat_guest_path(path, out, 1);
+}
+
 static int TITAN_GUEST_ABI guest_fstat(int fd, TitanAndroidStat32 *out) {
     int result;
     struct stat host_stat;
@@ -893,6 +902,8 @@ size_t titan_guest_fs_append_symbols(DynLibFunction *symbols, size_t capacity,
         { (char *)"lstat64", (uintptr_t)&guest_lstat },
         { (char *)"fstat", (uintptr_t)&guest_fstat },
         { (char *)"fstat64", (uintptr_t)&guest_fstat },
+        { (char *)"fstatat", (uintptr_t)&guest_fstatat },
+        { (char *)"fstatat64", (uintptr_t)&guest_fstatat },
         { (char *)"unlink", (uintptr_t)&guest_unlink },
         { (char *)"rmdir", (uintptr_t)&guest_rmdir },
         { (char *)"mkdir", (uintptr_t)&guest_mkdir },
