@@ -1,9 +1,9 @@
 # Estado do projeto
 
-Atualizado em 2026-11-29. Progresso incremental: Build 11/100 aprovada; Build 12/100 em validação.
+Atualizado em 2026-11-29. Progresso incremental: Build 12/100 aprovada; Build 13/100 em validação.
 
 ## Em validação
-- Build 12/100: export `ftruncate64` para ABI guest ARM32 e testes de truncamento por descritor, incluindo tamanho acima de 2 GiB, tamanho negativo e FD inválido. CI pendente.
+- Build 13/100: export `faccessat` limitado a `AT_FDCWD` e flags zero, reutilizando a validação de permissões e o confinamento de caminhos do sandbox. Testes de acesso permitido, traversal, symlink final e argumentos não suportados. CI pendente.
 
 ## Concluído nesta etapa
 - Build 1/100: `access()` agora abre o objeto final com `O_PATH|O_NOFOLLOW`, rejeita symlink final e usa `faccessat2(AT_EMPTY_PATH)` para verificar o descritor fixado, evitando seguir um link trocado após a validação. Em kernels sem suporte a essa interface, falha fechado com `EOPNOTSUPP`.
@@ -18,6 +18,7 @@ Atualizado em 2026-11-29. Progresso incremental: Build 11/100 aprovada; Build 12
 - Build 9/100: ampliado `fcntl` com `F_GETFD`, `F_SETFD` (somente `FD_CLOEXEC`) e `F_DUPFD_CLOEXEC`; testes de flags e duplicação CLOEXEC; CI #46311317580 aprovado.
 - Build 10/100: adicionados `truncate/truncate64` para truncar arquivos por caminho dentro do sandbox, com `O_NOFOLLOW`, rejeição de caminhos fora da raiz e testes de tamanho, comprimento negativo, traversal e symlink final; CI #46311714686 aprovado.
 - Build 11/100: testes adicionais para `mkdir`, `rename`, `unlink` e `rmdir`, cobrindo operações dentro do sandbox, rejeição de traversal e remoção segura de symlink final com `unlinkat`; CI #46312083625 aprovado.
+- Build 12/100: adicionado `ftruncate64` para ABI guest ARM32 e testes de truncamento por descritor, incluindo tamanho acima de 2 GiB, tamanho negativo e FD inválido; CI #46312276818 aprovado.
 - Tela de seleção com cards para Clash Royale e Brawl Stars.
 - Tela de importação que detecta arquivos `.apk`, `.xapk` e `.apkm` em `./imports/`, associados pelo nome do arquivo (`clash`/`royale` e `brawl`/`stars`).
 - Diagnóstico somente leitura para detectar interfaces de rede Wi-Fi `wlan*`/`wl*`.
