@@ -4,6 +4,7 @@
 
 #include <errno.h>
 #include <pthread.h>
+#include <sched.h>
 #include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
@@ -142,6 +143,97 @@ static OnceEntry *once_entry(const void *guest, int create) {
     }
     free_entry->guest=guest; free_entry->state=0; free_entry->used=1;
     return free_entry;
+}
+
+static int TITAN_GUEST_ABI guest_pthread_attr_setstacksize(void *object,
+        size_t stack_size) {
+    if (!object) return EINVAL;
+    registry_lock();
+    AttrEntry *entry = attr_entry(object, 0);
+    int result = entry ? pthread_attr_setstacksize(&entry->host, stack_size) : EINVAL;
+    registry_unlock();
+    return result;
+}
+static int TITAN_GUEST_ABI guest_pthread_attr_getstacksize(const void *object,
+        size_t *stack_size) {
+    if (!object || !stack_size) return EINVAL;
+    registry_lock();
+    AttrEntry *entry = attr_entry(object, 0);
+    int result = entry ? pthread_attr_getstacksize(&entry->host, stack_size) : EINVAL;
+    registry_unlock();
+    return result;
+}
+static int TITAN_GUEST_ABI guest_pthread_attr_setguardsize(void *object,
+        size_t guard_size) {
+    if (!object) return EINVAL;
+    registry_lock();
+    AttrEntry *entry = attr_entry(object, 0);
+    int result = entry ? pthread_attr_setguardsize(&entry->host, guard_size) : EINVAL;
+    registry_unlock();
+    return result;
+}
+static int TITAN_GUEST_ABI guest_pthread_attr_getguardsize(const void *object,
+        size_t *guard_size) {
+    if (!object || !guard_size) return EINVAL;
+    registry_lock();
+    AttrEntry *entry = attr_entry(object, 0);
+    int result = entry ? pthread_attr_getguardsize(&entry->host, guard_size) : EINVAL;
+    registry_unlock();
+    return result;
+}
+static int TITAN_GUEST_ABI guest_pthread_attr_setschedpolicy(void *object,
+        int policy) {
+    if (!object) return EINVAL;
+    registry_lock();
+    AttrEntry *entry = attr_entry(object, 0);
+    int result = entry ? pthread_attr_setschedpolicy(&entry->host, policy) : EINVAL;
+    registry_unlock();
+    return result;
+}
+static int TITAN_GUEST_ABI guest_pthread_attr_getschedpolicy(const void *object,
+        int *policy) {
+    if (!object || !policy) return EINVAL;
+    registry_lock();
+    AttrEntry *entry = attr_entry(object, 0);
+    int result = entry ? pthread_attr_getschedpolicy(&entry->host, policy) : EINVAL;
+    registry_unlock();
+    return result;
+}
+static int TITAN_GUEST_ABI guest_pthread_attr_setschedparam(void *object,
+        const struct sched_param *parameter) {
+    if (!object || !parameter) return EINVAL;
+    registry_lock();
+    AttrEntry *entry = attr_entry(object, 0);
+    int result = entry ? pthread_attr_setschedparam(&entry->host, parameter) : EINVAL;
+    registry_unlock();
+    return result;
+}
+static int TITAN_GUEST_ABI guest_pthread_attr_getschedparam(const void *object,
+        struct sched_param *parameter) {
+    if (!object || !parameter) return EINVAL;
+    registry_lock();
+    AttrEntry *entry = attr_entry(object, 0);
+    int result = entry ? pthread_attr_getschedparam(&entry->host, parameter) : EINVAL;
+    registry_unlock();
+    return result;
+}
+static int TITAN_GUEST_ABI guest_pthread_attr_setinheritsched(void *object,
+        int inherit) {
+    if (!object) return EINVAL;
+    registry_lock();
+    AttrEntry *entry = attr_entry(object, 0);
+    int result = entry ? pthread_attr_setinheritsched(&entry->host, inherit) : EINVAL;
+    registry_unlock();
+    return result;
+}
+static int TITAN_GUEST_ABI guest_pthread_attr_getinheritsched(const void *object,
+        int *inherit) {
+    if (!object || !inherit) return EINVAL;
+    registry_lock();
+    AttrEntry *entry = attr_entry(object, 0);
+    int result = entry ? pthread_attr_getinheritsched(&entry->host, inherit) : EINVAL;
+    registry_unlock();
+    return result;
 }
 
 static void *host_thread_start(void *opaque) {
@@ -429,6 +521,16 @@ static DynLibFunction g_symbols[] = {
     PENTRY("pthread_attr_destroy",guest_pthread_attr_destroy),
     PENTRY("pthread_attr_setdetachstate",guest_pthread_attr_setdetachstate),
     PENTRY("pthread_attr_getdetachstate",guest_pthread_attr_getdetachstate),
+    PENTRY("pthread_attr_setstacksize",guest_pthread_attr_setstacksize),
+    PENTRY("pthread_attr_getstacksize",guest_pthread_attr_getstacksize),
+    PENTRY("pthread_attr_setguardsize",guest_pthread_attr_setguardsize),
+    PENTRY("pthread_attr_getguardsize",guest_pthread_attr_getguardsize),
+    PENTRY("pthread_attr_setschedpolicy",guest_pthread_attr_setschedpolicy),
+    PENTRY("pthread_attr_getschedpolicy",guest_pthread_attr_getschedpolicy),
+    PENTRY("pthread_attr_setschedparam",guest_pthread_attr_setschedparam),
+    PENTRY("pthread_attr_getschedparam",guest_pthread_attr_getschedparam),
+    PENTRY("pthread_attr_setinheritsched",guest_pthread_attr_setinheritsched),
+    PENTRY("pthread_attr_getinheritsched",guest_pthread_attr_getinheritsched),
     PENTRY("pthread_setname_np",guest_pthread_setname_np),
     PENTRY("pthread_getname_np",guest_pthread_getname_np),
     PENTRY("pthread_mutex_init",guest_mutex_init),
