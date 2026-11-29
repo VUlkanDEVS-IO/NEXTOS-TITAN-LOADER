@@ -646,6 +646,27 @@ static int TITAN_GUEST_ABI guest_ftruncate(int fd, off_t length) {
     return result;
 }
 
+static int truncate_guest_path(const char *path, int64_t length) {
+    char leaf[PATH_MAX];
+    int parent = -1, target = -1, result = -1, saved_errno;
+    if (length < 0) { errno = EINVAL; return -1; }
+    if (resolve_parent(path, &parent, leaf) != 0) return -1;
+    target = openat(parent, leaf, O_WRONLY | O_NOFOLLOW | O_CLOEXEC);
+    if (target >= 0) result = ftruncate(target, (off_t)length);
+    saved_errno = errno;
+    if (target >= 0) close(target);
+    close(parent);
+    errno = saved_errno;
+    return result;
+}
+
+static int TITAN_GUEST_ABI guest_truncate(const char *path, off_t length) {
+    return truncate_guest_path(path, (int64_t)length);
+}
+static int TITAN_GUEST_ABI guest_truncate64(const char *path, int64_t length) {
+    return truncate_guest_path(path, length);
+}
+
 static int TITAN_GUEST_ABI guest_unlink(const char *path) {
     char leaf[PATH_MAX]; int parent, result, saved_errno;
     if (resolve_parent(path, &parent, leaf) != 0) return -1;
@@ -763,6 +784,8 @@ size_t titan_guest_fs_append_symbols(DynLibFunction *symbols, size_t capacity,
         { (char *)"pwrite64", (uintptr_t)&guest_pwrite },
         { (char *)"fsync", (uintptr_t)&guest_fsync },
         { (char *)"ftruncate", (uintptr_t)&guest_ftruncate },
+        { (char *)"truncate", (uintptr_t)&guest_truncate },
+        { (char *)"truncate64", (uintptr_t)&guest_truncate64 },
         { (char *)"fdatasync", (uintptr_t)&guest_fdatasync },
         { (char *)"fchmod", (uintptr_t)&guest_fchmod },
         { (char *)"opendir", (uintptr_t)&guest_opendir },
