@@ -175,18 +175,18 @@ static TitanJString TITAN_GUEST_ABI jni_new_string_utf(TitanJNIEnv *env, const c
 }
 static int32_t TITAN_GUEST_ABI jni_get_string_utf_length(TitanJNIEnv *env, TitanJString string) {
     struct TitanJObjectRef *ref;
-    if (!valid_env(env) || !(ref = as_object((TitanJObject)string)) || ref->kind != TITAN_JNI_OBJECT_STRING) return -1;
+    if (!valid_env(env) || !(ref = as_object((TitanJObject)string)) || ref->kind != TITAN_JNI_OBJECT_STRING || !ref->value.string.modified_utf8) return -1;
     return ref->value.string.length;
 }
 static const char *TITAN_GUEST_ABI jni_get_string_utf_chars(TitanJNIEnv *env, TitanJString string, TitanJBoolean *is_copy) {
     struct TitanJObjectRef *ref;
     if (is_copy) *is_copy = 0;
-    if (!valid_env(env) || !(ref = as_object((TitanJObject)string)) || ref->kind != TITAN_JNI_OBJECT_STRING) return NULL;
+    if (!valid_env(env) || !(ref = as_object((TitanJObject)string)) || ref->kind != TITAN_JNI_OBJECT_STRING || !ref->value.string.modified_utf8) return NULL;
     return ref->value.string.modified_utf8;
 }
 static void TITAN_GUEST_ABI jni_release_string_utf_chars(TitanJNIEnv *env, TitanJString string, const char *chars) {
     struct TitanJObjectRef *ref;
-    if (!valid_env(env) || !(ref = as_object((TitanJObject)string)) || ref->kind != TITAN_JNI_OBJECT_STRING || chars != ref->value.string.modified_utf8)
+    if (!valid_env(env) || !(ref = as_object((TitanJObject)string)) || ref->kind != TITAN_JNI_OBJECT_STRING || !ref->value.string.modified_utf8 || chars != ref->value.string.modified_utf8)
         fprintf(stderr, "[TitanJNI] invalid ReleaseStringUTFChars handle\n");
 }
 
