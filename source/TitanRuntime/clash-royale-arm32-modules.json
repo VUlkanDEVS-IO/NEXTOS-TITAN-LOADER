@@ -471,22 +471,21 @@
       ]
     },
     "filesystem_sandbox": {
-      "status": "first_sandboxed_file_metadata_access_import_added_host_armhf_qemu_ci_pending",
+      "status": "first_sandboxed_access_import_host_and_armhf_qemu_ci_passed",
       "virtual_fd_range": "3..258",
       "root_directory": "configured_by_host_runtime_before guest execution",
       "path_policy": "absolute Android paths become root-relative; dot and parent traversal rejected; intermediate and final symlinks are not followed",
       "host_fd_exposure": "guest receives virtual descriptors only; descriptors 0..2 are standard streams",
       "unsupported": "stat/fstat, directory enumeration, cwd/chdir, mmap, poll/select, sockets, openat and Android-specific app-data mount mapping",
       "validation": {
-        "ci_run": 159,
-        "host_test": "pending",
-        "armhf_qemu_test": "pending",
+        "ci_run": 46303214263,
+        "host_test": "pass",
+        "armhf_qemu_test": "pass",
         "armhf_cross_compile": "pass",
         "runtime_integration": "not_yet_called_by_launcher_or_android_runtime",
         "device_test": "not_tested"
       },
       "imports": [
-        "access",
         "open",
         "open64",
         "__open_2",
@@ -500,7 +499,8 @@
         "unlink",
         "rmdir",
         "mkdir",
-        "rename"
+        "rename",
+        "access"
       ]
     },
     "pthreads": {
