@@ -216,6 +216,34 @@ static ssize_t TITAN_GUEST_ABI guest_write(int fd, const void *buffer, size_t co
     fd_unlock();
     return result;
 }
+static int TITAN_GUEST_ABI guest_dup(int fd) {
+    int copy;
+    fd_lock();
+    int host_fd = guest_host_fd_locked(fd);
+    if (host_fd < 0) { fd_unlock(); errno = EBADF; return -1; }
+    copy = dup(host_fd);
+    fd_unlock();
+    if (copy < 0) return -1;
+    return allocate_guest_fd(copy);
+}
+
+/* dup2 is restricted to the virtual guest-FD range. */
+static int TITAN_GUEST_ABI guest_dup2(int old_fd, int new_fd) {
+    int old_host, replacement, index;
+    if (new_fd < TITAN_GUEST_FD_BASE || new_fd >= TITAN_GUEST_FD_BASE + TITAN_GUEST_FD_CAPACITY) { errno = EBADF; return -1; }
+    fd_lock();
+    old_host = guest_host_fd_locked(old_fd);
+    if (old_host < 0) { fd_unlock(); errno = EBADF; return -1; }
+    if (old_fd == new_fd) { fd_unlock(); return new_fd; }
+    replacement = dup(old_host);
+    if (replacement < 0) { fd_unlock(); return -1; }
+    index = new_fd - TITAN_GUEST_FD_BASE;
+    if (g_guest_fds[index] >= 0) close(g_guest_fds[index]);
+    g_guest_fds[index] = replacement;
+    fd_unlock();
+    return new_fd;
+}
+
 static int TITAN_GUEST_ABI guest_close(int fd) {
     int host_fd, result;
     if (fd >= 0 && fd <= 2) { errno = EBADF; return -1; }
@@ -386,6 +414,8 @@ size_t titan_guest_fs_append_symbols(DynLibFunction *symbols, size_t capacity,
         { (char *)"read", (uintptr_t)&guest_read },
         { (char *)"write", (uintptr_t)&guest_write },
         { (char *)"close", (uintptr_t)&guest_close },
+        { (char *)"dup", (uintptr_t)&guest_dup },
+        { (char *)"dup2", (uintptr_t)&guest_dup2 },
         { (char *)"lseek", (uintptr_t)&guest_lseek },
         { (char *)"lseek64", (uintptr_t)&guest_lseek },
         { (char *)"pread", (uintptr_t)&guest_pread },
