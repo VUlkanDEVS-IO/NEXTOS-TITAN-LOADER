@@ -26,7 +26,7 @@ The backend hook is `titan_platform_compose_symbols()` plus `titan_native_loader
 
 These are not safe to forward by name alone:
 
-- filesystem and descriptor I/O (`open`, `read`, `write`, `close`, `stat`, directory calls): direct host forwarding was deliberately removed. A sandboxed Android path mapper and guest-FD table must be implemented first
+- remaining filesystem/descriptor APIs (`stat`, `fstat`, directory enumeration, `openat`, cwd, mmap, poll/select and sockets): the first sandboxed subset exists, but these APIs still need Android structure translation and virtual-FD integration
 
 - pthread APIs: Bionic and host pthread object layouts/TLS and callback PCS must be reconciled first
 - `dlopen`, `dlsym`, `dlclose`, `dlerror`: a limited guest dispatcher is implemented. It accepts only already-mapped Titan modules and built-in libc/libm/libdl/liblog namespaces; `dlsym` currently uses the process-global Titan symbol table, and `dlclose` does not unmap modules. `dladdr` and `dl_unwind_find_exidx` remain unresolved. The host dynamic linker is never asked to load guest ARM softfp modules
@@ -43,12 +43,12 @@ CI compiles and runs the provider self-test on the host and as ARMHF under QEMU.
 
 ## Next implementation order
 
-1. Finish checked-memory/fortify routines and exact ARM EABI helper implementations where needed.
-2. Build a sandboxed guest-FD and path layer before enabling file or socket descriptors.
+1. Expand the filesystem sandbox with stat/fstat translation, directory enumeration, cwd, openat, mmap and virtual-FD poll/select.
+2. Implement Bionic pthread mutexes, conditions, thread creation/join, TLS keys and guest-PCS callback trampolines.
 3. Improve the guest dynamic-loader scope to honor per-handle dependency visibility, add `dladdr` and ARM EHABI `dl_unwind_find_exidx`, and track handle references.
-4. Implement pthread only after defining guest thread/TLS and callback trampolines.
-5. Connect Android assets and native window calls to a real JNI/surface bridge.
-6. Add EGL/GLES only after the R36S GPU driver and surface path are measured on device.
+4. Connect Android assets and native window calls to a real JNI/surface bridge.
+5. Add EGL/GLES only after the R36S GPU driver and surface path are measured on device.
+6. Validate the actual official FMOD and libc++ ELF modules only after their C++ ABI, pthread, TLS and filesystem dependencies are available.
 
 ## Additional official-XAPK import classification
 
