@@ -65,5 +65,3 @@ int titan_jni_runtime_selftest(void);
 #endif
 
 #endif
-
-[executed on device: SnyX-PC (cde0589c-0418-41c7-a0c5-371e66fb4eb6)]
