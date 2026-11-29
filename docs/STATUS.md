@@ -1,8 +1,9 @@
 # Estado do projeto
 
-Atualizado em 2026-11-29. Progresso incremental: Build 23/100 aprovada; Builds 24 e 25/100 em validação.
+Atualizado em 2026-11-29. Progresso incremental: Build 23/100 aprovada; Builds 24, 25 e 26/100 em validação.
 
 ## Em validação
+- Build 26/100: `dup`, `dup2` e `lseek` agora aceitam stdin/stdout/stderr como origem, mantendo destinos duplicados no espaço virtual; testes de duplicação e comportamento `lseek` sem tratar pipe/terminal como FD inválido. CI pendente.
 - Build 25/100: `fstat` agora aceita stdin/stdout/stderr além dos descritores virtuais; teste de metadados do stdout. CI pendente.
 - Build 24/100: ampliado `fcntl` para aceitar stdin/stdout/stderr diretamente, preservando duplicação para o espaço de FDs virtuais; testes de `F_GETFL`, `F_GETFD` e `F_DUPFD` no stdout. CI de implementação #46318867932 aprovado; CI de teste corrigido e documentação pendentes.
 
