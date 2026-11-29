@@ -472,6 +472,63 @@ static int TITAN_GUEST_ABI guest_inotify_rm_watch(int fd, int watch_descriptor) 
     return result;
 }
 
+static void *TITAN_GUEST_ABI guest_mmap_common(void *address, size_t length,
+        int protection, int flags, int fd, int64_t offset, int page_offset) {
+    int host_fd = -1, saved_errno;
+    void *result;
+    int anonymous_mapping = 0;
+#ifdef MAP_ANONYMOUS
+    anonymous_mapping = (flags & MAP_ANONYMOUS) != 0;
+#elif defined(MAP_ANON)
+    anonymous_mapping = (flags & MAP_ANON) != 0;
+#endif
+    if (page_offset) {
+        if (offset < 0 || offset > (INT64_MAX >> 12)) {
+            errno = EOVERFLOW;
+            return MAP_FAILED;
+        }
+        offset <<= 12;
+    }
+    if (!anonymous_mapping) {
+        host_fd = duplicate_guest_fd(fd);
+        if (host_fd < 0) return MAP_FAILED;
+    }
+    result = mmap(address, length, protection, flags,
+                  anonymous_mapping ? -1 : host_fd, (off_t)offset);
+    saved_errno = errno;
+    if (host_fd >= 0) close(host_fd);
+    errno = saved_errno;
+    return result;
+}
+static void *TITAN_GUEST_ABI guest_mmap(void *address, size_t length,
+        int protection, int flags, int fd, int32_t offset) {
+    return guest_mmap_common(address, length, protection, flags, fd,
+                             (int64_t)offset, 0);
+}
+static void *TITAN_GUEST_ABI guest_mmap64(void *address, size_t length,
+        int protection, int flags, int fd, int64_t offset) {
+    return guest_mmap_common(address, length, protection, flags, fd,
+                             offset, 0);
+}
+static void *TITAN_GUEST_ABI guest_mmap2(void *address, size_t length,
+        int protection, int flags, int fd, uint32_t page_offset) {
+    return guest_mmap_common(address, length, protection, flags, fd,
+                             (int64_t)page_offset, 1);
+}
+static int TITAN_GUEST_ABI guest_munmap(void *address, size_t length) {
+    return munmap(address, length);
+}
+static int TITAN_GUEST_ABI guest_mprotect(void *address, size_t length,
+                                          int protection) {
+    return mprotect(address, length, protection);
+}
+static int TITAN_GUEST_ABI guest_msync(void *address, size_t length, int flags) {
+    return msync(address, length, flags);
+}
+static int TITAN_GUEST_ABI guest_madvise(void *address, size_t length, int advice) {
+    return madvise(address, length, advice);
+}
+
 static int validate_guest_sockaddr(const struct sockaddr *address,
                                    socklen_t address_length) {
     if (!address) { errno = EFAULT; return -1; }
@@ -1750,6 +1807,13 @@ size_t titan_guest_fs_append_symbols(DynLibFunction *symbols, size_t capacity,
         { (char *)"getrandom", (uintptr_t)&guest_getrandom },
         { (char *)"uname", (uintptr_t)&guest_uname },
         { (char *)"gethostname", (uintptr_t)&guest_gethostname },
+        { (char *)"mmap", (uintptr_t)&guest_mmap },
+        { (char *)"mmap64", (uintptr_t)&guest_mmap64 },
+        { (char *)"mmap2", (uintptr_t)&guest_mmap2 },
+        { (char *)"munmap", (uintptr_t)&guest_munmap },
+        { (char *)"mprotect", (uintptr_t)&guest_mprotect },
+        { (char *)"msync", (uintptr_t)&guest_msync },
+        { (char *)"madvise", (uintptr_t)&guest_madvise },
         { (char *)"getifaddrs", (uintptr_t)&guest_getifaddrs },
         { (char *)"freeifaddrs", (uintptr_t)&guest_freeifaddrs },
         { (char *)"if_nametoindex", (uintptr_t)&guest_if_nametoindex },
