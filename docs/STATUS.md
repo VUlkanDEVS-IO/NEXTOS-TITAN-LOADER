@@ -3,6 +3,7 @@
 Atualizado em 2026-11-29. Progresso incremental: Build 23/100 aprovada; Builds 24 e 25/100 aprovadas; Builds 26, 27 e 28/100 aprovadas; Builds 29 e 30/100 aprovadas; Build 31/100 aprovada; Build 32/100 em validação.
 
 ## Em validação
+- Build 50/100: adicionados `mmap`, `mmap64`, `mmap2`, `munmap`, `mprotect`, `msync` e `madvise`; mapeamentos de arquivos traduzem FDs guest para host. Testes de mapeamento anônimo e de arquivo, sync, proteção, offset 64-bit e offset em páginas ARM32. CI pendente.
 - Build 49/100: adicionado `memfd_create` com descritores virtuais e suporte de `fcntl` a `F_GET_SEALS`/`F_ADD_SEALS`; testes de escrita/leitura, `MFD_CLOEXEC`, seal de redução, flags inválidas e nome nulo. CI pendente.
 - Build 48/100: adicionados `inotify_init`, `inotify_init1`, `inotify_add_watch` e `inotify_rm_watch`; o caminho guest é resolvido dentro do sandbox e o objeto final é fixado por FD antes de criar o watch. Testes de evento `IN_CREATE`, `IN_DONT_FOLLOW`, FDs e caminhos inválidos, e flags. CI pendente.
 - Build 47/100: adicionados `timerfd_create`, `timerfd_settime` e `timerfd_gettime` com FDs virtuais; testes de flags, timer one-shot, leitura de expirações e argumentos inválidos. CI pendente.
