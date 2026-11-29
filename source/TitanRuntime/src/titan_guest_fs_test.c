@@ -254,7 +254,8 @@ int main(void) {
     if (rmdir_guest("/data/ops") != 0) return 94;
     errno = 0;
     if (mkdir_guest("../escape", 0700) == 0 || errno != EACCES) return 95;
-    if (unlink_guest("/final-escape") != 0) return 96;
+    errno = 0;
+    if (unlink_guest("/final-escape") != 0) { fprintf(stderr, "unlink final symlink failed errno=%d\\n", errno); return 96; }
     if(titan_guest_fs_virtual_fd_count()!=0) return 14;
     titan_guest_fs_shutdown();
     unlink(outside_file); rmdir(outside); unlink(linkpath); unlink(final_link);
