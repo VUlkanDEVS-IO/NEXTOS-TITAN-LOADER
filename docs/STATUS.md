@@ -1,11 +1,12 @@
 # Estado do projeto
 
-Atualizado em 2026-11-29. Progresso incremental: Build 16/100 aprovada; Build 17/100 em validação.
+Atualizado em 2026-11-29. Progresso incremental: Build 17/100 aprovada; Build 18/100 em validação.
 
 ## Em validação
-- Build 17/100: export `fchmodat` restrito a `AT_FDCWD` e flags zero; reutiliza `chmod` sandboxed, preservando rejeição de traversal e symlink final. Testes para sucesso, dirfd inválido, flags não suportadas, traversal e symlink. CI pendente.
+- Build 18/100: exports `fstatat` e `fstatat64` com ABI `TitanAndroidStat32`; aceita apenas `AT_FDCWD` e flags zero ou `AT_SYMLINK_NOFOLLOW`. Mantém a política de rejeitar symlink final (`ELOOP`) para não escapar do sandbox. Testes de metadados, dirfd, flags, traversal e symlink. CI pendente.
 
 ## Concluído nesta etapa
+- Build 17/100: adicionado `fchmodat` restrito a `AT_FDCWD` e flags zero; reutiliza `chmod` sandboxed, rejeitando traversal e symlink final. Testes de sucesso, dirfd inválido, flags não suportadas, traversal e symlink; CI #46316163041 aprovado.
 - Build 16/100: adicionado `chmod` para alterar permissões por caminho; o destino final é aberto com `O_NOFOLLOW` antes de aplicar `fchmod`, mantendo a operação dentro do sandbox e rejeitando symlinks finais. Máscara de modo validada e testes de permissões, traversal, symlink e argumento inválido; CI #46314304044 aprovado.
 - Build 1/100: `access()` agora abre o objeto final com `O_PATH|O_NOFOLLOW`, rejeita symlink final e usa `faccessat2(AT_EMPTY_PATH)` para verificar o descritor fixado, evitando seguir um link trocado após a validação. Em kernels sem suporte a essa interface, falha fechado com `EOPNOTSUPP`.
 - Build 1/100: autoteste do filesystem cobre symlink final apontando para fora do sandbox; CI #285 aprovado, incluindo teste ARMHF/QEMU.
