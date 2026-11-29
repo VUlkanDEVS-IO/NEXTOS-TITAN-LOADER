@@ -139,6 +139,44 @@ static uint32_t TITAN_GUEST_ABI guest_pthread_self(void) {
 }
 static int TITAN_GUEST_ABI guest_pthread_equal(uint32_t a,uint32_t b){return a==b;}
 
+static int guest_host_thread(uint32_t guest_id, pthread_t *host_thread) {
+    int found = 0;
+    if (!guest_id || !host_thread) return EINVAL;
+    if (g_current_guest_id == guest_id) {
+        *host_thread = pthread_self();
+        return 0;
+    }
+    registry_lock();
+    for (size_t i = 0; i < GUEST_THREAD_MAX; ++i) {
+        if (g_threads[i].used && g_threads[i].id == guest_id) {
+            *host_thread = g_threads[i].host;
+            found = 1;
+            break;
+        }
+    }
+    registry_unlock();
+    return found ? 0 : ESRCH;
+}
+
+static int TITAN_GUEST_ABI guest_pthread_setname_np(uint32_t guest_id,
+                                                     const char *name) {
+    pthread_t host_thread;
+    if (!name) return EINVAL;
+    if (strnlen(name, 16) >= 16) return ERANGE;
+    int rc = guest_host_thread(guest_id, &host_thread);
+    if (rc != 0) return rc;
+    return pthread_setname_np(host_thread, name);
+}
+
+static int TITAN_GUEST_ABI guest_pthread_getname_np(uint32_t guest_id,
+        char *name, size_t length) {
+    pthread_t host_thread;
+    if (!name || length == 0) return EINVAL;
+    int rc = guest_host_thread(guest_id, &host_thread);
+    if (rc != 0) return rc;
+    return pthread_getname_np(host_thread, name, length);
+}
+
 static int TITAN_GUEST_ABI guest_mutex_init(void *obj,const void *attr) {
     if(!obj||attr)return attr?ENOTSUP:EINVAL;
     registry_lock(); MutexEntry *e=mutex_entry(obj,1); registry_unlock();
@@ -303,6 +341,8 @@ static DynLibFunction g_symbols[] = {
     PENTRY("pthread_detach",guest_pthread_detach),
     PENTRY("pthread_self",guest_pthread_self),
     PENTRY("pthread_equal",guest_pthread_equal),
+    PENTRY("pthread_setname_np",guest_pthread_setname_np),
+    PENTRY("pthread_getname_np",guest_pthread_getname_np),
     PENTRY("pthread_mutex_init",guest_mutex_init),
     PENTRY("pthread_mutex_destroy",guest_mutex_destroy),
     PENTRY("pthread_mutex_lock",guest_mutex_lock),
