@@ -157,6 +157,40 @@ static int load_one(TitanNativeLoader *loader, const char *directory,
             soname, loader->symbol_count);
     return 0;
 }
+static int titan_dl_valid_handle(TitanNativeLoader *loader, void *handle) {
+    if (!handle || handle == (void *)loader || handle == RTLD_NEXT) return 1;
+    for (size_t i = 0; i < loader->module_count; ++i)
+        if (handle == (void *)&loader->modules[i]) return 1;
+    return 0;
+}
+static void *titan_dl_open_backend(void *opaque, const char *name, int flags) {
+    TitanNativeLoader *loader = (TitanNativeLoader *)opaque;
+    (void)flags; /* All accepted modules are already mapped and relocated. */
+    if (!loader || !loader->initialized) return NULL;
+    if (!name || !name[0]) return loader;
+    if (!strcmp(name, "libc.so") || !strcmp(name, "libm.so") ||
+        !strcmp(name, "libdl.so") || !strcmp(name, "liblog.so"))
+        return loader; /* built-in provider namespace */
+    for (size_t i = 0; i < loader->module_count; ++i)
+        if (strcmp(name, loader->modules[i].soname) == 0)
+            return (void *)&loader->modules[i];
+    return NULL; /* never ask the host dynamic linker to load guest ELF */
+}
+static uintptr_t titan_dl_sym_backend(void *opaque, void *handle,
+                                      const char *symbol) {
+    TitanNativeLoader *loader = (TitanNativeLoader *)opaque;
+    if (!loader || !loader->initialized ||
+        !titan_dl_valid_handle(loader, handle) || !symbol) return 0;
+    return titan_native_loader_find(loader, symbol);
+}
+static int titan_dl_close_backend(void *opaque, void *handle) {
+    TitanNativeLoader *loader = (TitanNativeLoader *)opaque;
+    if (!loader || !loader->initialized || !handle ||
+        !titan_dl_valid_handle(loader, handle)) return -1;
+    /* Titan owns mappings until process teardown; dlclose only releases the
+     * guest handle reference and never unmaps code under live guest pointers. */
+    return 0;
+}
 static int titan_native_loader_init_list(TitanNativeLoader *loader,
                                            DynLibFunction *base_symbols,
                                            size_t base_symbol_count,
@@ -203,8 +237,13 @@ int titan_native_loader_init_clash_royale(TitanNativeLoader *loader,
                                          size_t base_symbol_count,
                                          const char *native_lib_dir) {
     /* Strictly map/relocate/resolve only. No constructors or JNI_OnLoad. */
-    return titan_native_loader_init_list(loader, base_symbols,
+    int result = titan_native_loader_init_list(loader, base_symbols,
         base_symbol_count, native_lib_dir, k_clash_royale_modules, 7, 0, 1);
+    if (result == 0)
+        titan_platform_set_dl_backend(loader, titan_dl_open_backend,
+                                      titan_dl_sym_backend,
+                                      titan_dl_close_backend);
+    return result;
 }
 int titan_native_loader_init_clash_royale_platform(TitanNativeLoader *loader,
                                                   const char *native_lib_dir) {
@@ -239,6 +278,7 @@ uintptr_t titan_native_loader_find(TitanNativeLoader *loader,
 }
 void titan_native_loader_dispose(TitanNativeLoader *loader) {
     if (!loader) return;
+    titan_platform_set_dl_backend(NULL, NULL, NULL, NULL);
     /* The current so_util implementation has single-module global state.
      * Mappings stay resident until teardown to keep snapshot strings valid. */
     for (size_t i = 0; i < loader->module_count; ++i)
