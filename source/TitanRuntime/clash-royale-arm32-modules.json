@@ -392,7 +392,8 @@
         "pthread_key_create",
         "pthread_key_delete",
         "pthread_setspecific",
-        "pthread_getspecific"
+        "pthread_getspecific",
+        "pthread_cond_timedwait"
       ]
     },
     "intentionally_unresolved": [
@@ -430,7 +431,7 @@
       "duplicate_symbols": "rejected",
       "purpose": "Accept only explicitly supplied guest-PCS symbols from future Android Native, EGL and GLES backends; no such backend is bundled yet."
     },
-    "base_symbol_entries": 143,
+    "base_symbol_entries": 144,
     "security_policy": "No direct host filesystem or descriptor forwarding; those imports remain unresolved until sandboxed guest path/FD virtualization exists. No predictable stack canary is exported.",
     "libdl_scope": "Limited: only already-mapped Titan modules and built-in libc/libm/libdl/liblog namespaces; dlsym uses process-global symbol table; dlclose does not unmap.",
     "validation": {
@@ -480,7 +481,6 @@
       },
       "unsupported": [
         "non-NULL pthread/mutex/condition attributes",
-        "timed condition waits",
         "cancellation and cleanup handlers",
         "robust and priority protocols",
         "fork semantics",
@@ -488,10 +488,11 @@
         "automatic launcher/runtime initialization"
       ],
       "validation": {
-        "host_test": "added_pending_ci",
-        "armhf_qemu_test": "added_pending_ci",
+        "host_test": "pass",
+        "armhf_qemu_test": "pass",
         "device_test": "not_tested"
-      }
+      },
+      "timed_wait": "pthread_cond_timedwait uses target ARM32 timespec layout; realtime clock; tested for ETIMEDOUT on host and ARMHF QEMU"
     }
   }
 }
