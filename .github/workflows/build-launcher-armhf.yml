@@ -34,6 +34,8 @@ jobs:
           cc -std=c11 -Wall -Wextra -Werror -O2 -Isource/TitanRuntime/include -c source/TitanRuntime/src/titan_jni_abi_probe.c -o /tmp/titan-jni-abi-probe-host.o
           cc -std=c11 -Wall -Wextra -Werror -O2 source/src/titan_abi_probe.c -o /tmp/titan-abi-probe-host
           /tmp/titan-abi-probe-host
+          cc -std=c11 -Wall -Wextra -Werror -O2 -Isource/TitanRuntime/include source/TitanRuntime/src/titan_native_loader.c source/TitanRuntime/src/titan_native_loader_provider_test.c -o /tmp/titan-native-provider-test
+          /tmp/titan-native-provider-test
       - name: Cross-compile launcher and legacy Titan objects for ARMHF
         shell: bash
         run: |
