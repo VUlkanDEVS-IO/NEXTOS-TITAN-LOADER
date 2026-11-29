@@ -1,3 +1,4 @@
+#define _GNU_SOURCE
 #include "titan_guest_pthread.h"
 #include "titan_platform_imports.h"
 #include "titan_abi_bridge.h"
@@ -124,7 +125,7 @@ static RwlockOpFn rwlock_tryrdlock_fn, rwlock_trywrlock_fn, rwlock_unlock_fn;
 static RwlockTimedFn rwlock_timedrdlock_fn, rwlock_timedwrlock_fn;
 static unsigned char guest_mutex[64],guest_cond[64],guest_once[64],guest_rwlock[128],guest_monotonic_cond[64],guest_cond_bad_attr[64];
 static unsigned char guest_recursive_mutex[64], guest_errorcheck_mutex[64], guest_invalid_attr_mutex[64];
-static unsigned char guest_spinlock[64], guest_barrier[64], guest_bad_barrier[64];
+static unsigned char guest_spinlock[64], guest_barrier[64];
 static atomic_int ready,once_count,destructor_count;
 static atomic_int name_ready,name_release;
 static atomic_int detached_started,detached_release,detached_completed;

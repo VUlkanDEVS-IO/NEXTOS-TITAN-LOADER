@@ -1,6 +1,6 @@
 # Estado do projeto
 
-Atualizado em 2026-11-29. Progresso incremental: Builds 1–60/100 aprovadas; Builds 61–62/100 em validação. As Builds 49–51 passaram na suíte host/JNI, cross-compile ARMHF, testes ARMHF/QEMU e empacotamento DarkLauncher. A execução no R36S físico continua pendente.
+Atualizado em 2026-11-29. Progresso incremental: Builds 1–61/100 aprovadas; Build 62/100 em validação. As Builds 49–51 passaram na suíte host/JNI, cross-compile ARMHF, testes ARMHF/QEMU e empacotamento DarkLauncher. A execução no R36S físico continua pendente.
 
 ## Em validação
 - Build 62/100: adicionados `pthread_barrierattr_*` e `pthread_barrier_init/destroy/wait`; atributos guest traduzidos para barreiras host, com `PTHREAD_PROCESS_SHARED` rejeitado explicitamente. `pthread_barrier_wait` libera o registry lock antes de bloquear. Testes de barreira com duas threads, retorno serial, atributos e parâmetros inválidos. CI pendente.
@@ -25,7 +25,7 @@ Atualizado em 2026-11-29. Progresso incremental: Builds 1–60/100 aprovadas; Bu
 - Build 24/100: ampliado `fcntl` para aceitar stdin/stdout/stderr diretamente, preservando duplicação para o espaço de FDs virtuais; testes de `F_GETFL`, `F_GETFD` e `F_DUPFD` no stdout. CI #46318867932, #46318887664 e #46318896756 aprovados.
 
 ## Concluído nesta etapa
-- Build 61/100: adicionados `pthread_spin_*` (init/destroy/lock/trylock/unlock); tabela host separada, `PTHREAD_PROCESS_SHARED` retorna `ENOTSUP` e lock libera o registry antes de bloquear; testes de ocupado/livre, concorrência com worker e ciclo de vida; CI pendente.
+- Build 61/100: adicionados `pthread_spin_*` (init/destroy/lock/trylock/unlock); tabela host separada, `PTHREAD_PROCESS_SHARED` retorna `ENOTSUP` e lock libera o registry antes de bloquear; testes de ocupado/livre, concorrência com worker e ciclo de vida; CI #46323766616 aprovado.
 - Build 60/100: adicionados `pthread_getschedparam`, `pthread_setschedparam`, `pthread_setschedprio` e `sched_yield`; IDs guest traduzidos para threads host gerenciadas; testes de policy/prioridade padrão, SCHED_OTHER, prioridade inválida, ponteiros nulos, IDs inexistentes e yield; CI #46323613460 aprovado.
 - Build 58/100: adicionada tabela guest de `pthread_mutexattr_t`; `pthread_mutex_init` aceita atributos traduzidos; implementados init/destroy e get/set de type e pshared; testes de mutex recursivo, error-checking, defaults e rejeição de process-shared; CI código #46323131880 e suíte host/ARMHF/QEMU #46323287766 aprovados.
 - Build 57/100: adicionadas APIs guest `pthread_rwlock_*` para init/destroy, read/write, try/timed lock e unlock; estado em tabela host separada. Operações bloqueantes liberam o registry lock antes de esperar; teste concorrente com leitor e escritor verifica que `unlock` não fica bloqueado; CI de código #46322921744 e suíte host/ARMHF/QEMU #46322969667 aprovados.
