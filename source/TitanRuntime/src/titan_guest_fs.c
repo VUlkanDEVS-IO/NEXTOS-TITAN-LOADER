@@ -16,6 +16,7 @@
 #include <string.h>
 #include <sys/stat.h>
 #include <sys/socket.h>
+#include <sys/un.h>
 #include <sys/syscall.h>
 #include <sys/types.h>
 #include <sys/uio.h>
@@ -248,6 +249,81 @@ static int guest_host_fd_locked(int guest_fd) {
     if (index < 0 || index >= TITAN_GUEST_FD_CAPACITY ||
         g_guest_fds[index] < 0) return -1;
     return g_guest_fds[index];
+}
+
+/* Duplicate a translated socket FD so blocking connect never holds the
+ * global guest-FD table lock and concurrent close cannot recycle the handle. */
+static int duplicate_guest_fd(int guest_fd) {
+    int host_fd, copy;
+    fd_lock();
+    host_fd = (guest_fd >= 0 && guest_fd <= 2) ? guest_fd :
+              guest_host_fd_locked(guest_fd);
+    if (host_fd < 0) {
+        fd_unlock();
+        errno = EBADF;
+        return -1;
+    }
+    copy = dup(host_fd);
+    fd_unlock();
+    return copy;
+}
+
+static int validate_guest_sockaddr(const struct sockaddr *address,
+                                   socklen_t address_length) {
+    if (!address) { errno = EFAULT; return -1; }
+    if (address_length < sizeof(sa_family_t)) { errno = EINVAL; return -1; }
+    switch (address->sa_family) {
+        case AF_INET:
+            if (address_length < sizeof(struct sockaddr_in)) {
+                errno = EINVAL; return -1;
+            }
+            return 0;
+        case AF_INET6:
+            if (address_length < sizeof(struct sockaddr_in6)) {
+                errno = EINVAL; return -1;
+            }
+            return 0;
+        case AF_UNIX: {
+            const struct sockaddr_un *un = (const struct sockaddr_un *)address;
+            socklen_t minimum = (socklen_t)(offsetof(struct sockaddr_un, sun_path) + 1);
+            if (address_length < minimum || address_length > sizeof(*un)) {
+                errno = EINVAL; return -1;
+            }
+            /* Pathname sockets would cross the guest filesystem boundary.
+             * Abstract AF_UNIX names do not resolve through the host filesystem. */
+            if (un->sun_path[0] != '\0') { errno = EOPNOTSUPP; return -1; }
+            return 0;
+        }
+        default:
+            errno = EAFNOSUPPORT;
+            return -1;
+    }
+}
+
+static int TITAN_GUEST_ABI guest_bind(int fd, const struct sockaddr *address,
+                                      socklen_t address_length) {
+    int host_fd, result, saved_errno;
+    if (validate_guest_sockaddr(address, address_length) != 0) return -1;
+    host_fd = duplicate_guest_fd(fd);
+    if (host_fd < 0) return -1;
+    result = bind(host_fd, address, address_length);
+    saved_errno = errno;
+    close(host_fd);
+    errno = saved_errno;
+    return result;
+}
+
+static int TITAN_GUEST_ABI guest_connect(int fd, const struct sockaddr *address,
+                                         socklen_t address_length) {
+    int host_fd, result, saved_errno;
+    if (validate_guest_sockaddr(address, address_length) != 0) return -1;
+    host_fd = duplicate_guest_fd(fd);
+    if (host_fd < 0) return -1;
+    result = connect(host_fd, address, address_length);
+    saved_errno = errno;
+    close(host_fd);
+    errno = saved_errno;
+    return result;
 }
 
 static int TITAN_GUEST_ABI guest_open_impl(const char *path, int flags,
@@ -1139,6 +1215,8 @@ size_t titan_guest_fs_append_symbols(DynLibFunction *symbols, size_t capacity,
         { (char *)"pipe", (uintptr_t)&guest_pipe },
         { (char *)"pipe2", (uintptr_t)&guest_pipe2_export },
         { (char *)"socket", (uintptr_t)&guest_socket },
+        { (char *)"bind", (uintptr_t)&guest_bind },
+        { (char *)"connect", (uintptr_t)&guest_connect },
         { (char *)"socketpair", (uintptr_t)&guest_socketpair },
         { (char *)"close", (uintptr_t)&guest_close },
         { (char *)"fcntl", (uintptr_t)&guest_fcntl },
