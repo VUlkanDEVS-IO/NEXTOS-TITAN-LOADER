@@ -251,5 +251,18 @@
       "JNI_OnLoad"
     ]
   },
-  "abi_bridge_requirement": "ARMHF hard-float host must not directly call ARM Android EABI5 soft-float/softfp guest functions; add and test an explicit PCS/AAPCS boundary or use a separate Android guest process before loading official modules."
+  "abi_bridge_requirement": "ARMHF hard-float host must not directly call ARM Android EABI5 soft-float/softfp guest functions; add and test an explicit PCS/AAPCS boundary or use a separate Android guest process before loading official modules.",
+  "libg_static_resolution": {
+    "unique_undefined_imports": 499,
+    "provided_by_sibling_apk_libraries": 225,
+    "not_exported_by_sibling_apk_libraries": 274,
+    "sibling_provider_counts": {
+      "libc++_shared.so": 143,
+      "libfmod.so": 29,
+      "libfmodstudio.so": 27,
+      "libsentry.so": 25,
+      "libscid_sdk.so": 1
+    },
+    "note": "Static symbol-name matching only. The 274 not exported by sibling APK libraries may be Android/Bionic/system imports; this does not classify them as missing. No ELF code was loaded."
+  }
 }
