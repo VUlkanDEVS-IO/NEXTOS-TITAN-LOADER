@@ -83,10 +83,10 @@ int main(void) {
     if(fchmod_guest(fd,0600)!=0) return 32;
     int status_flags = fcntl_guest(fd, F_GETFL);
     if (status_flags < 0 || (status_flags & O_ACCMODE) != O_RDWR) return 65;
-    if (fcntl_guest(fd, F_SETFL, status_flags | O_APPEND) != 0) return 66;
+    if (fcntl_guest(fd, F_SETFL, O_APPEND) != 0) return 66;
     status_flags = fcntl_guest(fd, F_GETFL);
     if (status_flags < 0 || !(status_flags & O_APPEND)) return 67;
-    if (fcntl_guest(fd, F_SETFL, status_flags & ~O_APPEND) != 0) return 68;
+    if (fcntl_guest(fd, F_SETFL, 0) != 0) return 68;
     int fcntl_copy = fcntl_guest(fd, F_DUPFD, fd + 5);
     if (fcntl_copy < fd + 5 || titan_guest_fs_virtual_fd_count() != 2) return 69;
     if (cl(fcntl_copy) != 0 || titan_guest_fs_virtual_fd_count() != 1) return 70;
