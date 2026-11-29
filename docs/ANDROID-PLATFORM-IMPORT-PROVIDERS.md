@@ -19,6 +19,8 @@ Current supported subset:
 - errno accessor: `__errno`, mapped to the host thread's errno slot
 
 The loader convenience entrypoint `titan_native_loader_init_clash_royale_platform()` now supplies this table automatically. Additional verified guest-PCS platform functions can still be passed through the lower-level API.
+The backend hook is `titan_platform_compose_symbols()` plus `titan_native_loader_init_clash_royale_with_backend()`. It merges the built-in table with an explicitly supplied guest-PCS backend table and rejects duplicate symbol names. This is the extension point for a future Android Native, EGL, or GLES backend; it does not itself provide those APIs.
+
 
 ## Deliberately not implemented
 
