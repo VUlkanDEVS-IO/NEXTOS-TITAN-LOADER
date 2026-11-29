@@ -284,6 +284,7 @@ size_t titan_platform_base_symbol_count(void) {
 }
 const char *titan_platform_imports_status(void) {
     return "Implemented guest-PCS libc memory/string, allocation, basic file I/O, "
+           "ARM EABI memory helpers, process-wide C++ destructor registration, "
            "time/random, libm scalar functions and Android log write/print. "
            "pthread, dlopen/dlsym, Android assets/windows, Bionic-specific TLS/"
            "fortify, and EGL/GLES remain intentionally unresolved.";
