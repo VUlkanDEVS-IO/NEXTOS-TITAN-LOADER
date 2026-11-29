@@ -43,5 +43,3 @@ disabled until the Android callback surface is ready and constructors audited.
 Build in the ARMHF NextOS target with the existing upstream so_util.c and
 the required patch. The current CI compiles the loader source as an object;
 it does not link or execute ELF relocations.
-
-[executed on device: SnyX-PC (cde0589c-0418-41c7-a0c5-371e66fb4eb6)]
