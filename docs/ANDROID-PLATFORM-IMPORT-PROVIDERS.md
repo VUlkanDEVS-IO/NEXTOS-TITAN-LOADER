@@ -68,3 +68,9 @@ This confirms that libc++/FMOD cannot be made loadable by adding only a handful 
 ## CI result
 
 CI run #136 passed the host provider self-test, ARMHF cross-compilation, and QEMU execution. The test exercised guest-PCS libc/libm/log calls, checked fortify routines, ARM EABI memory helpers, C++ destructor callbacks, external backend table composition, duplicate rejection, and the limited Titan-backed libdl dispatcher. The loader-order test still uses synthetic ELF fixtures and a stubbed `so_util` backend; no official APK library was loaded or relocated by this test.
+
+## Sandboxed guest filesystem — first slice
+
+Added `titan_guest_fs.c` with a host-configured private root and a virtual descriptor table (guest descriptors 3–258). The initial guest imports are `open`, `open64`, `__open_2`, `read`, `write`, `close`, `lseek`, `lseek64`, `fsync`, `ftruncate`, `unlink`, `rmdir`, `mkdir`, and `rename`. File operations resolve paths beneath the configured root using directory descriptors and `openat`; parent traversal is rejected and every path component is opened with `O_NOFOLLOW`. Guest code receives virtual descriptors, not host descriptors. Standard descriptors 0–2 remain the host standard streams.
+
+The root must be created and configured by the host before guest execution; no APK can select or change it. The root is immutable while guest threads run. The first test exercises create/write/seek/read/close, invalid virtual descriptors, parent traversal rejection, and a symlink escape attempt. This is not yet a complete Android filesystem: stat/fstat translation, directory enumeration, cwd, mmap, poll/select, sockets, openat, and Android app-data mount mapping remain pending. Host and QEMU ARMHF CI results are pending for this change.
