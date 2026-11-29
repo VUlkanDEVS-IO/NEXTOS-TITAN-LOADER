@@ -29,7 +29,7 @@ These are not safe to forward by name alone:
 - filesystem and descriptor I/O (`open`, `read`, `write`, `close`, `stat`, directory calls): direct host forwarding was deliberately removed. A sandboxed Android path mapper and guest-FD table must be implemented first
 
 - pthread APIs: Bionic and host pthread object layouts/TLS and callback PCS must be reconciled first
-- `dlopen`, `dlsym`, `dlclose`: the host dynamic linker must never load guest ARM softfp modules as if they were host libraries; route through Titan's guest module registry
+- `dlopen`, `dlsym`, `dlclose`, `dlerror`: a limited guest dispatcher is implemented. It accepts only already-mapped Titan modules and built-in libc/libm/libdl/liblog namespaces; `dlsym` currently uses the process-global Titan symbol table, and `dlclose` does not unmap modules. `dladdr` and `dl_unwind_find_exidx` remain unresolved. The host dynamic linker is never asked to load guest ARM softfp modules
 - `AAsset*`, `ANativeWindow_*`: require JNI object conversion, Android asset-manager semantics and a real window/surface backend
 - EGL/GLES: require a verified guest-compatible EGL/GLES implementation and surface lifecycle; do not alias arbitrary host symbols
 - remaining Bionic fortify, system properties, TLS and process-control APIs: exact Android ABI/semantics still need implementation; `__cxa_thread_atexit_impl`, `__stack_chk_guard`, `__register_atfork`, and `__system_property_get` are not implemented
@@ -45,7 +45,7 @@ CI compiles and runs the provider self-test on the host and as ARMHF under QEMU.
 
 1. Finish checked-memory/fortify routines and exact ARM EABI helper implementations where needed.
 2. Build a sandboxed guest-FD and path layer before enabling file or socket descriptors.
-3. Add a guest dynamic-loader registry so `dlsym` resolves only known Titan guest modules and never host dlopen.
+3. Improve the guest dynamic-loader scope to honor per-handle dependency visibility, add `dladdr` and ARM EHABI `dl_unwind_find_exidx`, and track handle references.
 4. Implement pthread only after defining guest thread/TLS and callback trampolines.
 5. Connect Android assets and native window calls to a real JNI/surface bridge.
 6. Add EGL/GLES only after the R36S GPU driver and surface path are measured on device.
