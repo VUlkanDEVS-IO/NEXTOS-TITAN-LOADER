@@ -1,0 +1,59 @@
+diff --git a/ports/kotor-nextos/upstream/src/so_util.c b/ports/kotor-nextos/upstream/src/so_util.c
+index 3cd7717..83e2a06 100644
+--- a/ports/kotor-nextos/upstream/src/so_util.c
++++ b/ports/kotor-nextos/upstream/src/so_util.c
+@@ -49,6 +49,7 @@ size_t data_size;
+ 
+ static void *load_base, *load_virtbase;
+ static size_t load_size;
++static int unresolved_import_count;
+ 
+ static void *so_base;
+ 
+@@ -370,6 +371,7 @@ DynLibFunction *so_snapshot_symbols(int *out_count) {
+ 
+ int so_resolve(DynLibFunction *funcs, int num_funcs,
+                int taint_missing_imports) {
++  unresolved_import_count = 0;
+   for (int i = 0; i < elf_hdr->e_shnum; i++) {
+     char *sh_name = shstrtab + sec_hdr[i].sh_name;
+     if (strcmp(sh_name, ".rel.dyn") == 0 || strcmp(sh_name, ".rel.plt") == 0) {
+@@ -408,10 +410,12 @@ int so_resolve(DynLibFunction *funcs, int num_funcs,
+                 found = 1;
+               }
+             }
+-            if (!found)
++            if (!found) {
++              unresolved_import_count++;
+               fprintf(stderr,
+                       "*** UNRESOLVED import: \"%s\" (GOT offset 0x%x) ***\n",
+                       name, (unsigned int)rels[j].r_offset);
++            }
+           }
+           break;
+         }
+@@ -424,6 +428,10 @@ int so_resolve(DynLibFunction *funcs, int num_funcs,
+   return 0;
+ }
+ 
++int so_unresolved_import_count(void) {
++  return unresolved_import_count;
++}
++
+ void so_execute_init_array(void) {
+   for (int i = 0; i < elf_hdr->e_shnum; i++) {
+     char *sh_name = shstrtab + sec_hdr[i].sh_name;
+diff --git a/ports/kotor-nextos/upstream/src/so_util.h b/ports/kotor-nextos/upstream/src/so_util.h
+index aa64aad..023159a 100644
+--- a/ports/kotor-nextos/upstream/src/so_util.h
++++ b/ports/kotor-nextos/upstream/src/so_util.h
+@@ -30,6 +30,7 @@ void so_free_temp(void);
+ int so_load(const char *filename, void *base, size_t max_size);
+ int so_relocate(void);
+ int so_resolve(DynLibFunction *funcs, int num_funcs, int taint_missing_imports);
++int so_unresolved_import_count(void);
+ DynLibFunction *so_snapshot_symbols(int *out_count);
+ void so_execute_init_array(void);
+ uintptr_t so_find_addr(const char *symbol);
+
+[executed on device: SnyX-PC (cde0589c-0418-41c7-a0c5-371e66fb4eb6)]
