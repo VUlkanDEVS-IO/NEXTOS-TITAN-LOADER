@@ -7,6 +7,7 @@
 #include <string.h>
 
 typedef int (TITAN_GUEST_ABI *MutexFn)(void *);
+typedef int (TITAN_GUEST_ABI *InitFn)(void *,const void *);
 typedef int (TITAN_GUEST_ABI *CondFn)(void *);
 typedef int (TITAN_GUEST_ABI *CondWaitFn)(void *,void *);
 typedef int (TITAN_GUEST_ABI *CreateFn)(uint32_t *,const void *,void *(TITAN_GUEST_ABI *)(void *),void *);
@@ -17,8 +18,10 @@ typedef int (TITAN_GUEST_ABI *SetSpecificFn)(uint32_t,const void *);
 typedef void *(TITAN_GUEST_ABI *GetSpecificFn)(uint32_t);
 typedef int (TITAN_GUEST_ABI *KeyDeleteFn)(uint32_t);
 typedef uint32_t (TITAN_GUEST_ABI *SelfFn)(void);
-static MutexFn mlock_fn,munlock_fn,minit_fn,mdestroy_fn;
-static CondFn cinit_fn,csignal_fn,cdestroy_fn;
+static MutexFn mlock_fn,munlock_fn,mdestroy_fn;
+static InitFn minit_fn;
+static CondFn csignal_fn,cdestroy_fn;
+static InitFn cinit_fn;
 static CondWaitFn cwait_fn;
 static CreateFn create_fn;
 static JoinFn join_fn;
@@ -47,16 +50,16 @@ static void *TITAN_GUEST_ABI worker(void *unused){
 #define FIND(name,var,type) do{for(size_t i=0;i<n;i++)if(!strcmp(s[i].symbol,name))var=(type)s[i].func;}while(0)
 int main(void){
     size_t n=0;DynLibFunction *s=titan_platform_base_symbols(&n);
-    FIND("pthread_mutex_init",minit_fn,MutexFn); FIND("pthread_mutex_destroy",mdestroy_fn,MutexFn);
+    FIND("pthread_mutex_init",minit_fn,InitFn); FIND("pthread_mutex_destroy",mdestroy_fn,MutexFn);
     FIND("pthread_mutex_lock",mlock_fn,MutexFn); FIND("pthread_mutex_unlock",munlock_fn,MutexFn);
-    FIND("pthread_cond_init",cinit_fn,CondFn); FIND("pthread_cond_signal",csignal_fn,CondFn);
+    FIND("pthread_cond_init",cinit_fn,InitFn); FIND("pthread_cond_signal",csignal_fn,CondFn);
     FIND("pthread_cond_destroy",cdestroy_fn,CondFn); FIND("pthread_cond_wait",cwait_fn,CondWaitFn);
     FIND("pthread_create",create_fn,CreateFn); FIND("pthread_join",join_fn,JoinFn);
     FIND("pthread_once",once_fn,OnceFn); FIND("pthread_key_create",key_create_fn,KeyCreateFn);
     FIND("pthread_setspecific",setspecific_fn,SetSpecificFn); FIND("pthread_getspecific",getspecific_fn,GetSpecificFn);
     FIND("pthread_key_delete",key_delete_fn,KeyDeleteFn); FIND("pthread_self",self_fn,SelfFn);
     if(!minit_fn||!mdestroy_fn||!mlock_fn||!munlock_fn||!cinit_fn||!csignal_fn||!cdestroy_fn||!cwait_fn||!create_fn||!join_fn||!once_fn||!key_create_fn||!setspecific_fn||!getspecific_fn||!key_delete_fn||!self_fn)return 1;
-    if(minit_fn(guest_mutex)||cinit_fn(guest_cond))return 2;
+    if(minit_fn(guest_mutex,NULL)||cinit_fn(guest_cond,NULL))return 2;
     if(mlock_fn(guest_mutex))return 3;
     uint32_t ignored=0;if(create_fn(&ignored,(void *)1,worker,NULL)==0)return 4;
     if(key_create_fn(&tls_key,tls_destructor))return 5;
