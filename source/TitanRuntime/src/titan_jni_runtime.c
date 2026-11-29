@@ -26,7 +26,7 @@ struct TitanJObjectRef {
             int8_t *data;
             int32_t length;
         } bytes;
-        struct { char *modified_utf8; int32_t length; uint16_t *utf16; int32_t utf16_length; } string;
+        struct { char *modified_utf8; int32_t modified_utf8_length; uint16_t *utf16; int32_t utf16_length; } string;
     } value;
 };
 
@@ -109,11 +109,12 @@ static void release_ref(TitanJObject object) {
         if (__atomic_compare_exchange_n(&ref->refs, &previous, previous - 1u,
                                         0, __ATOMIC_ACQ_REL, __ATOMIC_RELAXED)) {
             if (previous == 1u) {
-                if (ref->kind == TITAN_JNI_OBJECT_BYTE_ARRAY)
+                if (ref->kind == TITAN_JNI_OBJECT_BYTE_ARRAY) {
                     free(ref->value.bytes.data);
-                else if (ref->kind == TITAN_JNI_OBJECT_STRING)
+                } else if (ref->kind == TITAN_JNI_OBJECT_STRING) {
                     free(ref->value.string.modified_utf8);
-                free(ref->value.string.utf16);
+                    free(ref->value.string.utf16);
+                }
                 ref->magic = 0;
                 free(ref);
             }
@@ -173,21 +174,67 @@ static TitanJString TITAN_GUEST_ABI jni_new_string_utf(TitanJNIEnv *env, const c
     if (!valid_env(env) || !text) return NULL;
     return titan_jni_runtime_new_string_utf(text);
 }
+static int32_t modified_utf8_encoded_length(const uint16_t *units, int32_t count) {
+    uint64_t length = 0;
+    for (int32_t i = 0; i < count; ++i) {
+        uint16_t ch = units[i];
+        length += (ch == 0) ? 2u : (ch <= 0x7fu) ? 1u : (ch <= 0x7ffu) ? 2u : 3u;
+        if (length > INT32_MAX) return -1;
+    }
+    return (int32_t)length;
+}
+static char *encode_modified_utf8(const uint16_t *units, int32_t count, int32_t *out_length) {
+    int32_t length = modified_utf8_encoded_length(units, count);
+    char *out;
+    size_t pos = 0;
+    if (length < 0) return NULL;
+    out = (char *)malloc((size_t)length + 1u);
+    if (!out) return NULL;
+    for (int32_t i = 0; i < count; ++i) {
+        uint16_t ch = units[i];
+        if (ch == 0) {
+            out[pos++] = (char)0xc0; out[pos++] = (char)0x80;
+        } else if (ch <= 0x7f) {
+            out[pos++] = (char)ch;
+        } else if (ch <= 0x7ff) {
+            out[pos++] = (char)(0xc0 | (ch >> 6));
+            out[pos++] = (char)(0x80 | (ch & 0x3f));
+        } else {
+            out[pos++] = (char)(0xe0 | (ch >> 12));
+            out[pos++] = (char)(0x80 | ((ch >> 6) & 0x3f));
+            out[pos++] = (char)(0x80 | (ch & 0x3f));
+        }
+    }
+    out[pos] = '\0';
+    if (out_length) *out_length = length;
+    return out;
+}
 static int32_t TITAN_GUEST_ABI jni_get_string_utf_length(TitanJNIEnv *env, TitanJString string) {
     struct TitanJObjectRef *ref;
-    if (!valid_env(env) || !(ref = as_object((TitanJObject)string)) || ref->kind != TITAN_JNI_OBJECT_STRING || !ref->value.string.modified_utf8) return -1;
-    return ref->value.string.length;
+    if (!valid_env(env) || !(ref = as_object((TitanJObject)string)) ||
+        ref->kind != TITAN_JNI_OBJECT_STRING || !ref->value.string.utf16) return -1;
+    return modified_utf8_encoded_length(ref->value.string.utf16, ref->value.string.utf16_length);
 }
 static const char *TITAN_GUEST_ABI jni_get_string_utf_chars(TitanJNIEnv *env, TitanJString string, TitanJBoolean *is_copy) {
     struct TitanJObjectRef *ref;
     if (is_copy) *is_copy = 0;
-    if (!valid_env(env) || !(ref = as_object((TitanJObject)string)) || ref->kind != TITAN_JNI_OBJECT_STRING || !ref->value.string.modified_utf8) return NULL;
+    if (!valid_env(env) || !(ref = as_object((TitanJObject)string)) ||
+        ref->kind != TITAN_JNI_OBJECT_STRING || !ref->value.string.utf16) return NULL;
+    if (!ref->value.string.modified_utf8) {
+        ref->value.string.modified_utf8 = encode_modified_utf8(
+            ref->value.string.utf16, ref->value.string.utf16_length,
+            &ref->value.string.modified_utf8_length);
+        if (!ref->value.string.modified_utf8) return NULL;
+    }
+    if (is_copy) *is_copy = 1;
     return ref->value.string.modified_utf8;
 }
 static void TITAN_GUEST_ABI jni_release_string_utf_chars(TitanJNIEnv *env, TitanJString string, const char *chars) {
     struct TitanJObjectRef *ref;
-    if (!valid_env(env) || !(ref = as_object((TitanJObject)string)) || ref->kind != TITAN_JNI_OBJECT_STRING || !ref->value.string.modified_utf8 || chars != ref->value.string.modified_utf8)
-        fprintf(stderr, "[TitanJNI] invalid ReleaseStringUTFChars handle\n");
+    if (!valid_env(env) || !(ref = as_object((TitanJObject)string)) ||
+        ref->kind != TITAN_JNI_OBJECT_STRING || !ref->value.string.modified_utf8 ||
+        chars != ref->value.string.modified_utf8)
+        fprintf(stderr, "[TitanJNI] invalid ReleaseStringUTFChars handle\\n");
 }
 
 static int32_t TITAN_GUEST_ABI jni_get_array_length(TitanJNIEnv *env, TitanJObject array) {
@@ -325,19 +372,44 @@ static int valid_modified_utf8(const unsigned char *s) {
 
 TitanJString titan_jni_runtime_new_string_utf(const char *modified_utf8) {
     struct TitanJObjectRef *ref;
-    size_t length;
-    if (!g_initialized || !modified_utf8 || !valid_modified_utf8((const unsigned char *)modified_utf8)) return NULL;
-    length = strlen(modified_utf8);
-    if (length > INT32_MAX) return NULL;
+    const unsigned char *s;
+    size_t bytes;
+    size_t units = 0;
+    if (!g_initialized || !modified_utf8 ||
+        !valid_modified_utf8((const unsigned char *)modified_utf8)) return NULL;
+    bytes = strlen(modified_utf8);
+    if (bytes > INT32_MAX) return NULL;
+    for (s = (const unsigned char *)modified_utf8; *s; ) {
+        ++units;
+        if (*s <= 0x7f) s += 1;
+        else if (*s == 0xc0 || (*s >= 0xc2 && *s <= 0xdf)) s += 2;
+        else s += 3;
+    }
+    if (units > INT32_MAX) return NULL;
     ref = (struct TitanJObjectRef *)calloc(1, sizeof(*ref));
     if (!ref) return NULL;
-    ref->value.string.modified_utf8 = (char *)malloc(length + 1u);
-    if (!ref->value.string.modified_utf8) { free(ref); return NULL; }
-    memcpy(ref->value.string.modified_utf8, modified_utf8, length + 1u);
+    ref->value.string.utf16 = (uint16_t *)calloc(units ? units : 1u, sizeof(uint16_t));
+    if (!ref->value.string.utf16) { free(ref); return NULL; }
+    s = (const unsigned char *)modified_utf8;
+    for (size_t i = 0; i < units; ++i) {
+        if (*s <= 0x7f) {
+            ref->value.string.utf16[i] = *s++;
+        } else if (*s == 0xc0) {
+            ref->value.string.utf16[i] = 0;
+            s += 2;
+        } else if (*s <= 0xdf) {
+            ref->value.string.utf16[i] = (uint16_t)(((s[0] & 0x1f) << 6) | (s[1] & 0x3f));
+            s += 2;
+        } else {
+            ref->value.string.utf16[i] = (uint16_t)(((s[0] & 0x0f) << 12) |
+                ((s[1] & 0x3f) << 6) | (s[2] & 0x3f));
+            s += 3;
+        }
+    }
     ref->magic = TITAN_JNI_OBJECT_MAGIC;
     ref->kind = TITAN_JNI_OBJECT_STRING;
     ref->refs = 1;
-    ref->value.string.length = (int32_t)length;
+    ref->value.string.utf16_length = (int32_t)units;
     return (TitanJString)ref;
 }
 
