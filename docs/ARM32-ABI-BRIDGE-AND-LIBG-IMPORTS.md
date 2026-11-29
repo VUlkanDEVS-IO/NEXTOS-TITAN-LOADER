@@ -15,7 +15,7 @@ This milestone adds a typed AAPCS call boundary and a QEMU execution test. It is
 
 ## Validation
 
-The ARMHF CI cross-compiles the bridge and executes the test binary under QEMU ARM with the ARMHF sysroot. The test covers integer, pointer, float and double argument/return paths and a null function pointer. The disassembly is retained in the job workspace for inspection.
+The ARMHF CI compiles the host bridge and caller with hard-float PCS, compiles the guest functions in a separate softfp object, checks their ELF ABI attributes, links the mixed-PCS test, and executes it under QEMU ARM with the ARMHF sysroot. The test covers integer, pointer, float and double argument/return paths and a null function pointer. The disassembly is retained in the job workspace for inspection.
 
 A passing QEMU test establishes only that these typed scalar calls cross the selected PCS boundary in the emulator. Hardware validation on the R36S remains required.
 
