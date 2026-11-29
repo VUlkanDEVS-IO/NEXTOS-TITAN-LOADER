@@ -1,12 +1,12 @@
 # Estado do projeto
 
-Atualizado em 2026-11-29. Progresso incremental: Build 18/100 aprovada; Build 19/100 em validação (correção de capacidade da tabela de símbolos incluída).
+Atualizado em 2026-11-29. Progresso incremental: Build 19/100 aprovada; Build 20/100 em validação.
 
 ## Em validação
-- Build 19/100: adicionados `mkdirat`, `unlinkat` e `renameat`, limitados a `AT_FDCWD` e caminhos resolvidos dentro do sandbox. `unlinkat` aceita apenas flags zero ou `AT_REMOVEDIR`. Testes de operações, flags, dirfd e traversal. A primeira rodada encontrou limite na tabela global de símbolos; capacidade ampliada de 192 para 256 para preservar também os exports pthread. CI da correção pendente.
+- Build 20/100: adicionados `link`, `linkat` e `renameat2`; `linkat` aceita somente `AT_FDCWD` e flags zero, mantendo ambos os caminhos dentro do sandbox; `renameat2` aceita somente flags zero e delega à operação sandboxada `renameat`. Testes de hard links, flags, dirfd e traversal. CI pendente.
 
 ## Concluído nesta etapa
-- Build 18/100: adicionados `fstatat` e `fstatat64` com ABI `TitanAndroidStat32`; aceita apenas `AT_FDCWD` e flags zero ou `AT_SYMLINK_NOFOLLOW`. Mantém rejeição de symlink final (`ELOOP`) para impedir escape do sandbox; CI #46317170736 aprovado.
+- Build 19/100: adicionados `mkdirat`, `unlinkat` e `renameat`, limitados a `AT_FDCWD` e caminhos resolvidos dentro do sandbox; `unlinkat` aceita somente flags zero ou `AT_REMOVEDIR`. Capacidade da tabela global de símbolos ampliada de 192 para 256. CI #46317562569 e #46317580119 aprovados.\n- Build 18/100: adicionados `fstatat` e `fstatat64` com ABI `TitanAndroidStat32`; aceita apenas `AT_FDCWD` e flags zero ou `AT_SYMLINK_NOFOLLOW`. Mantém rejeição de symlink final (`ELOOP`) para impedir escape do sandbox; CI #46317170736 aprovado.
 - Build 17/100: adicionado `fchmodat` restrito a `AT_FDCWD` e flags zero; reutiliza `chmod` sandboxed, rejeitando traversal e symlink final. Testes de sucesso, dirfd inválido, flags não suportadas, traversal e symlink; CI #46316163041 aprovado.
 - Build 16/100: adicionado `chmod` para alterar permissões por caminho; o destino final é aberto com `O_NOFOLLOW` antes de aplicar `fchmod`, mantendo a operação dentro do sandbox e rejeitando symlinks finais. Máscara de modo validada e testes de permissões, traversal, symlink e argumento inválido; CI #46314304044 aprovado.
 - Build 1/100: `access()` agora abre o objeto final com `O_PATH|O_NOFOLLOW`, rejeita symlink final e usa `faccessat2(AT_EMPTY_PATH)` para verificar o descritor fixado, evitando seguir um link trocado após a validação. Em kernels sem suporte a essa interface, falha fechado com `EOPNOTSUPP`.
