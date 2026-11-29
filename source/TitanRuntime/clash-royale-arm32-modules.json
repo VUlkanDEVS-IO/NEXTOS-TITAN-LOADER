@@ -288,5 +288,67 @@
       "libscid_sdk.so": 1
     },
     "unresolved_external_platform_imports_must_be_supplied_by_base_symbols": true
+  },
+  "platform_import_implementation": {
+    "status": "partial_guest_pcs_provider_implemented_ci_pending",
+    "source": "source/TitanRuntime/src/titan_platform_imports.c",
+    "header": "source/TitanRuntime/include/titan_platform_imports.h",
+    "loader_entrypoint": "titan_native_loader_init_clash_royale_platform",
+    "implemented_groups": {
+      "libc_memory_string": "common memory/string functions",
+      "libc_allocation": [
+        "malloc",
+        "calloc",
+        "realloc",
+        "free",
+        "posix_memalign"
+      ],
+      "libc_basic_io": [
+        "read",
+        "write",
+        "close",
+        "access",
+        "unlink",
+        "rename",
+        "rmdir",
+        "getcwd"
+      ],
+      "libc_conversion_time_process": [
+        "atoi",
+        "atof",
+        "atoll",
+        "strtod",
+        "strtof",
+        "strtol",
+        "strtoll",
+        "strtoul",
+        "time",
+        "difftime",
+        "rand",
+        "srand",
+        "getpid"
+      ],
+      "libm": "scalar float/double functions in provider table",
+      "liblog": [
+        "__android_log_write",
+        "__android_log_print"
+      ],
+      "errno": [
+        "__errno"
+      ]
+    },
+    "intentionally_unresolved": [
+      "pthread",
+      "dlopen",
+      "dlsym",
+      "dlclose",
+      "AAsset*",
+      "ANativeWindow_*",
+      "Bionic fortify/system properties/TLS",
+      "EGL",
+      "GLES",
+      "struct-layout-sensitive APIs"
+    ],
+    "rule": "Unimplemented imports remain unresolved; loader stops before ELF constructors and JNI_OnLoad. No host dlopen or guessed Android-success stubs."
   }
 }
