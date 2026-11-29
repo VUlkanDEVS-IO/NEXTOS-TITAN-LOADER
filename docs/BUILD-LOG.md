@@ -17,8 +17,16 @@ Esta contagem é a sequência de etapas de engenharia combinadas com o usuário;
 - Adicionados exports guest-ABI `pread`, `pread64`, `pwrite` e `pwrite64`.
 - As operações usam exclusivamente o descritor host associado ao FD virtual; descritores padrão 0–2 e FDs inválidos são rejeitados.
 - Adicionados testes de escrita/leitura em offset explícito e de preservação do offset compartilhado do arquivo.
-- CI desta build pendente; ainda não há teste no R36S físico.
+- CI da Build 2 aprovado; ainda não há teste no R36S físico.
+
+## Build 3/100 — Filesystem: duplicação de descritores virtuais
+
+- Adicionados exports guest-ABI `dup` e `dup2`.
+- `dup2` só aceita destinos na faixa virtual, não expõe nem substitui descritores do host e faz a troca sob lock.
+- Descritores duplicados compartilham a descrição de arquivo/offset e podem ser fechados independentemente.
+- Testes cobrem compartilhamento do offset, substituição do destino e contagem de FDs virtuais.
+- CI pendente; ainda não há teste físico no R36S.
 
 ## Próxima build
 
-Ampliar as operações de metadados e controle de descritores com conversões ABI explícitas e testes host/ARMHF.
+Ampliar operações de metadados e controle de descritores com conversões ABI explícitas e testes host/ARMHF.
