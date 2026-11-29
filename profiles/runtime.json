@@ -1,0 +1,10 @@
+{
+  "schemaVersion": 1,
+  "target": {"device":"R36S","soc":"RK3326","linuxAbi":"armhf","androidAbi":"not-yet-verified"},
+  "officialApkRuntime": {
+    "state":"missing","launchEnabled":false,
+    "required":["compatible Android userspace and ART runtime","Bionic and Android framework services required by the game","working EGL/GLES bridge for the device GPU","network, TLS and certificate support","on-device validation of the current official APK"],
+    "security":{"modifyApk":false,"patchAuthentication":false,"bypassAntiCheat":false,"tamperWithGameMemory":false}
+  },
+  "titanRuntimePrototype":{"state":"partial-loader-only","usableForOfficialGames":false,"note":"Existing ELF/JNI prototype is not Android ART and does not provide a complete Android framework."}
+}
