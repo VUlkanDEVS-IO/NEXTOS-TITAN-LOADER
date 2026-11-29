@@ -107,3 +107,12 @@ The guest import table now exposes `dladdr` and `dl_unwind_find_exidx`. The load
 For ARM EHABI, the ELF reader recognizes `PT_ARM_EXIDX` (0x70000001), validates its entry size/alignment/file bounds, verifies that the table is contained in a readable `PT_LOAD` segment, and records its address and entry count. `dl_unwind_find_exidx` returns that table and its count for a PC inside the module. The count is the number of 8-byte EXIDX entries, matching Bionic's ARM linker contract. This is table discovery only: it does not decode PREL31 entries, interpret unwind opcodes, or execute a full unwinder. Bionic's public ARM libdl wrapper forwards this lookup to the dynamic linker ([AOSP libdl source](https://android.googlesource.com/platform/bionic/+/refs/heads/android14-security-release/libdl/libdl.cpp)).
 
 The synthetic provider test creates ELF fixtures with a PT_ARM_EXIDX segment and checks module lookup, symbol metadata, guest `dladdr` dispatch, and EXIDX pointer/count through both direct APIs and guest-PCS imports. Host and ARMHF/QEMU CI pass. The test does not load the official Clash Royale ELF files and has not been run on the R36S itself. Per-handle `dlsym` visibility, reference-counted `dlclose`, and a complete EHABI unwinder remain future work.
+
+
+## JNI per-thread attachment — first slice
+
+The partial JNI runtime now keeps the `JNIEnv` handle in thread-local storage instead of sharing one global handle across all native threads. The thread that initializes this partial VM starts attached. `AttachCurrentThread` attaches the calling thread and returns its own environment handle; `GetEnv` returns `JNI_EDETACHED` when the caller has not attached; `DetachCurrentThread` clears only the calling thread's attachment state. The JNI invocation table retains the guest AAPCS calling convention.
+
+The host test creates a second native thread, verifies that it initially receives `JNI_EDETACHED`, attaches it, verifies its environment handle is distinct from the VM-creating thread, and then detaches it. Host and ARMHF/QEMU tests, ARMHF cross-compilation, and package assembly passed in [CI run #211](https://github.com/VUlkanDEVS-IO/NEXTOS-TITAN-LOADER/actions/runs/46295055494).
+
+This does not add ART, Java execution, class loading, Android activity lifecycle, or a complete JNI function table. The runtime still does not load or execute the official Clash Royale native libraries, and no R36S hardware test has been performed.
