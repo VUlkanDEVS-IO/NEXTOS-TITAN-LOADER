@@ -653,29 +653,27 @@
     }
   },
   "art_runtime_preflight": {
-    "status": "implemented_preflight_only_host_and_armhf_qemu_ci_passed_not_device_tested",
+    "status": "strict_arm32_elf_and_framework_archive_preflight_implemented_ci_validation_pending",
     "source": "source/TitanRuntime/src/titan_art_runtime.c",
     "api": "titan_art_runtime_probe",
     "checks": [
-      "system/bin/app_process32",
-      "system/bin/linker",
-      "system/lib/libart.so",
-      "system/lib/libc.so",
-      "system/lib/libandroid_runtime.so",
-      "system/framework/core-oj.jar",
-      "system/framework/framework.jar"
+      "app_process32 and linker are ELF32 little-endian ARM EABI5 ET_EXEC/ET_DYN with non-empty PT_LOAD",
+      "libart.so, libc.so and libandroid_runtime.so are ELF32 little-endian ARM EABI5 ET_DYN shared objects",
+      "core-oj.jar and framework.jar have ZIP local-file signatures",
+      "final file symlinks are not followed when opening required components",
+      "missing and invalid components are reported separately"
     ],
     "limitations": [
       "Preflight only; does not execute ART or load DEX",
-      "File presence does not prove ABI/dependency closure or successful bootstrap",
-      "No Android system image or ART is bundled",
-      "No app_process32 guest process launch, Binder or Android framework services"
+      "Does not validate complete ELF dependency closure or Android release/API-level compatibility",
+      "Does not provide Binder, Android services, graphics, audio, or Android framework",
+      "No Android system image is bundled",
+      "No app_process32 guest process launch"
     ],
     "validation": {
-      "host_test": "pass",
-      "armhf_qemu_test": "pass",
-      "device_test": "not_tested",
-      "ci_run": 46300385111
+      "host_test": "pending_for_strict_validator",
+      "armhf_qemu_test": "pending_for_strict_validator",
+      "device_test": "not_tested"
     }
   }
 }
