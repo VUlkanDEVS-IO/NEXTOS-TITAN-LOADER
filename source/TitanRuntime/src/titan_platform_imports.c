@@ -4,6 +4,7 @@
 #include "titan_abi_bridge.h"
 
 #include <errno.h>
+#include <dlfcn.h>
 #include <fcntl.h>
 #include <locale.h>
 #include <math.h>
@@ -17,6 +18,52 @@
 #include <time.h>
 #include <unistd.h>
 #include <wchar.h>
+
+static void *g_dl_opaque;
+static TitanHostDlOpen g_dl_open;
+static TitanHostDlsym g_dl_sym;
+static TitanHostDlClose g_dl_close;
+static _Thread_local char g_dl_error[256];
+static void set_dl_error(const char *message) {
+    if (!message) message = "Titan guest dynamic linker: operation failed";
+    snprintf(g_dl_error, sizeof(g_dl_error), "%s", message);
+}
+void titan_platform_set_dl_backend(void *opaque, TitanHostDlOpen open_fn,
+                                   TitanHostDlsym sym_fn,
+                                   TitanHostDlClose close_fn) {
+    g_dl_opaque = opaque;
+    g_dl_open = open_fn;
+    g_dl_sym = sym_fn;
+    g_dl_close = close_fn;
+    g_dl_error[0] = '\\0';
+}
+static void *TITAN_GUEST_ABI guest_dlopen(const char *name, int flags) {
+    if (!g_dl_open) { set_dl_error("Titan guest dlopen backend is not attached"); return NULL; }
+    void *handle = g_dl_open(g_dl_opaque, name, flags);
+    if (!handle) set_dl_error("Titan guest dlopen: library is not already mapped");
+    else g_dl_error[0] = '\\0';
+    return handle;
+}
+static void *TITAN_GUEST_ABI guest_dlsym(void *handle, const char *symbol) {
+    if (!g_dl_sym || !symbol) { set_dl_error("Titan guest dlsym: invalid request"); return NULL; }
+    uintptr_t address = g_dl_sym(g_dl_opaque, handle, symbol);
+    if (!address) set_dl_error("Titan guest dlsym: symbol not found in mapped guest scope");
+    else g_dl_error[0] = '\\0';
+    return (void *)address;
+}
+static int TITAN_GUEST_ABI guest_dlclose(void *handle) {
+    if (!g_dl_close) { set_dl_error("Titan guest dlclose backend is not attached"); return -1; }
+    int result = g_dl_close(g_dl_opaque, handle);
+    if (result != 0) set_dl_error("Titan guest dlclose: invalid handle");
+    else g_dl_error[0] = '\\0';
+    return result;
+}
+static char *TITAN_GUEST_ABI guest_dlerror(void) {
+    if (!g_dl_error[0]) return NULL;
+    char *result = g_dl_error;
+    g_dl_error[0] = '\\0';
+    return result;
+}
 
 /* Every exported function is a guest AAPCS entrypoint. Calls made from these
  * wrappers into the ARMHF host libc/libm use the compiler's normal host PCS. */
@@ -296,6 +343,10 @@ static DynLibFunction k_base_symbols[] = {
     ENTRY(fminf), ENTRY(fmodf), ENTRY(hypotf), ENTRY(ldexpf), ENTRY(logf),
     ENTRY(lroundf), ENTRY(powf), ENTRY(roundf), ENTRY(sinf), ENTRY(sincosf),
     ENTRY(tanf), ENTRY(tanhf),
+    { (char *)"dlopen", (uintptr_t)&guest_dlopen },
+    { (char *)"dlsym", (uintptr_t)&guest_dlsym },
+    { (char *)"dlclose", (uintptr_t)&guest_dlclose },
+    { (char *)"dlerror", (uintptr_t)&guest_dlerror },
     { (char *)"__memcpy_chk", (uintptr_t)&guest_memcpy_chk },
     { (char *)"__memmove_chk", (uintptr_t)&guest_memmove_chk },
     { (char *)"__memset_chk", (uintptr_t)&guest_memset_chk },
