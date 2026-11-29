@@ -1,0 +1,244 @@
+name: Build GTA V Mobile NEXTOS ARMHF runtime
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/build-gtavmobile-armhf.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-gtavmobile-armhf:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - name: Checkout NEXTOS build project
+        uses: actions/checkout@v4
+
+      - name: Checkout pinned Unity Android runtime
+        uses: actions/checkout@v4
+        with:
+          repository: wild1walker/portmaster-unity
+          ref: 6a243dc6eb41396efbe9e42bd9b31ebec747f3ca
+          path: portmaster-unity
+          submodules: recursive
+
+      - name: Prepare ARMHF toolchains with GLIBC 2.28 baseline
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+
+          root = Path("portmaster-unity/runtime")
+          apt = """RUN sed -i 's|deb.debian.org|archive.debian.org|g; s|security.debian.org|archive.debian.org|g' /etc/apt/sources.list && \\
+              apt-get -o Acquire::Check-Valid-Until=false update && \\
+              DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \\
+          """
+          tail = " && rm -rf /var/lib/apt/lists/*\n"
+
+          dockerfiles = {
+              "host/Dockerfile": """FROM debian:buster-slim
+          RUN dpkg --add-architecture armhf && sed -i 's|deb.debian.org|archive.debian.org|g; s|security.debian.org|archive.debian.org|g' /etc/apt/sources.list && \\
+              apt-get -o Acquire::Check-Valid-Until=false update && \\
+              DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \\
+                gcc-arm-linux-gnueabihf g++-arm-linux-gnueabihf libc6-dev-armhf-cross \\
+                binutils-arm-linux-gnueabihf libegl1-mesa-dev:armhf libgles2-mesa-dev:armhf \\
+                libsdl2-dev:armhf make file && \\
+              rm -rf /var/lib/apt/lists/*
+          """,
+              "loader/Dockerfile": """FROM debian:buster-slim
+          RUN dpkg --add-architecture armhf && sed -i 's|deb.debian.org|archive.debian.org|g; s|security.debian.org|archive.debian.org|g' /etc/apt/sources.list && \\
+              apt-get -o Acquire::Check-Valid-Until=false update && \\
+              DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \\
+                gcc-arm-linux-gnueabihf g++-arm-linux-gnueabihf binutils-arm-linux-gnueabihf \\
+                libc6-dev-armhf-cross make file python3 qemu-user \\
+                libc6:armhf libgcc1:armhf zlib1g:armhf libstdc++6:armhf && \\
+              rm -rf /var/lib/apt/lists/*
+          """,
+              "android/docker/Dockerfile": """FROM debian:buster-slim
+          RUN dpkg --add-architecture armhf && sed -i 's|deb.debian.org|archive.debian.org|g; s|security.debian.org|archive.debian.org|g' /etc/apt/sources.list && \\
+              apt-get -o Acquire::Check-Valid-Until=false update && \\
+              DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \\
+                gcc-arm-linux-gnueabihf binutils-arm-linux-gnueabihf libc6-dev-armhf-cross \\
+                libsdl2-dev:armhf libegl1-mesa-dev:armhf libgles2-mesa-dev:armhf \\
+                make file ca-certificates && \\
+              rm -rf /var/lib/apt/lists/*
+          """,
+              "jni/docker/Dockerfile": """FROM debian:buster-slim
+          ENV DEBIAN_FRONTEND=noninteractive
+          RUN dpkg --add-architecture armhf && sed -i 's|deb.debian.org|archive.debian.org|g; s|security.debian.org|archive.debian.org|g' /etc/apt/sources.list && \\
+              apt-get -o Acquire::Check-Valid-Until=false update && \\
+              apt-get install -y --no-install-recommends \\
+                ca-certificates curl make file gcc-arm-linux-gnueabihf libc6-dev-armhf-cross \\
+                zlib1g-dev:armhf binutils-arm-linux-gnueabihf && \\
+              rm -rf /var/lib/apt/lists/*
+          """,
+              "media/docker/Dockerfile": """FROM debian:buster-slim
+          RUN dpkg --add-architecture armhf && sed -i 's|deb.debian.org|archive.debian.org|g; s|security.debian.org|archive.debian.org|g' /etc/apt/sources.list && \\
+              apt-get -o Acquire::Check-Valid-Until=false update && \\
+              DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \\
+                gcc-arm-linux-gnueabihf g++-arm-linux-gnueabihf libc6-dev-armhf-cross \\
+                binutils-arm-linux-gnueabihf libvpx-dev:armhf libvorbis-dev:armhf \\
+                libogg-dev:armhf libopus-dev:armhf libegl1-mesa-dev:armhf \\
+                libgles2-mesa-dev:armhf zlib1g-dev:armhf make file && \\
+              rm -rf /var/lib/apt/lists/*
+          """
+          }
+
+          for rel, content in dockerfiles.items():
+              p = root / rel
+              p.write_text(content, encoding="utf-8")
+
+          # Avoid a runtime dependency on the handheld's libstdc++ version.
+          p = root / "host/build.sh"
+          s = p.read_text()
+          old = "-lSDL2 -lz -ldl -lpthread -lm\n  arm-linux-gnueabihf-gcc"
+          new = "-lSDL2 -lz -ldl -lpthread -lm -lrt -static-libstdc++ -static-libgcc\n  arm-linux-gnueabihf-gcc"
+          if old not in s:
+              raise SystemExit("Could not find ARMHF ua_host link line to make libstdc++ static")
+          p.write_text(s.replace(old, new, 1))
+
+          # Buster's binutils predates --export-dynamic-symbol; export the EHABI helper
+          # through the compatible --export-dynamic switch instead.
+          s = p.read_text()
+          old = "-Wl,--export-dynamic-symbol=__gnu_Unwind_Find_exidx"
+          if old not in s:
+              raise SystemExit("Could not find ARM EHABI export flag")
+          p.write_text(s.replace(old, "-Wl,--export-dynamic", 1))
+
+          # The loader's standalone test executable uses the same EHABI export flag.
+          p = root / "loader/build.sh"
+          s = p.read_text()
+          old = 'EXPORT="-Wl,--export-dynamic-symbol=__gnu_Unwind_Find_exidx"'
+          if old not in s:
+              raise SystemExit("Could not find loader test EHABI export flag")
+          p.write_text(s.replace(old, 'EXPORT="-Wl,--export-dynamic"', 1))
+
+          # GLIBC 2.28/2.30 predates pthread_cond_clockwait (GLIBC 2.34).
+          # Backport it by translating absolute deadlines to the condvar's configured clock.
+          compat = root / "loader/hybris_compat.c"
+          s = compat.read_text()
+          include = '#include "../thirdparty/libhybris/hybris/common/hooks.c"'
+          forward = (
+              "#include <errno.h>" + chr(10) +
+              "#include <pthread.h>" + chr(10) +
+              "#include <time.h>" + chr(10) +
+              "static int hybris_cond_clockwait_compat(pthread_cond_t *, pthread_mutex_t *, "
+              "clockid_t, clockid_t, const struct timespec *);" + chr(10)
+          )
+          if include not in s:
+              raise SystemExit("Could not find libhybris hooks include")
+          s = s.replace(include, forward + include, 1)
+
+          anchor = "#include <sys/stat.h>"
+          helper = r"""
+          /* GLIBC < 2.34 compatibility for pthread_cond_clockwait. */
+          static int hybris_cond_clockwait_compat(pthread_cond_t *cond, pthread_mutex_t *mutex,
+                                                   clockid_t wait_clock, clockid_t cond_clock,
+                                                   const struct timespec *abstime)
+          {
+              if (!abstime) return EINVAL;
+              if (wait_clock == cond_clock)
+                  return pthread_cond_timedwait(cond, mutex, abstime);
+
+              struct timespec now_wait, now_cond, deadline;
+              if (clock_gettime(wait_clock, &now_wait) != 0) return errno;
+              if (clock_gettime(cond_clock, &now_cond) != 0) return errno;
+
+              time_t sec = abstime->tv_sec - now_wait.tv_sec;
+              long nsec = abstime->tv_nsec - now_wait.tv_nsec;
+              if (nsec < 0) { nsec += 1000000000L; --sec; }
+              if (sec < 0) {
+                  deadline = now_cond;
+              } else {
+                  deadline.tv_sec = now_cond.tv_sec + sec;
+                  deadline.tv_nsec = now_cond.tv_nsec + nsec;
+                  if (deadline.tv_nsec >= 1000000000L) {
+                      ++deadline.tv_sec;
+                      deadline.tv_nsec -= 1000000000L;
+                  }
+              }
+              return pthread_cond_timedwait(cond, mutex, &deadline);
+          }
+          """
+          if anchor not in s:
+              raise SystemExit("Could not find hybris_compat include anchor")
+          s = s.replace(anchor, anchor + chr(10) + helper, 1)
+
+          old = "return pthread_cond_clockwait(&cond_of(c)->c, mutex_of(m), clock, abstime);"
+          new = "struct bcond *b = cond_of(c);" + chr(10) + "    return hybris_cond_clockwait_compat(&b->c, mutex_of(m), clock, b->clock, abstime);"
+          if old not in s:
+              raise SystemExit("Could not find bionic_cond_clockwait call")
+          s = s.replace(old, new, 1)
+
+          old = "return pthread_cond_clockwait(&b->c, mutex_of(m), b->clock, abstime);"
+          new = "return pthread_cond_timedwait(&b->c, mutex_of(m), abstime);"
+          if old not in s:
+              raise SystemExit("Could not find bionic_cond_timedwait call")
+          s = s.replace(old, new, 1)
+          compat.write_text(s)
+
+          hooks = root / "thirdparty/libhybris/hybris/common/hooks.c"
+          s = hooks.read_text()
+          old = "return pthread_cond_clockwait(realcond, realmutex, clock_id, abstime);"
+          new = "return hybris_cond_clockwait_compat(realcond, realmutex, clock_id, CLOCK_REALTIME, abstime);"
+          if old not in s:
+              raise SystemExit("Could not find libhybris pthread_cond_clockwait hook")
+          hooks.write_text(s.replace(old, new, 1))
+          PY
+
+      - name: Build Unity Android runtime for ARMHF
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd portmaster-unity/runtime
+          OPENH264=0 ARCH=armhf ./build.sh
+          test -s host/out/ua_host
+          file host/out/ua_host
+          readelf -h host/out/ua_host
+          readelf -l host/out/ua_host | grep -E 'interpreter|Requesting'
+          readelf --version-info host/out/ua_host > /tmp/ua-host-versions.txt
+          max_glibc="$(grep -o 'GLIBC_[0-9.]*' /tmp/ua-host-versions.txt | sort -Vu | tail -n 1 || true)"
+          echo "Maximum GLIBC requirement: ${max_glibc:-none}"
+          if [ -n "$max_glibc" ] && [ "$(printf '%s\n' "$max_glibc" GLIBC_2.30 | sort -V | tail -n 1)" != "GLIBC_2.30" ]; then
+            echo "ua_host exceeds the ArkOS GLIBC 2.30 ceiling"
+            exit 1
+          fi
+          if readelf --version-info host/out/ua_host | grep -q 'GLIBCXX_'; then
+            echo "Unexpected dynamic GLIBCXX dependency; expected static libstdc++"
+            exit 1
+          fi
+
+      - name: Assemble runtime artifact
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p dist/gtavmobile-nextos-armhf/licenses
+          cp portmaster-unity/runtime/host/out/ua_host dist/gtavmobile-nextos-armhf/
+          cp portmaster-unity/LICENSE dist/gtavmobile-nextos-armhf/PORTMASTER-UNITY-LICENSE.txt
+          cp portmaster-unity/runtime/thirdparty/libhybris/LICENSE.Apache2 dist/gtavmobile-nextos-armhf/licenses/
+          cp -a portmaster-unity/runtime/media/out/licenses/. dist/gtavmobile-nextos-armhf/licenses/ 2>/dev/null || true
+          cat > dist/gtavmobile-nextos-armhf/BUILD-INFO.txt <<'EOF'
+          GTA V Mobile NEXTOS ARMHF runtime
+          Runtime: portmaster-unity ua_host
+          Source commit: 6a243dc6eb41396efbe9e42bd9b31ebec747f3ca
+          Target: ARMv7 hard-float / armeabi-v7a
+          Build sysroot: Debian Buster (GLIBC 2.28 baseline)
+          Android interfaces: JNI, Android NDK shims, EGL/GLES glue, SDL2 input/audio, Mono player loader
+          This runtime is a compatibility base; Unity 2019.2.0f1 still requires on-device validation.
+          EOF
+          chmod 755 dist/gtavmobile-nextos-armhf/ua_host
+          cd dist
+          zip -qr ../gtavmobile-nextos-armhf.zip gtavmobile-nextos-armhf
+
+      - name: Upload ARMHF runtime
+        uses: actions/upload-artifact@v4
+        with:
+          name: gtavmobile-nextos-armhf
+          path: gtavmobile-nextos-armhf.zip
+          if-no-files-found: error
+          retention-days: 14

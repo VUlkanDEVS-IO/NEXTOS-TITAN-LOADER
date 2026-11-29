@@ -1,0 +1,38 @@
+#ifndef TITAN_NATIVE_LOADER_H
+#define TITAN_NATIVE_LOADER_H
+#include <stddef.h>
+#include <stdint.h>
+#include "nextos_so_util_api.h"
+#ifdef __cplusplus
+extern "C" {
+#endif
+typedef struct TitanNativeModule {
+    const char *soname;
+    void *mapping;
+    size_t mapping_size;
+    int loaded;
+    int constructors_ran;
+} TitanNativeModule;
+typedef struct TitanNativeLoader {
+    DynLibFunction *symbols;
+    int symbol_count;
+    TitanNativeModule modules[3];
+    size_t module_count;
+    int initialized;
+} TitanNativeLoader;
+/* base_symbols must remain valid for the loader lifetime.
+ * Call only after Android/Bionic/GLES/audio imports are prepared.
+ * JNI_OnLoad is intentionally deferred until Titan-compatible JNI exists. */
+int titan_native_loader_init(TitanNativeLoader *loader,
+                             DynLibFunction *base_symbols,
+                             size_t base_symbol_count,
+                             const char *native_lib_dir,
+                             int run_elf_constructors);
+uintptr_t titan_native_loader_find(TitanNativeLoader *loader,
+                                   const char *symbol_name);
+/* Call only after all guest threads stop, immediately before process exit. */
+void titan_native_loader_dispose(TitanNativeLoader *loader);
+#ifdef __cplusplus
+}
+#endif
+#endif
