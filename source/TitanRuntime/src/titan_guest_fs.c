@@ -21,6 +21,7 @@
 #include <string.h>
 #include <sys/stat.h>
 #include <sys/socket.h>
+#include <sys/random.h>
 #include <sys/un.h>
 #include <sys/syscall.h>
 #include <sys/types.h>
@@ -383,6 +384,13 @@ static int TITAN_GUEST_ABI guest_getsockname(int fd, struct sockaddr *address,
 static int TITAN_GUEST_ABI guest_getpeername(int fd, struct sockaddr *address,
                                              socklen_t *address_length) {
     return guest_socket_name(fd, address, address_length, 1);
+}
+
+static ssize_t TITAN_GUEST_ABI guest_getrandom(void *buffer, size_t length,
+                                                    unsigned int flags) {
+    if (!buffer && length != 0) { errno = EFAULT; return -1; }
+    if (flags & ~(GRND_NONBLOCK | GRND_RANDOM)) { errno = EINVAL; return -1; }
+    return getrandom(buffer, length, flags);
 }
 
 static int TITAN_GUEST_ABI guest_uname(struct utsname *information) {
@@ -1440,6 +1448,7 @@ size_t titan_guest_fs_append_symbols(DynLibFunction *symbols, size_t capacity,
         { (char *)"setsockopt", (uintptr_t)&guest_setsockopt },
         { (char *)"getsockopt", (uintptr_t)&guest_getsockopt },
         { (char *)"shutdown", (uintptr_t)&guest_shutdown },
+        { (char *)"getrandom", (uintptr_t)&guest_getrandom },
         { (char *)"uname", (uintptr_t)&guest_uname },
         { (char *)"gethostname", (uintptr_t)&guest_gethostname },
         { (char *)"getifaddrs", (uintptr_t)&guest_getifaddrs },
