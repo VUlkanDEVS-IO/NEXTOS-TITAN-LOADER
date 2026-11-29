@@ -1,0 +1,16 @@
+{
+  "format": 1,
+  "package": "com.natesworks.royaleoffline",
+  "abi": "armeabi-v7a",
+  "loader": "NextOS ARMHF so_util",
+  "load_order": ["libfmod.so", "libg.so", "liboffline.so"],
+  "non_elf_payloads": {
+    "liboffline.config.so": "json-data",
+    "libnatesworks.so": "javascript-data"
+  },
+  "jni_onload": "deferred-until-real-titan-compatible-jni",
+  "elf_constructors": "disabled-until-android-shims-audited",
+  "game_entrypoint": "not-integrated"
+}
+
+[executed on device: SnyX-PC (cde0589c-0418-41c7-a0c5-371e66fb4eb6)]
