@@ -35,7 +35,7 @@ int main(void) {
     GuestOpen op=NULL; GuestRead rd=NULL; GuestWrite wr=NULL;
     GuestClose cl=NULL; GuestSeek sk=NULL;
     for(size_t i=0;i<n;i++){
-        if(!strcmp(guest_entries[i].symbol,"open")) op=(GuestOpen)guest_entries[i].func;
+        if(!strcmp(symbols[i].symbol,"open")) op=(GuestOpen)symbols[i].func;
         if(!strcmp(guest_entries[i].symbol,"read")) rd=(GuestRead)guest_entries[i].func;
         if(!strcmp(guest_entries[i].symbol,"write")) wr=(GuestWrite)guest_entries[i].func;
         if(!strcmp(guest_entries[i].symbol,"close")) cl=(GuestClose)guest_entries[i].func;
