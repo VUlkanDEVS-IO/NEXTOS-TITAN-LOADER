@@ -13,6 +13,12 @@ typedef struct TitanNativeModule {
     size_t mapping_size;
     int loaded;
     int constructors_ran;
+    uintptr_t load_start;
+    uintptr_t load_end;
+    size_t symbol_start;
+    size_t symbol_count;
+    const uint32_t *arm_exidx;
+    int arm_exidx_count;
 } TitanNativeModule;
 typedef struct TitanNativeLoader {
     DynLibFunction *symbols;
@@ -42,6 +48,10 @@ int titan_native_loader_init(TitanNativeLoader *loader,
                              int run_elf_constructors);
 uintptr_t titan_native_loader_find(TitanNativeLoader *loader,
                                    const char *symbol_name);
+int titan_native_loader_dladdr(TitanNativeLoader *loader, const void *address,
+                               TitanGuestDlInfo *info);
+const uint32_t *titan_native_loader_dl_unwind_find_exidx(
+    TitanNativeLoader *loader, const void *pc, int *count);
 /* Call only after all guest threads stop, immediately before process exit. */
 void titan_native_loader_dispose(TitanNativeLoader *loader);
 #ifdef __cplusplus
