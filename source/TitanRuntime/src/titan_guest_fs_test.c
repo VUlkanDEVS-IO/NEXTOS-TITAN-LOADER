@@ -20,6 +20,8 @@ typedef ssize_t (TITAN_GUEST_ABI *GuestPread)(int, void *, size_t, off_t);
 typedef ssize_t (TITAN_GUEST_ABI *GuestPwrite)(int, const void *, size_t, off_t);
 typedef int (TITAN_GUEST_ABI *GuestDup)(int);
 typedef int (TITAN_GUEST_ABI *GuestDup2)(int, int);
+typedef int (TITAN_GUEST_ABI *GuestFdOp)(int);
+typedef int (TITAN_GUEST_ABI *GuestFchmod)(int, mode_t);
 
 int main(void) {
     char root[]="/tmp/titan-fs-root-XXXXXX";
@@ -42,7 +44,7 @@ int main(void) {
     if(n < 18) return 6;
     GuestOpen op=NULL; GuestRead rd=NULL; GuestWrite wr=NULL;
     GuestClose cl=NULL; GuestSeek sk=NULL; GuestAccess ac=NULL;
-    GuestPread pr=NULL; GuestPwrite pw=NULL; GuestDup du=NULL; GuestDup2 du2=NULL;
+    GuestPread pr=NULL; GuestPwrite pw=NULL; GuestDup du=NULL; GuestDup2 du2=NULL; GuestFdOp fdsync=NULL; GuestFchmod fchmod_guest=NULL;
     for(size_t i=0;i<n;i++){
         if(!strcmp(symbols[i].symbol,"open")) op=(GuestOpen)symbols[i].func;
         if(!strcmp(symbols[i].symbol,"read")) rd=(GuestRead)symbols[i].func;
@@ -54,10 +56,16 @@ int main(void) {
         if(!strcmp(symbols[i].symbol,"pwrite64")) pw=(GuestPwrite)symbols[i].func;
         if(!strcmp(symbols[i].symbol,"dup")) du=(GuestDup)symbols[i].func;
         if(!strcmp(symbols[i].symbol,"dup2")) du2=(GuestDup2)symbols[i].func;
+        if(!strcmp(symbols[i].symbol,"fdatasync")) fdsync=(GuestFdOp)symbols[i].func;
+        if(!strcmp(symbols[i].symbol,"fchmod")) fchmod_guest=(GuestFchmod)symbols[i].func;
     }
-    if(!op||!rd||!wr||!cl||!sk||!ac||!pr||!pw||!du||!du2) return 7;
+    if(!op||!rd||!wr||!cl||!sk||!ac||!pr||!pw||!du||!du2||!fdsync||!fchmod_guest) return 7;
     int fd=op("/data/save.bin",O_CREAT|O_RDWR|O_TRUNC,(mode_t)0600);
     if(fd<3||titan_guest_fs_virtual_fd_count()!=1) return 8;
+    if(fchmod_guest(fd,0600)!=0) return 32;
+    if(fdsync(fd)!=0) return 33;
+    errno=0;
+    if(fchmod_guest(-1,0600)==0 || errno!=EBADF) return 34;
     ssize_t wrote=wr(fd,"hello",5);
     if(wrote!=5){fprintf(stderr,"guest write=%ld errno=%d\\n",(long)wrote,errno);return 9;}
     off_t pos=sk(fd,0,SEEK_SET);
