@@ -25,10 +25,16 @@ static void *g_dl_opaque;
 static TitanHostDlOpen g_dl_open;
 static TitanHostDlsym g_dl_sym;
 static TitanHostDlClose g_dl_close;
+static TitanHostDlAddr g_dl_addr;
+static TitanHostDlUnwindFindExidx g_dl_exidx;
 static _Thread_local char g_dl_error[256];
 static void set_dl_error(const char *message) {
     if (!message) message = "Titan guest dynamic linker: operation failed";
     snprintf(g_dl_error, sizeof(g_dl_error), "%s", message);
+}
+void titan_platform_set_dl_addr_backend(TitanHostDlAddr addr_fn, TitanHostDlUnwindFindExidx exidx_fn) {
+    g_dl_addr = addr_fn;
+    g_dl_exidx = exidx_fn;
 }
 void titan_platform_set_dl_backend(void *opaque, TitanHostDlOpen open_fn,
                                    TitanHostDlsym sym_fn,
@@ -59,6 +65,15 @@ static int TITAN_GUEST_ABI guest_dlclose(void *handle) {
     if (result != 0) set_dl_error("Titan guest dlclose: invalid handle");
     else g_dl_error[0] = '\0';
     return result;
+}
+static int TITAN_GUEST_ABI guest_dladdr(const void *address, TitanGuestDlInfo *info) {
+    if (!g_dl_addr || !info) return 0;
+    memset(info, 0, sizeof(*info));
+    return g_dl_addr(g_dl_opaque, address, info);
+}
+static const uint32_t *TITAN_GUEST_ABI guest_dl_unwind_find_exidx(const void *pc, int *count) {
+    if (!g_dl_exidx) { if (count) *count = 0; return NULL; }
+    return g_dl_exidx(g_dl_opaque, pc, count);
 }
 static char *TITAN_GUEST_ABI guest_dlerror(void) {
     if (!g_dl_error[0]) return NULL;
@@ -349,6 +364,8 @@ static DynLibFunction k_base_symbols[] = {
     { (char *)"dlsym", (uintptr_t)&guest_dlsym },
     { (char *)"dlclose", (uintptr_t)&guest_dlclose },
     { (char *)"dlerror", (uintptr_t)&guest_dlerror },
+    { (char *)"dladdr", (uintptr_t)&guest_dladdr },
+    { (char *)"dl_unwind_find_exidx", (uintptr_t)&guest_dl_unwind_find_exidx },
     { (char *)"__memcpy_chk", (uintptr_t)&guest_memcpy_chk },
     { (char *)"__memmove_chk", (uintptr_t)&guest_memmove_chk },
     { (char *)"__memset_chk", (uintptr_t)&guest_memset_chk },
@@ -441,6 +458,6 @@ const char *titan_platform_imports_status(void) {
            "checked memory/string fortify, time/random, scalar libm, Android "
            "log write/print, errno, sandboxed virtual-FD filesystem subset, and "
            "Bionic pthread mutex/condition/thread/once/TLS subset. Remaining filesystem, "
-           "advanced pthread features, dladdr/ARM unwind, Android assets/windows, "
+           "advanced pthread features, ARM EHABI unwind backend, Android assets/windows, "
            "and EGL/GLES remain unresolved.";
 }
