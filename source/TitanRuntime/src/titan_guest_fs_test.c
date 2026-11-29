@@ -281,7 +281,9 @@ int main(void) {
     errno = 0;
     if (fchmodat_guest(AT_FDCWD, "/data/save.bin", 0600, AT_SYMLINK_NOFOLLOW) != -1 || errno != EINVAL) return 125;
     errno = 0;
-    if (fchmodat_guest(AT_FDCWD, "../outside", 0600, 0) != -1 || errno != EACCES) return 126;
+    int fchmodat_escape_result = fchmodat_guest(AT_FDCWD, "../outside", 0600, 0);
+    if (fchmodat_escape_result != -1 || errno != EACCES)
+        return 150 + (errno & 0x7f) + (fchmodat_escape_result == 0 ? 64 : 0);
     errno = 0;
     if (fchmodat_guest(AT_FDCWD, "/final-escape", 0600, 0) != -1 || errno != ELOOP) return 127;
     errno = 0;
