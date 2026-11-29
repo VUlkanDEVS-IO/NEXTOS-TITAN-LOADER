@@ -22,6 +22,7 @@ jobs:
           set -euo pipefail
           python3 scripts/analyze-apks.py --self-test
           python3 scripts/probe-android-runtime.py --self-test
+          python3 scripts/audit-native-libs.py --self-test
       - name: Host JNI ABI self-test
         run: |
           set -euo pipefail
@@ -65,7 +66,9 @@ jobs:
           cp DARKLAUNCHER.sh install-game.sh dist/darklauncher/
           cp README.md dist/darklauncher/
           cp profiles/games.json profiles/runtime.json profiles/controls.json dist/darklauncher/
-          cp docs/STATUS.md docs/OFFICIAL-APK-COMPATIBILITY.md dist/darklauncher/
+          cp docs/STATUS.md docs/OFFICIAL-APK-COMPATIBILITY.md docs/CLASH-ROYALE-ARM32-NATIVE-AUDIT.md dist/darklauncher/
+          cp scripts/audit-native-libs.py dist/darklauncher/
+          cp source/TitanRuntime/clash-royale-arm32-modules.json dist/darklauncher/
           cp scripts/diagnose-r36s.sh dist/darklauncher/
           printf '%s\\n' "Put matching .apk, .xapk or .apkm files in imports/. Run DARKLAUNCHER.sh. A green INSTALADO label means extracted/staged on the SD card only; Android runtime is not included." > dist/darklauncher/LEIA-ME-ANTES.txt
           chmod 755 dist/darklauncher/DARKLAUNCHER.sh dist/darklauncher/install-game.sh dist/darklauncher/diagnose-r36s.sh dist/darklauncher/darklauncher
