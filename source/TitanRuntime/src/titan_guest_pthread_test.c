@@ -409,8 +409,9 @@ int main(void){
         return 206;
     if (getattr_np_fn(UINT32_MAX, guest_main_attr_storage) != ESRCH ||
         getattr_np_fn(main_guest_tid, NULL) != EINVAL) return 207;
-    if (getattr_np_fn(main_guest_tid, (void *)0x1234) != EAGAIN &&
-        getattr_np_fn(main_guest_tid, (void *)0x1234) != EINVAL) return 208;
+    /* Reusing the same opaque guest attr token refreshes its host snapshot. */
+    if (getattr_np_fn(main_guest_tid, guest_main_attr_storage) != 0)
+        return 208;
     if (attr_destroy_fn(guest_main_attr_storage) != 0) return 209;
     uint32_t getattr_tid = 0;
     if (create_fn(&getattr_tid, NULL, getattr_worker, NULL) != 0 ||
