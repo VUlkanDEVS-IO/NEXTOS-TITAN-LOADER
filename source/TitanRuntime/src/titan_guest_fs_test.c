@@ -160,7 +160,7 @@ int main(void) {
     if (status_flags < 0 || (status_flags & O_ACCMODE) != O_RDWR) return 65;
     /* Standard guest FDs map directly to process stdin/stdout/stderr. */
     if (fcntl_guest(1, F_GETFL) < 0 || fcntl_guest(2, F_GETFD) < 0) return 166;
-    int standard_copy = fcntl_guest(1, F_DUPFD, TITAN_GUEST_FD_BASE);
+    int standard_copy = fcntl_guest(1, F_DUPFD, 3);
     if (standard_copy < 3 || fcntl_guest(standard_copy, F_GETFL) < 0) return 167;
     if (cl(standard_copy) != 0) return 168;
     if (fcntl_guest(fd, F_SETFL, O_APPEND) != 0) return 66;
