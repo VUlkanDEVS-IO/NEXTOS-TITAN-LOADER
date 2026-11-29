@@ -97,6 +97,31 @@ static MutexAttrEntry *mutex_attr_entry(const void *guest, int create) {
     free_entry->used = 1;
     return free_entry;
 }
+static int TITAN_GUEST_ABI guest_pthread_getattr_np(uint32_t guest_id,
+        void *guest_attribute) {
+    pthread_t host_thread;
+    if (!guest_attribute) return EINVAL;
+    int rc = guest_host_thread(guest_id, &host_thread);
+    if (rc != 0) return rc;
+
+    registry_lock();
+    AttrEntry *entry = attr_entry(guest_attribute, 1);
+    pthread_attr_t *host_attribute = entry ? &entry->host : NULL;
+    registry_unlock();
+    if (!host_attribute) return EAGAIN;
+
+    /* pthread_getattr_np initializes the output attr object. Our table entry
+     * already owns an initialized host attr, so destroy it before reuse. */
+    rc = pthread_attr_destroy(host_attribute);
+    if (rc != 0) return rc;
+    rc = pthread_getattr_np(host_thread, host_attribute);
+    if (rc != 0) {
+        (void)pthread_attr_init(host_attribute);
+        return rc;
+    }
+    return 0;
+}
+
 static int TITAN_GUEST_ABI guest_mutexattr_init(void *object) {
     if (!object) return EINVAL;
     registry_lock();
@@ -1297,6 +1322,7 @@ static DynLibFunction g_symbols[] = {
     PENTRY("pthread_rwlock_timedrdlock",guest_pthread_rwlock_timedrdlock),
     PENTRY("pthread_rwlock_timedwrlock",guest_pthread_rwlock_timedwrlock),
     PENTRY("pthread_rwlock_unlock",guest_pthread_rwlock_unlock),
+    PENTRY("pthread_getattr_np",guest_pthread_getattr_np),
     PENTRY("pthread_attr_init",guest_pthread_attr_init),
     PENTRY("pthread_attr_destroy",guest_pthread_attr_destroy),
     PENTRY("pthread_attr_setdetachstate",guest_pthread_attr_setdetachstate),

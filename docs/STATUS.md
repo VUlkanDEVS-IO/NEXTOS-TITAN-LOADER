@@ -1,9 +1,9 @@
 # Estado do projeto
 
-Atualizado em 2026-11-29. Progresso incremental: Builds 1–65/100 aprovadas; Build 66/100 em validação. As Builds 49–51 passaram na suíte host/JNI, cross-compile ARMHF, testes ARMHF/QEMU e empacotamento DarkLauncher. A execução no R36S físico continua pendente.
+Atualizado em 2026-11-29. Progresso incremental: Builds 1–66/100 aprovadas; Build 67/100 em validação. As Builds 49–51 passaram na suíte host/JNI, cross-compile ARMHF, testes ARMHF/QEMU e empacotamento DarkLauncher. A execução no R36S físico continua pendente.
 
 ## Em validação
-- Build 66/100: adicionadas APIs `pthread_mutexattr_set/getprotocol`, `pthread_mutexattr_set/getprioceiling`, `pthread_mutex_getprioceiling` e `pthread_mutex_setprioceiling`; operações traduzidas para atributos/mutex host. Testes de protocolo padrão, prioridade ceiling, validação de limites e comportamento em mutex sem protocolo PROTECT. CI pendente.
+- Build 67/100: adicionado `pthread_getattr_np` com tradução do ID guest para thread host e armazenamento do resultado na tabela de atributos guest; testes de stack size, guard size, thread principal, worker, thread inexistente e atributo inválido. CI pendente.
 
 
 
@@ -25,7 +25,8 @@ Atualizado em 2026-11-29. Progresso incremental: Builds 1–65/100 aprovadas; Bu
 - Build 24/100: ampliado `fcntl` para aceitar stdin/stdout/stderr diretamente, preservando duplicação para o espaço de FDs virtuais; testes de `F_GETFL`, `F_GETFD` e `F_DUPFD` no stdout. CI #46318867932, #46318887664 e #46318896756 aprovados.
 
 ## Concluído nesta etapa
-- Build 65/100: adicionados `sem_init/destroy/wait/trywait/timedwait/post/getvalue`; semáforos guest mapeados para tabela host, `pshared` rejeitado com `ENOTSUP` e espera fora do registry lock; testes de EAGAIN, timeout, contador e sincronização de worker; CI #46324977562 e correção de errno na revisão #46324909838 / #46324977562 aprovadas em conjunto após o rerun #46324977562.
+- Build 66/100: adicionadas `pthread_mutexattr_set/getprotocol`, `pthread_mutexattr_set/getprioceiling`, `pthread_mutex_getprioceiling` e `pthread_mutex_setprioceiling`; testes de protocolo padrão, ceiling, argumentos inválidos e mutex sem protocolo PROTECT; CI #46325175914 aprovado.
+- Build 65/100: adicionados `sem_init/destroy/wait/trywait/timedwait/post/getvalue`; semáforos guest mapeados para tabela host, `pshared` rejeitado com `ENOTSUP` e espera fora do registry lock; testes de EAGAIN, timeout, contador e sincronização de worker; CI final #46324977562 aprovado após correção do código de erro para objeto nulo.
 - Build 64/100: adicionados `pthread_cancel`, `pthread_testcancel`, `pthread_setcancelstate` e `pthread_setcanceltype`; cleanup handler libera o slot guest em retorno, `pthread_exit` ou cancelamento; testes de cancelamento cooperativo, estados/tipos, `PTHREAD_CANCELED` e ID inexistente; CI #46324750426 aprovado.
 - Build 63/100: adicionados atributos de mutex robusto e `pthread_mutex_consistent`; teste host comprova owner-death, `EOWNERDEAD` e recuperação. O QEMU user-mode retornou `ETIMEDOUT`, então somente o subteste de owner-death foi pulado no ARMHF emulado, com aviso explícito; restante da suíte ARMHF/QEMU e pacote passaram; CI #46324544642 aprovado. Execução física no R36S ainda pendente.
 - Build 62/100: adicionados `pthread_barrierattr_*` e `pthread_barrier_init/destroy/wait`; barreira guest traduzida para host, `PTHREAD_PROCESS_SHARED` retorna `ENOTSUP` e wait bloqueia fora do registry lock; teste de duas threads e retorno serial; CI #46323969296 aprovado.

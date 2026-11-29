@@ -36,6 +36,7 @@ typedef int (TITAN_GUEST_ABI *GetSchedParamFn)(uint32_t, int *, struct sched_par
 typedef int (TITAN_GUEST_ABI *SetSchedParamFn)(uint32_t, int, const struct sched_param *);
 typedef int (TITAN_GUEST_ABI *SetSchedPrioFn)(uint32_t, int);
 typedef int (TITAN_GUEST_ABI *SchedYieldFn)(void);
+typedef int (TITAN_GUEST_ABI *GetAttrNpFn)(uint32_t, void *);
 typedef int (TITAN_GUEST_ABI *AttrInitFn)(void *);
 typedef int (TITAN_GUEST_ABI *AttrDestroyFn)(void *);
 typedef int (TITAN_GUEST_ABI *AttrSetDetachStateFn)(void *, int);
@@ -109,6 +110,7 @@ static GetSchedParamFn getschedparam_fn;
 static SetSchedParamFn setschedparam_fn;
 static SetSchedPrioFn setschedprio_fn;
 static SchedYieldFn sched_yield_fn;
+static GetAttrNpFn getattr_np_fn;
 static AttrInitFn attr_init_fn;
 static AttrDestroyFn attr_destroy_fn;
 static AttrSetDetachStateFn attr_setdetachstate_fn;
@@ -161,6 +163,7 @@ static RwlockTimedFn rwlock_timedrdlock_fn, rwlock_timedwrlock_fn;
 static unsigned char guest_mutex[64],guest_cond[64],guest_once[64],guest_rwlock[128],guest_monotonic_cond[64],guest_cond_bad_attr[64];
 static unsigned char guest_recursive_mutex[64], guest_errorcheck_mutex[64], guest_invalid_attr_mutex[64], guest_robust_mutex[64], guest_prio_mutex[64];
 static unsigned char guest_spinlock[64], guest_barrier[64], guest_semaphore[64];
+static unsigned char guest_worker_attr_storage[64];
 static atomic_int ready,once_count,destructor_count;
 static atomic_int name_ready,name_release;
 static atomic_int detached_started,detached_release,detached_completed;
@@ -186,6 +189,19 @@ static void *TITAN_GUEST_ABI named_worker(void *unused) {
     atomic_store(&name_ready, 1);
     while (!atomic_load(&name_release)) sched_yield();
     return (void *)(uintptr_t)0x66;
+}
+static void *TITAN_GUEST_ABI getattr_worker(void *unused) {
+    (void)unused;
+    uint32_t id = self_fn();
+    if (!id || getattr_np_fn(id, guest_worker_attr_storage) != 0)
+        return (void *)1;
+    size_t stack_size = 0, guard_size = 0;
+    if (attr_getstacksize_fn(guest_worker_attr_storage, &stack_size) != 0 ||
+        stack_size == 0 ||
+        attr_getguardsize_fn(guest_worker_attr_storage, &guard_size) != 0)
+        return (void *)2;
+    if (attr_destroy_fn(guest_worker_attr_storage) != 0) return (void *)3;
+    return (void *)(uintptr_t)0xDD;
 }
 static void *TITAN_GUEST_ABI semaphore_worker(void *unused) {
     (void)unused;
@@ -263,6 +279,7 @@ int main(void){
     FIND("pthread_setschedparam",setschedparam_fn,SetSchedParamFn);
     FIND("pthread_setschedprio",setschedprio_fn,SetSchedPrioFn);
     FIND("sched_yield",sched_yield_fn,SchedYieldFn);
+    FIND("pthread_getattr_np",getattr_np_fn,GetAttrNpFn);
     FIND("pthread_attr_init",attr_init_fn,AttrInitFn);
     FIND("pthread_attr_destroy",attr_destroy_fn,AttrDestroyFn);
     FIND("pthread_attr_setdetachstate",attr_setdetachstate_fn,AttrSetDetachStateFn);
@@ -326,7 +343,7 @@ int main(void){
     FIND("pthread_rwlock_timedrdlock",rwlock_timedrdlock_fn,RwlockTimedFn);
     FIND("pthread_rwlock_timedwrlock",rwlock_timedwrlock_fn,RwlockTimedFn);
     FIND("pthread_rwlock_unlock",rwlock_unlock_fn,RwlockOpFn);
-    if(!minit_fn||!mdestroy_fn||!mlock_fn||!munlock_fn||!mtimedlock_fn||!cinit_fn||!csignal_fn||!cdestroy_fn||!cwait_fn||!ctimedwait_fn||!create_fn||!join_fn||!cancel_fn||!testcancel_fn||!setcancelstate_fn||!setcanceltype_fn||!once_fn||!key_create_fn||!setspecific_fn||!getspecific_fn||!key_delete_fn||!self_fn||!setname_fn||!getname_fn||!getschedparam_fn||!setschedparam_fn||!setschedprio_fn||!sched_yield_fn||!spin_init_fn||!spin_destroy_fn||!spin_lock_fn||!spin_trylock_fn||!spin_unlock_fn||!barrierattr_init_fn||!barrierattr_destroy_fn||!barrierattr_setpshared_fn||!barrierattr_getpshared_fn||!barrier_init_fn||!barrier_destroy_fn||!barrier_wait_fn||!sem_init_fn||!sem_destroy_fn||!sem_wait_fn||!sem_trywait_fn||!sem_timedwait_fn||!sem_post_fn||!sem_getvalue_fn||!attr_init_fn||!attr_destroy_fn||!attr_setdetachstate_fn||!attr_getdetachstate_fn||!attr_setstacksize_fn||!attr_getstacksize_fn||!attr_setguardsize_fn||!attr_getguardsize_fn||!attr_setschedpolicy_fn||!attr_getschedpolicy_fn||!attr_setschedparam_fn||!attr_getschedparam_fn||!attr_setinheritsched_fn||!attr_getinheritsched_fn||!mutexattr_init_fn||!mutexattr_destroy_fn||!mutexattr_settype_fn||!mutexattr_gettype_fn||!mutexattr_setrobust_fn||!mutexattr_getrobust_fn||!mutex_consistent_fn||!mutexattr_setprotocol_fn||!mutexattr_getprotocol_fn||!mutexattr_setprioceiling_fn||!mutexattr_getprioceiling_fn||!mutex_getprioceiling_fn||!mutex_setprioceiling_fn||!mutexattr_setpshared_fn||!mutexattr_getpshared_fn||!condattr_init_fn||!condattr_destroy_fn||!condattr_setclock_fn||!condattr_getclock_fn||!condattr_setpshared_fn||!condattr_getpshared_fn||!rwlock_init_fn||!rwlock_destroy_fn||!rwlock_rdlock_fn||!rwlock_wrlock_fn||!rwlock_tryrdlock_fn||!rwlock_trywrlock_fn||!rwlock_timedrdlock_fn||!rwlock_timedwrlock_fn||!rwlock_unlock_fn)return 1;
+    if(!minit_fn||!mdestroy_fn||!mlock_fn||!munlock_fn||!mtimedlock_fn||!cinit_fn||!csignal_fn||!cdestroy_fn||!cwait_fn||!ctimedwait_fn||!create_fn||!join_fn||!cancel_fn||!testcancel_fn||!setcancelstate_fn||!setcanceltype_fn||!once_fn||!key_create_fn||!setspecific_fn||!getspecific_fn||!key_delete_fn||!self_fn||!setname_fn||!getname_fn||!getschedparam_fn||!setschedparam_fn||!setschedprio_fn||!sched_yield_fn||!spin_init_fn||!spin_destroy_fn||!spin_lock_fn||!spin_trylock_fn||!spin_unlock_fn||!barrierattr_init_fn||!barrierattr_destroy_fn||!barrierattr_setpshared_fn||!barrierattr_getpshared_fn||!barrier_init_fn||!barrier_destroy_fn||!barrier_wait_fn||!sem_init_fn||!sem_destroy_fn||!sem_wait_fn||!sem_trywait_fn||!sem_timedwait_fn||!sem_post_fn||!sem_getvalue_fn||!getattr_np_fn||!attr_init_fn||!attr_destroy_fn||!attr_setdetachstate_fn||!attr_getdetachstate_fn||!attr_setstacksize_fn||!attr_getstacksize_fn||!attr_setguardsize_fn||!attr_getguardsize_fn||!attr_setschedpolicy_fn||!attr_getschedpolicy_fn||!attr_setschedparam_fn||!attr_getschedparam_fn||!attr_setinheritsched_fn||!attr_getinheritsched_fn||!mutexattr_init_fn||!mutexattr_destroy_fn||!mutexattr_settype_fn||!mutexattr_gettype_fn||!mutexattr_setrobust_fn||!mutexattr_getrobust_fn||!mutex_consistent_fn||!mutexattr_setprotocol_fn||!mutexattr_getprotocol_fn||!mutexattr_setprioceiling_fn||!mutexattr_getprioceiling_fn||!mutex_getprioceiling_fn||!mutex_setprioceiling_fn||!mutexattr_setpshared_fn||!mutexattr_getpshared_fn||!condattr_init_fn||!condattr_destroy_fn||!condattr_setclock_fn||!condattr_getclock_fn||!condattr_setpshared_fn||!condattr_getpshared_fn||!rwlock_init_fn||!rwlock_destroy_fn||!rwlock_rdlock_fn||!rwlock_wrlock_fn||!rwlock_tryrdlock_fn||!rwlock_trywrlock_fn||!rwlock_timedrdlock_fn||!rwlock_timedwrlock_fn||!rwlock_unlock_fn)return 1;
     if(minit_fn(guest_mutex,NULL)||cinit_fn(guest_cond,NULL))return 2;
     if(mlock_fn(guest_mutex))return 3;
     struct timespec deadline; if(clock_gettime(CLOCK_REALTIME,&deadline)!=0)return 14;
@@ -383,6 +400,25 @@ int main(void){
     if (getname_fn(main_guest_tid, main_thread_name,
                    sizeof(main_thread_name)) != 0 ||
         strcmp(main_thread_name, "titan-main") != 0) return 27;
+    unsigned char guest_main_attr_storage[64] = {0};
+    if (getattr_np_fn(main_guest_tid, guest_main_attr_storage) != 0) return 205;
+    size_t main_stack_size = 0, main_guard_size = 0;
+    if (attr_getstacksize_fn(guest_main_attr_storage, &main_stack_size) != 0 ||
+        main_stack_size == 0 ||
+        attr_getguardsize_fn(guest_main_attr_storage, &main_guard_size) != 0)
+        return 206;
+    if (getattr_np_fn(UINT32_MAX, guest_main_attr_storage) != ESRCH ||
+        getattr_np_fn(main_guest_tid, NULL) != EINVAL) return 207;
+    if (getattr_np_fn(main_guest_tid, (void *)0x1234) != EAGAIN &&
+        getattr_np_fn(main_guest_tid, (void *)0x1234) != EINVAL) return 208;
+    if (attr_destroy_fn(guest_main_attr_storage) != 0) return 209;
+    uint32_t getattr_tid = 0;
+    if (create_fn(&getattr_tid, NULL, getattr_worker, NULL) != 0 ||
+        !getattr_tid) return 210;
+    void *getattr_result = NULL;
+    if (join_fn(getattr_tid, &getattr_result) != 0 ||
+        getattr_result != (void *)(uintptr_t)0xDD) return 211;
+
     if (setname_fn(main_guest_tid, NULL) != EINVAL) return 28;
     int main_sched_policy = -1;
     struct sched_param main_sched_param;
