@@ -290,9 +290,8 @@ static off_t TITAN_GUEST_ABI guest_lseek(int fd, off_t offset, int whence) {
 static ssize_t TITAN_GUEST_ABI guest_pread(int fd, void *buffer,
                                                     size_t count, off_t offset) {
     ssize_t result;
-    if (fd >= 0 && fd <= 2) { errno = EBADF; return -1; }
     fd_lock();
-    int host_fd = guest_host_fd_locked(fd);
+    int host_fd = (fd >= 0 && fd <= 2) ? fd : guest_host_fd_locked(fd);
     if (host_fd < 0) { fd_unlock(); errno = EBADF; return -1; }
     result = pread(host_fd, buffer, count, offset);
     fd_unlock();
@@ -301,9 +300,8 @@ static ssize_t TITAN_GUEST_ABI guest_pread(int fd, void *buffer,
 static ssize_t TITAN_GUEST_ABI guest_pwrite(int fd, const void *buffer,
                                              size_t count, off_t offset) {
     ssize_t result;
-    if (fd >= 0 && fd <= 2) { errno = EBADF; return -1; }
     fd_lock();
-    int host_fd = guest_host_fd_locked(fd);
+    int host_fd = (fd >= 0 && fd <= 2) ? fd : guest_host_fd_locked(fd);
     if (host_fd < 0) { fd_unlock(); errno = EBADF; return -1; }
     result = pwrite(host_fd, buffer, count, offset);
     fd_unlock();
