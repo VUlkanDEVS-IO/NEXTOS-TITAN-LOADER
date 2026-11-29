@@ -36,10 +36,10 @@ int main(void) {
     GuestClose cl=NULL; GuestSeek sk=NULL;
     for(size_t i=0;i<n;i++){
         if(!strcmp(symbols[i].symbol,"open")) op=(GuestOpen)symbols[i].func;
-        if(!strcmp(guest_entries[i].symbol,"read")) rd=(GuestRead)guest_entries[i].func;
-        if(!strcmp(guest_entries[i].symbol,"write")) wr=(GuestWrite)guest_entries[i].func;
-        if(!strcmp(guest_entries[i].symbol,"close")) cl=(GuestClose)guest_entries[i].func;
-        if(!strcmp(guest_entries[i].symbol,"lseek")) sk=(GuestSeek)guest_entries[i].func;
+        if(!strcmp(symbols[i].symbol,"read")) rd=(GuestRead)symbols[i].func;
+        if(!strcmp(symbols[i].symbol,"write")) wr=(GuestWrite)symbols[i].func;
+        if(!strcmp(symbols[i].symbol,"close")) cl=(GuestClose)symbols[i].func;
+        if(!strcmp(symbols[i].symbol,"lseek")) sk=(GuestSeek)symbols[i].func;
     }
     if(!op||!rd||!wr||!cl||!sk) return 7;
     int fd=op("/data/save.bin",O_CREAT|O_RDWR|O_TRUNC,0600);
