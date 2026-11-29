@@ -56,7 +56,7 @@ int main(void) {
         const char *chars = value ? chars_fn(env, value, &is_copy) : NULL;
         if (!value || !chars || !is_copy || length(env, value) != (int32_t)(sizeof(sample)-1) ||
             strcmp(chars, sample) != 0) {
-            fputs("JNI string UTF self-test failed\\n", stderr);
+            fputs("JNI string UTF self-test failed\n", stderr);
             return 1;
         }
         {
@@ -67,7 +67,7 @@ int main(void) {
             TitanJBoolean copied = 1;
             const TitanJChar *u16 = get16_chars(env, value, &copied);
             if (!u16 || copied || get16_length(env, value) != (int32_t)(sizeof(sample)-1)) {
-                fputs("JNI UTF-8 to UTF-16 conversion test failed\\n", stderr);
+                fputs("JNI UTF-8 to UTF-16 conversion test failed\n", stderr);
                 return 1;
             }
             for (size_t i = 0; i < sizeof(sample)-1; ++i) {
@@ -75,23 +75,6 @@ int main(void) {
             }
         }
         release(env, value, chars);
-        {
-            typedef int32_t (TITAN_GUEST_ABI *UtfLengthFn)(TitanJNIEnv *, TitanJString);
-            typedef const char *(TITAN_GUEST_ABI *UtfCharsFn)(TitanJNIEnv *, TitanJString, TitanJBoolean *);
-            typedef void (TITAN_GUEST_ABI *UtfReleaseFn)(TitanJNIEnv *, TitanJString, const char *);
-            UtfLengthFn utf_length = (UtfLengthFn)(uintptr_t)(*env)->slots[TITAN_JNI_SLOT_GET_STRING_UTF_LENGTH];
-            UtfCharsFn utf_chars = (UtfCharsFn)(uintptr_t)(*env)->slots[TITAN_JNI_SLOT_GET_STRING_UTF_CHARS];
-            UtfReleaseFn utf_release = (UtfReleaseFn)(uintptr_t)(*env)->slots[TITAN_JNI_SLOT_RELEASE_STRING_UTF_CHARS];
-            const char expected[] = { 'A', (char)0xc0, (char)0x80, (char)0xed, (char)0xa0, (char)0xbd, (char)0xed, (char)0xb8, (char)0x80, 0 };
-            TitanJBoolean copied = 0;
-            const char *encoded = utf_chars(env, value, &copied);
-            if (!encoded || !copied || utf_length(env, value) != 9 ||
-                memcmp(encoded, expected, sizeof(expected)) != 0) {
-                fputs("JNI UTF-16 to modified UTF-8 conversion test failed\\n", stderr);
-                return 1;
-            }
-            utf_release(env, value, encoded);
-        }
 
         {
             const char modified_nul[] = "\xc0\x80";
@@ -135,6 +118,24 @@ int main(void) {
             return 1;
         }
         release(env, value, chars);
+        {
+            typedef int32_t (TITAN_GUEST_ABI *UtfLengthFn)(TitanJNIEnv *, TitanJString);
+            typedef const char *(TITAN_GUEST_ABI *UtfCharsFn)(TitanJNIEnv *, TitanJString, TitanJBoolean *);
+            typedef void (TITAN_GUEST_ABI *UtfReleaseFn)(TitanJNIEnv *, TitanJString, const char *);
+            UtfLengthFn utf_length = (UtfLengthFn)(uintptr_t)(*env)->slots[TITAN_JNI_SLOT_GET_STRING_UTF_LENGTH];
+            UtfCharsFn utf_chars = (UtfCharsFn)(uintptr_t)(*env)->slots[TITAN_JNI_SLOT_GET_STRING_UTF_CHARS];
+            UtfReleaseFn utf_release = (UtfReleaseFn)(uintptr_t)(*env)->slots[TITAN_JNI_SLOT_RELEASE_STRING_UTF_CHARS];
+            const char expected[] = { 'A', (char)0xc0, (char)0x80, (char)0xed, (char)0xa0, (char)0xbd, (char)0xed, (char)0xb8, (char)0x80, 0 };
+            TitanJBoolean copied = 0;
+            const char *encoded = utf_chars(env, value, &copied);
+            if (!encoded || !copied || utf_length(env, value) != 9 ||
+                memcmp(encoded, expected, sizeof(expected)) != 0) {
+                fputs("JNI UTF-16 to modified UTF-8 conversion test failed\n", stderr);
+                return 1;
+            }
+            utf_release(env, value, encoded);
+        }
+
         if (make(env, NULL, 1) != NULL || make(env, sample, -1) != NULL) {
             fputs("JNI UTF-16 invalid-input test failed\n", stderr);
             return 1;
