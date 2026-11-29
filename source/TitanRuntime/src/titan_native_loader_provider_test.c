@@ -1,0 +1,91 @@
+#define _GNU_SOURCE
+#include "titan_native_loader.h"
+#include <elf.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <unistd.h>
+
+static int g_constructor_calls;
+int so_load(const char *filename, void *base, size_t max_size) {
+    (void)filename; (void)base; (void)max_size; return 0;
+}
+int so_relocate(void) { return 0; }
+int so_resolve(DynLibFunction *funcs, int num_funcs, int taint_missing_imports) {
+    (void)funcs; (void)taint_missing_imports; return num_funcs > 0 ? 0 : -1;
+}
+int so_unresolved_import_count(void) { return 0; }
+DynLibFunction *so_snapshot_symbols(int *out_count) {
+    if (out_count) *out_count = 0;
+    return NULL;
+}
+void so_make_text_writable(void) {}
+void so_make_text_executable(void) {}
+void so_flush_caches(void) {}
+void so_free_temp(void) {}
+void so_execute_init_array(void) { ++g_constructor_calls; }
+void so_finalize(void) {}
+
+static int write_minimal_elf(const char *path) {
+    Elf32_Ehdr eh;
+    Elf32_Phdr ph[2];
+    FILE *fp = fopen(path, "wb");
+    if (!fp) return -1;
+    memset(&eh, 0, sizeof(eh));
+    memcpy(eh.e_ident, ELFMAG, SELFMAG);
+    eh.e_ident[EI_CLASS] = ELFCLASS32;
+    eh.e_ident[EI_DATA] = ELFDATA2LSB;
+    eh.e_ident[EI_VERSION] = EV_CURRENT;
+    eh.e_type = ET_DYN;
+    eh.e_machine = EM_ARM;
+    eh.e_version = EV_CURRENT;
+    eh.e_phoff = sizeof(eh);
+    eh.e_ehsize = sizeof(eh);
+    eh.e_phentsize = sizeof(Elf32_Phdr);
+    eh.e_phnum = 2;
+    eh.e_flags = 0x05000200u;
+    memset(ph, 0, sizeof(ph));
+    ph[0].p_type = PT_LOAD; ph[0].p_flags = PF_R | PF_X;
+    ph[0].p_vaddr = 0x1000; ph[0].p_memsz = 0x1000; ph[0].p_align = 0x1000;
+    ph[1].p_type = PT_LOAD; ph[1].p_flags = PF_R | PF_W;
+    ph[1].p_vaddr = 0x2000; ph[1].p_memsz = 0x1000; ph[1].p_align = 0x1000;
+    int ok = fwrite(&eh, sizeof(eh), 1, fp) == 1 &&
+             fwrite(ph, sizeof(ph), 1, fp) == 1;
+    fclose(fp);
+    return ok ? 0 : -1;
+}
+
+int main(void) {
+    static const char *const expected[] = {
+        "libc++_shared.so", "libfmod.so", "libfmodstudio.so",
+        "libsentry.so", "libsentry-android.so", "libscid_sdk.so", "libg.so"
+    };
+    char dir[] = "/tmp/titan-cr-provider-XXXXXX";
+    DynLibFunction base = { (char *)"platform_stub", (uintptr_t)0x1234 };
+    TitanNativeLoader loader;
+    if (!mkdtemp(dir)) return 1;
+    for (size_t i = 0; i < sizeof(expected) / sizeof(expected[0]); ++i) {
+        char path[512];
+        snprintf(path, sizeof(path), "%s/%s", dir, expected[i]);
+        if (write_minimal_elf(path) != 0) return 2;
+    }
+    if (titan_native_loader_init_clash_royale(&loader, &base, 1, dir) != 0) {
+        fprintf(stderr, "constructor-deferred provider loader failed\n");
+        return 3;
+    }
+    if (loader.module_count != 7 || loader.initialized != 1) return 4;
+    for (size_t i = 0; i < 7; ++i) {
+        if (!loader.modules[i].loaded || loader.modules[i].constructors_ran ||
+            strcmp(loader.modules[i].soname, expected[i]) != 0) return 5;
+    }
+    if (g_constructor_calls != 0) return 6;
+    titan_native_loader_dispose(&loader);
+    for (size_t i = 0; i < 7; ++i) {
+        char path[512];
+        snprintf(path, sizeof(path), "%s/%s", dir, expected[i]);
+        unlink(path);
+    }
+    rmdir(dir);
+    puts("Clash Royale internal-provider order/deferred-constructor test: PASS");
+    return 0;
+}
