@@ -767,6 +767,32 @@ static int TITAN_GUEST_ABI guest_faccessat(int dirfd, const char *path,
     return guest_access(path, mode);
 }
 
+/* readlink returns the link payload without following it. The link itself
+ * must be the final component of a sandbox-resolved path. */
+static ssize_t readlink_guest_path(const char *path, char *buffer, size_t size) {
+    char leaf[PATH_MAX];
+    int parent = -1, saved_errno;
+    ssize_t result;
+    if (!buffer && size != 0) { errno = EFAULT; return -1; }
+    if (resolve_parent(path, &parent, leaf) != 0) return -1;
+    result = readlinkat(parent, leaf, buffer, size);
+    saved_errno = errno;
+    close(parent);
+    errno = saved_errno;
+    return result;
+}
+
+static ssize_t TITAN_GUEST_ABI guest_readlink(const char *path, char *buffer,
+                                               size_t size) {
+    return readlink_guest_path(path, buffer, size);
+}
+
+static ssize_t TITAN_GUEST_ABI guest_readlinkat(int dirfd, const char *path,
+                                                 char *buffer, size_t size) {
+    if (dirfd != AT_FDCWD) { errno = EBADF; return -1; }
+    return readlink_guest_path(path, buffer, size);
+}
+
 static int TITAN_GUEST_ABI guest_rename(const char *old_path, const char *new_path) {
     char old_leaf[PATH_MAX], new_leaf[PATH_MAX];
     int old_parent, new_parent, result, saved_errno;
@@ -822,7 +848,9 @@ size_t titan_guest_fs_append_symbols(DynLibFunction *symbols, size_t capacity,
         { (char *)"mkdir", (uintptr_t)&guest_mkdir },
         { (char *)"rename", (uintptr_t)&guest_rename },
         { (char *)"access", (uintptr_t)&guest_access },
-        { (char *)"faccessat", (uintptr_t)&guest_faccessat }
+        { (char *)"faccessat", (uintptr_t)&guest_faccessat },
+        { (char *)"readlink", (uintptr_t)&guest_readlink },
+        { (char *)"readlinkat", (uintptr_t)&guest_readlinkat }
     };
     size_t count = sizeof(entries) / sizeof(entries[0]);
     if (!symbols || offset > capacity || count > capacity - offset) return 0;
