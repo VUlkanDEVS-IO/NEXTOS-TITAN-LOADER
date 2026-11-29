@@ -49,30 +49,25 @@ jobs:
             echo "Maximum GLIBC requirement: ${max_glibc:-none}"
             if [ -n "$max_glibc" ] && [ "$(printf "%s\n" "$max_glibc" GLIBC_2.30 | sort -V | tail -n 1)" != "GLIBC_2.30" ]; then echo "Binary exceeds GLIBC 2.30 baseline"; exit 1; fi
           '
-      - name: Assemble launcher-only package
+      - name: Assemble DarkLauncher SD-card package
         shell: bash
         run: |
           set -euo pipefail
-          mkdir -p dist/nextos-titan-loader
-          cp builds/nextos-titan-loader dist/nextos-titan-loader/
-          cp README.md dist/nextos-titan-loader/
-          cp profiles/games.json profiles/runtime.json profiles/controls.json dist/nextos-titan-loader/
-          cp docs/STATUS.md docs/OFFICIAL-APK-COMPATIBILITY.md dist/nextos-titan-loader/
-          cp scripts/diagnose-r36s.sh dist/nextos-titan-loader/
-          cat > dist/nextos-titan-loader/launch.sh <<'EOF'
-          #!/bin/sh
-          set -eu
-          HERE="$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)"
-          cd "$HERE"
-          exec ./nextos-titan-loader
-          EOF
-          chmod 755 dist/nextos-titan-loader/launch.sh dist/nextos-titan-loader/diagnose-r36s.sh dist/nextos-titan-loader/nextos-titan-loader
-          printf '%s\n' "Launcher UI only. Official Android game execution is disabled until a compatible Android runtime is available and validated on the R36S." > dist/nextos-titan-loader/STATUS.txt
+          mkdir -p dist/darklauncher/imports dist/darklauncher/installed
+          cp builds/nextos-titan-loader dist/darklauncher/darklauncher
+          cp DARKLAUNCHER.sh install-game.sh dist/darklauncher/
+          cp README.md dist/darklauncher/
+          cp profiles/games.json profiles/runtime.json profiles/controls.json dist/darklauncher/
+          cp docs/STATUS.md docs/OFFICIAL-APK-COMPATIBILITY.md dist/darklauncher/
+          cp scripts/diagnose-r36s.sh dist/darklauncher/
+          printf '%s\\n' "Put matching .apk, .xapk or .apkm files in imports/. Run DARKLAUNCHER.sh. A green INSTALADO label means extracted/staged on the SD card only; Android runtime is not included." > dist/darklauncher/LEIA-ME-ANTES.txt
+          chmod 755 dist/darklauncher/DARKLAUNCHER.sh dist/darklauncher/install-game.sh dist/darklauncher/diagnose-r36s.sh dist/darklauncher/darklauncher
+          touch dist/darklauncher/imports/.keep dist/darklauncher/installed/.keep
           cd dist
-          zip -qr ../nextos-titan-loader-r36s-armhf.zip nextos-titan-loader
+          zip -qr ../darklauncher-r36s-armhf.zip darklauncher
       - uses: actions/upload-artifact@v4
         with:
-          name: nextos-titan-loader-r36s-armhf
-          path: nextos-titan-loader-r36s-armhf.zip
+          name: darklauncher-r36s-armhf
+          path: darklauncher-r36s-armhf.zip
           if-no-files-found: error
           retention-days: 14
