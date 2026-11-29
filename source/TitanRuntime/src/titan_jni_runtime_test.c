@@ -38,6 +38,33 @@ int main(void) {
         fputs("JNI per-thread attach/detach test failed\n", stderr);
         return 1;
     }
+
+    {
+        TitanJNIEnv *env = titan_jni_runtime_env();
+        typedef TitanJString (TITAN_GUEST_ABI *NewStringFn)(TitanJNIEnv *, const char *);
+        typedef int32_t (TITAN_GUEST_ABI *LengthFn)(TitanJNIEnv *, TitanJString);
+        typedef const char *(TITAN_GUEST_ABI *CharsFn)(TitanJNIEnv *, TitanJString, TitanJBoolean *);
+        typedef void (TITAN_GUEST_ABI *ReleaseFn)(TitanJNIEnv *, TitanJString, const char *);
+        NewStringFn make = (NewStringFn)(uintptr_t)(*env)->slots[TITAN_JNI_SLOT_NEW_STRING_UTF];
+        LengthFn length = (LengthFn)(uintptr_t)(*env)->slots[TITAN_JNI_SLOT_GET_STRING_UTF_LENGTH];
+        CharsFn chars_fn = (CharsFn)(uintptr_t)(*env)->slots[TITAN_JNI_SLOT_GET_STRING_UTF_CHARS];
+        ReleaseFn release = (ReleaseFn)(uintptr_t)(*env)->slots[TITAN_JNI_SLOT_RELEASE_STRING_UTF_CHARS];
+        const char sample[] = "Titan UTF-8 bridge";
+        TitanJBoolean is_copy = 1;
+        TitanJString value = make(env, sample);
+        const char *chars = value ? chars_fn(env, value, &is_copy) : NULL;
+        if (!value || !chars || is_copy || length(env, value) != (int32_t)(sizeof(sample)-1) || strcmp(chars, sample) != 0) {
+            fputs("JNI string UTF self-test failed\n", stderr);
+            return 1;
+        }
+        release(env, value, chars);
+        {
+            void (TITAN_GUEST_ABI *del)(TitanJNIEnv *, TitanJObject) =
+                (void (TITAN_GUEST_ABI *)(TitanJNIEnv *, TitanJObject))(uintptr_t)(*env)->slots[TITAN_JNI_SLOT_DELETE_LOCAL_REF];
+            del(env, (TitanJObject)value);
+        }
+    }
+
     rc = titan_jni_runtime_selftest();
     if (rc != 0) {
         fprintf(stderr, "JNI ABI self-test failed: %d\n", rc);
