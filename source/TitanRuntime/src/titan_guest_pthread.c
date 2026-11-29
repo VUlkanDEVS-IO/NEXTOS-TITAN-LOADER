@@ -667,17 +667,31 @@ static int TITAN_GUEST_ABI guest_pthread_attr_getinheritsched(const void *object
     return result;
 }
 
-static void *host_thread_start(void *opaque) {
-    StartContext *ctx=(StartContext *)opaque;
-    void *(TITAN_GUEST_ABI *fn)(void *)=ctx->start;
-    void *arg=ctx->argument;
-    uint32_t id=ctx->id;
-    g_current_guest_id=id;
-    free(ctx);
-    void *result=fn(arg);
+static void host_thread_cleanup(void *opaque) {
+    StartContext *ctx = (StartContext *)opaque;
+    uint32_t id = ctx->id;
     registry_lock();
-    for(size_t i=0;i<GUEST_THREAD_MAX;i++)if(g_threads[i].used&&g_threads[i].id==id){g_threads[i].finished=1;if(g_threads[i].detached)g_threads[i].used=0;break;}
+    for (size_t i = 0; i < GUEST_THREAD_MAX; ++i) {
+        if (g_threads[i].used && g_threads[i].id == id) {
+            g_threads[i].finished = 1;
+            if (g_threads[i].detached) g_threads[i].used = 0;
+            break;
+        }
+    }
     registry_unlock();
+    free(ctx);
+}
+
+static void *host_thread_start(void *opaque) {
+    StartContext *ctx = (StartContext *)opaque;
+    void *(TITAN_GUEST_ABI *fn)(void *) = ctx->start;
+    void *arg = ctx->argument;
+    void *result;
+    g_current_guest_id = ctx->id;
+    /* Run the same cleanup path on normal return, pthread_exit, and cancel. */
+    pthread_cleanup_push(host_thread_cleanup, ctx);
+    result = fn(arg);
+    pthread_cleanup_pop(1);
     return result;
 }
 static int TITAN_GUEST_ABI guest_pthread_create(uint32_t *thread_out,
@@ -763,6 +777,24 @@ static int guest_host_thread(uint32_t guest_id, pthread_t *host_thread) {
     }
     registry_unlock();
     return found ? 0 : ESRCH;
+}
+
+static int TITAN_GUEST_ABI guest_pthread_cancel(uint32_t guest_id) {
+    pthread_t host_thread;
+    int rc = guest_host_thread(guest_id, &host_thread);
+    if (rc != 0) return rc;
+    return pthread_cancel(host_thread);
+}
+static void TITAN_GUEST_ABI guest_pthread_testcancel(void) {
+    pthread_testcancel();
+}
+static int TITAN_GUEST_ABI guest_pthread_setcancelstate(int state,
+        int *old_state) {
+    return pthread_setcancelstate(state, old_state);
+}
+static int TITAN_GUEST_ABI guest_pthread_setcanceltype(int type,
+        int *old_type) {
+    return pthread_setcanceltype(type, old_type);
 }
 
 static int TITAN_GUEST_ABI guest_pthread_setname_np(uint32_t guest_id,
@@ -1083,6 +1115,10 @@ static DynLibFunction g_symbols[] = {
     PENTRY("pthread_detach",guest_pthread_detach),
     PENTRY("pthread_self",guest_pthread_self),
     PENTRY("pthread_equal",guest_pthread_equal),
+    PENTRY("pthread_cancel",guest_pthread_cancel),
+    PENTRY("pthread_testcancel",guest_pthread_testcancel),
+    PENTRY("pthread_setcancelstate",guest_pthread_setcancelstate),
+    PENTRY("pthread_setcanceltype",guest_pthread_setcanceltype),
     PENTRY("pthread_barrierattr_init",guest_pthread_barrierattr_init),
     PENTRY("pthread_barrierattr_destroy",guest_pthread_barrierattr_destroy),
     PENTRY("pthread_barrierattr_setpshared",guest_pthread_barrierattr_setpshared),

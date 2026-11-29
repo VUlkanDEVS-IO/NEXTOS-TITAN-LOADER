@@ -20,6 +20,10 @@ typedef int (TITAN_GUEST_ABI *CondWaitFn)(void *,void *);
 typedef int (TITAN_GUEST_ABI *CondTimedWaitFn)(void *,void *,const struct timespec *);
 typedef int (TITAN_GUEST_ABI *CreateFn)(uint32_t *,const void *,void *(TITAN_GUEST_ABI *)(void *),void *);
 typedef int (TITAN_GUEST_ABI *JoinFn)(uint32_t,void **);
+typedef int (TITAN_GUEST_ABI *CancelFn)(uint32_t);
+typedef void (TITAN_GUEST_ABI *TestCancelFn)(void);
+typedef int (TITAN_GUEST_ABI *SetCancelStateFn)(int, int *);
+typedef int (TITAN_GUEST_ABI *SetCancelTypeFn)(int, int *);
 typedef int (TITAN_GUEST_ABI *OnceFn)(void *,void (TITAN_GUEST_ABI *)(void));
 typedef int (TITAN_GUEST_ABI *KeyCreateFn)(uint32_t *,void (TITAN_GUEST_ABI *)(void *));
 typedef int (TITAN_GUEST_ABI *SetSpecificFn)(uint32_t,const void *);
@@ -79,6 +83,10 @@ static CondWaitFn cwait_fn;
 static CondTimedWaitFn ctimedwait_fn;
 static CreateFn create_fn;
 static JoinFn join_fn;
+static CancelFn cancel_fn;
+static TestCancelFn testcancel_fn;
+static SetCancelStateFn setcancelstate_fn;
+static SetCancelTypeFn setcanceltype_fn;
 static OnceFn once_fn;
 static KeyCreateFn key_create_fn;
 static SetSpecificFn setspecific_fn;
@@ -137,6 +145,7 @@ static atomic_int ready,once_count,destructor_count;
 static atomic_int name_ready,name_release;
 static atomic_int detached_started,detached_release,detached_completed;
 static atomic_int rwlock_writer_acquired, spin_worker_acquired, barrier_worker_passed;
+static atomic_int cancel_worker_ready;
 static uint32_t tls_key, tls_delete_key;
 static void TITAN_GUEST_ABI tls_destructor(void *p){if(p==(void *)(uintptr_t)0x1234)atomic_fetch_add(&destructor_count,1);}
 static void TITAN_GUEST_ABI once_callback(void){atomic_fetch_add(&once_count,1);}
@@ -157,6 +166,15 @@ static void *TITAN_GUEST_ABI named_worker(void *unused) {
     atomic_store(&name_ready, 1);
     while (!atomic_load(&name_release)) sched_yield();
     return (void *)(uintptr_t)0x66;
+}
+static void *TITAN_GUEST_ABI cancel_worker(void *unused) {
+    (void)unused;
+    atomic_store(&cancel_worker_ready, 1);
+    for (;;) {
+        sched_yield();
+        testcancel_fn();
+    }
+    return NULL;
 }
 static void *TITAN_GUEST_ABI barrier_worker(void *unused) {
     (void)unused;
@@ -206,6 +224,10 @@ int main(void){
     FIND("pthread_cond_init",cinit_fn,InitFn); FIND("pthread_cond_signal",csignal_fn,CondFn);
     FIND("pthread_cond_destroy",cdestroy_fn,CondFn); FIND("pthread_cond_wait",cwait_fn,CondWaitFn); FIND("pthread_cond_timedwait",ctimedwait_fn,CondTimedWaitFn);
     FIND("pthread_create",create_fn,CreateFn); FIND("pthread_join",join_fn,JoinFn);
+    FIND("pthread_cancel",cancel_fn,CancelFn);
+    FIND("pthread_testcancel",testcancel_fn,TestCancelFn);
+    FIND("pthread_setcancelstate",setcancelstate_fn,SetCancelStateFn);
+    FIND("pthread_setcanceltype",setcanceltype_fn,SetCancelTypeFn);
     FIND("pthread_once",once_fn,OnceFn); FIND("pthread_key_create",key_create_fn,KeyCreateFn);
     FIND("pthread_setspecific",setspecific_fn,SetSpecificFn); FIND("pthread_getspecific",getspecific_fn,GetSpecificFn);
     FIND("pthread_key_delete",key_delete_fn,KeyDeleteFn); FIND("pthread_self",self_fn,SelfFn);
@@ -264,7 +286,7 @@ int main(void){
     FIND("pthread_rwlock_timedrdlock",rwlock_timedrdlock_fn,RwlockTimedFn);
     FIND("pthread_rwlock_timedwrlock",rwlock_timedwrlock_fn,RwlockTimedFn);
     FIND("pthread_rwlock_unlock",rwlock_unlock_fn,RwlockOpFn);
-    if(!minit_fn||!mdestroy_fn||!mlock_fn||!munlock_fn||!mtimedlock_fn||!cinit_fn||!csignal_fn||!cdestroy_fn||!cwait_fn||!ctimedwait_fn||!create_fn||!join_fn||!once_fn||!key_create_fn||!setspecific_fn||!getspecific_fn||!key_delete_fn||!self_fn||!setname_fn||!getname_fn||!getschedparam_fn||!setschedparam_fn||!setschedprio_fn||!sched_yield_fn||!spin_init_fn||!spin_destroy_fn||!spin_lock_fn||!spin_trylock_fn||!spin_unlock_fn||!barrierattr_init_fn||!barrierattr_destroy_fn||!barrierattr_setpshared_fn||!barrierattr_getpshared_fn||!barrier_init_fn||!barrier_destroy_fn||!barrier_wait_fn||!attr_init_fn||!attr_destroy_fn||!attr_setdetachstate_fn||!attr_getdetachstate_fn||!attr_setstacksize_fn||!attr_getstacksize_fn||!attr_setguardsize_fn||!attr_getguardsize_fn||!attr_setschedpolicy_fn||!attr_getschedpolicy_fn||!attr_setschedparam_fn||!attr_getschedparam_fn||!attr_setinheritsched_fn||!attr_getinheritsched_fn||!mutexattr_init_fn||!mutexattr_destroy_fn||!mutexattr_settype_fn||!mutexattr_gettype_fn||!mutexattr_setrobust_fn||!mutexattr_getrobust_fn||!mutex_consistent_fn||!mutexattr_setpshared_fn||!mutexattr_getpshared_fn||!condattr_init_fn||!condattr_destroy_fn||!condattr_setclock_fn||!condattr_getclock_fn||!condattr_setpshared_fn||!condattr_getpshared_fn||!rwlock_init_fn||!rwlock_destroy_fn||!rwlock_rdlock_fn||!rwlock_wrlock_fn||!rwlock_tryrdlock_fn||!rwlock_trywrlock_fn||!rwlock_timedrdlock_fn||!rwlock_timedwrlock_fn||!rwlock_unlock_fn)return 1;
+    if(!minit_fn||!mdestroy_fn||!mlock_fn||!munlock_fn||!mtimedlock_fn||!cinit_fn||!csignal_fn||!cdestroy_fn||!cwait_fn||!ctimedwait_fn||!create_fn||!join_fn||!cancel_fn||!testcancel_fn||!setcancelstate_fn||!setcanceltype_fn||!once_fn||!key_create_fn||!setspecific_fn||!getspecific_fn||!key_delete_fn||!self_fn||!setname_fn||!getname_fn||!getschedparam_fn||!setschedparam_fn||!setschedprio_fn||!sched_yield_fn||!spin_init_fn||!spin_destroy_fn||!spin_lock_fn||!spin_trylock_fn||!spin_unlock_fn||!barrierattr_init_fn||!barrierattr_destroy_fn||!barrierattr_setpshared_fn||!barrierattr_getpshared_fn||!barrier_init_fn||!barrier_destroy_fn||!barrier_wait_fn||!attr_init_fn||!attr_destroy_fn||!attr_setdetachstate_fn||!attr_getdetachstate_fn||!attr_setstacksize_fn||!attr_getstacksize_fn||!attr_setguardsize_fn||!attr_getguardsize_fn||!attr_setschedpolicy_fn||!attr_getschedpolicy_fn||!attr_setschedparam_fn||!attr_getschedparam_fn||!attr_setinheritsched_fn||!attr_getinheritsched_fn||!mutexattr_init_fn||!mutexattr_destroy_fn||!mutexattr_settype_fn||!mutexattr_gettype_fn||!mutexattr_setrobust_fn||!mutexattr_getrobust_fn||!mutex_consistent_fn||!mutexattr_setpshared_fn||!mutexattr_getpshared_fn||!condattr_init_fn||!condattr_destroy_fn||!condattr_setclock_fn||!condattr_getclock_fn||!condattr_setpshared_fn||!condattr_getpshared_fn||!rwlock_init_fn||!rwlock_destroy_fn||!rwlock_rdlock_fn||!rwlock_wrlock_fn||!rwlock_tryrdlock_fn||!rwlock_trywrlock_fn||!rwlock_timedrdlock_fn||!rwlock_timedwrlock_fn||!rwlock_unlock_fn)return 1;
     if(minit_fn(guest_mutex,NULL)||cinit_fn(guest_cond,NULL))return 2;
     if(mlock_fn(guest_mutex))return 3;
     struct timespec deadline; if(clock_gettime(CLOCK_REALTIME,&deadline)!=0)return 14;
@@ -345,6 +367,32 @@ int main(void){
         setschedparam_fn(UINT32_MAX, SCHED_OTHER, &main_sched_param) != ESRCH ||
         setschedprio_fn(UINT32_MAX, 0) != ESRCH) return 129;
     if (sched_yield_fn() != 0) return 130;
+    testcancel_fn();
+    int previous_cancel_state = -1;
+    if (setcancelstate_fn(PTHREAD_CANCEL_DISABLE, &previous_cancel_state) != 0 ||
+        previous_cancel_state != PTHREAD_CANCEL_ENABLE) return 170;
+    int disabled_old_state = -1;
+    if (setcancelstate_fn(PTHREAD_CANCEL_ENABLE, &disabled_old_state) != 0 ||
+        disabled_old_state != PTHREAD_CANCEL_DISABLE) return 171;
+    if (setcancelstate_fn(99, NULL) != EINVAL) return 172;
+    int previous_cancel_type = -1;
+    if (setcanceltype_fn(PTHREAD_CANCEL_ASYNCHRONOUS,
+                         &previous_cancel_type) != 0 ||
+        previous_cancel_type != PTHREAD_CANCEL_DEFERRED) return 173;
+    int async_old_type = -1;
+    if (setcanceltype_fn(PTHREAD_CANCEL_DEFERRED, &async_old_type) != 0 ||
+        async_old_type != PTHREAD_CANCEL_ASYNCHRONOUS) return 174;
+    if (setcanceltype_fn(99, NULL) != EINVAL) return 175;
+
+    uint32_t cancel_tid = 0;
+    if (create_fn(&cancel_tid, NULL, cancel_worker, NULL) != 0 || !cancel_tid)
+        return 176;
+    while (!atomic_load(&cancel_worker_ready)) sched_yield();
+    if (cancel_fn(cancel_tid) != 0) return 177;
+    void *cancel_result = NULL;
+    if (join_fn(cancel_tid, &cancel_result) != 0 ||
+        cancel_result != PTHREAD_CANCELED) return 178;
+    if (cancel_fn(UINT32_MAX) != ESRCH) return 179;
     if (setname_fn(main_guest_tid, "thread-name-is-too-long") != ERANGE) return 29;
     if (getname_fn(main_guest_tid, main_thread_name, 0) != EINVAL) return 30;
     if (setname_fn(UINT32_MAX, "missing") != ESRCH) return 31;

@@ -1,9 +1,9 @@
 # Estado do projeto
 
-Atualizado em 2026-11-29. Progresso incremental: Builds 1–62/100 aprovadas; Build 63/100 em validação. As Builds 49–51 passaram na suíte host/JNI, cross-compile ARMHF, testes ARMHF/QEMU e empacotamento DarkLauncher. A execução no R36S físico continua pendente.
+Atualizado em 2026-11-29. Progresso incremental: Builds 1–63/100 aprovadas; Build 64/100 em validação. As Builds 49–51 passaram na suíte host/JNI, cross-compile ARMHF, testes ARMHF/QEMU e empacotamento DarkLauncher. A execução no R36S físico continua pendente.
 
 ## Em validação
-- Build 63/100: adicionados `pthread_mutexattr_setrobust/getrobust` e `pthread_mutex_consistent`; mutex robusto guest traduzido para o host. O teste nativo verifica saída do proprietário sem unlock, `EOWNERDEAD`, recuperação e novo uso. O subteste de owner-death é explicitamente pulado no QEMU user-mode porque este retorna `ETIMEDOUT` em vez da transição robusta do kernel; os demais testes ARMHF continuam obrigatórios. CI pendente.
+- Build 64/100: adicionados `pthread_cancel`, `pthread_testcancel`, `pthread_setcancelstate` e `pthread_setcanceltype`; `host_thread_start` usa cleanup handler para liberar o slot guest em retorno normal, `pthread_exit` ou cancelamento. Testes de estado/tipo, cancelamento cooperativo, `PTHREAD_CANCELED` e ID inexistente. CI pendente.
 
 
 
@@ -25,6 +25,7 @@ Atualizado em 2026-11-29. Progresso incremental: Builds 1–62/100 aprovadas; Bu
 - Build 24/100: ampliado `fcntl` para aceitar stdin/stdout/stderr diretamente, preservando duplicação para o espaço de FDs virtuais; testes de `F_GETFL`, `F_GETFD` e `F_DUPFD` no stdout. CI #46318867932, #46318887664 e #46318896756 aprovados.
 
 ## Concluído nesta etapa
+- Build 63/100: adicionados atributos de mutex robusto e `pthread_mutex_consistent`; teste host comprova owner-death, `EOWNERDEAD` e recuperação. O QEMU user-mode retornou `ETIMEDOUT`, então somente o subteste de owner-death foi pulado no ARMHF emulado, com aviso explícito; restante da suíte ARMHF/QEMU e pacote passaram; CI #46324544642 aprovado. Execução física no R36S ainda pendente.
 - Build 62/100: adicionados `pthread_barrierattr_*` e `pthread_barrier_init/destroy/wait`; barreira guest traduzida para host, `PTHREAD_PROCESS_SHARED` retorna `ENOTSUP` e wait bloqueia fora do registry lock; teste de duas threads e retorno serial; CI #46323969296 aprovado.
 - Build 61/100: adicionados `pthread_spin_*` (init/destroy/lock/trylock/unlock); tabela host separada, `PTHREAD_PROCESS_SHARED` retorna `ENOTSUP` e lock libera o registry antes de bloquear; testes de ocupado/livre, concorrência com worker e ciclo de vida; CI #46323766616 aprovado.
 - Build 60/100: adicionados `pthread_getschedparam`, `pthread_setschedparam`, `pthread_setschedprio` e `sched_yield`; IDs guest traduzidos para threads host gerenciadas; testes de policy/prioridade padrão, SCHED_OTHER, prioridade inválida, ponteiros nulos, IDs inexistentes e yield; CI #46323613460 aprovado.
