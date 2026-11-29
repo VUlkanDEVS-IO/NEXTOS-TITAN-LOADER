@@ -422,6 +422,14 @@ static int TITAN_GUEST_ABI guest_chmod(const char *path, mode_t mode) {
     return result;
 }
 
+/* Android fchmodat is deliberately limited to AT_FDCWD and flags=0. */
+static int TITAN_GUEST_ABI guest_fchmodat(int dirfd, const char *path,
+                                           mode_t mode, int flags) {
+    if (dirfd != AT_FDCWD) { errno = EBADF; return -1; }
+    if (flags != 0) { errno = EINVAL; return -1; }
+    return guest_chmod(path, mode);
+}
+
 static int TITAN_GUEST_ABI guest_fchmod(int fd, mode_t mode) {
     int result;
     if (mode & ~07777) { errno = EINVAL; return -1; }
@@ -871,6 +879,7 @@ size_t titan_guest_fs_append_symbols(DynLibFunction *symbols, size_t capacity,
         { (char *)"fdatasync", (uintptr_t)&guest_fdatasync },
         { (char *)"fchmod", (uintptr_t)&guest_fchmod },
         { (char *)"chmod", (uintptr_t)&guest_chmod },
+        { (char *)"fchmodat", (uintptr_t)&guest_fchmodat },
         { (char *)"opendir", (uintptr_t)&guest_opendir },
         { (char *)"readdir", (uintptr_t)&guest_readdir },
         { (char *)"readdir64", (uintptr_t)&guest_readdir },
