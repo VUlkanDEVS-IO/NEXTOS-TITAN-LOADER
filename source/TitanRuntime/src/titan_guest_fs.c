@@ -22,6 +22,7 @@
 #include <sys/stat.h>
 #include <sys/file.h>
 #include <sys/ioctl.h>
+#include <sys/inotify.h>
 #include <sys/socket.h>
 #include <sys/eventfd.h>
 #include <sys/epoll.h>
@@ -385,6 +386,74 @@ static int duplicate_guest_fd(int guest_fd) {
     copy = dup(host_fd);
     fd_unlock();
     return copy;
+}
+
+static int TITAN_GUEST_ABI guest_inotify_init1(int flags) {
+    int host_fd;
+    if (flags & ~(IN_CLOEXEC | IN_NONBLOCK)) { errno = EINVAL; return -1; }
+    host_fd = inotify_init1(flags);
+    if (host_fd < 0) return -1;
+    return allocate_guest_fd(host_fd);
+}
+static int TITAN_GUEST_ABI guest_inotify_init(void) {
+    return guest_inotify_init1(0);
+}
+
+static int TITAN_GUEST_ABI guest_inotify_add_watch(int fd,
+        const char *guest_path, uint32_t mask) {
+    char leaf[PATH_MAX], proc_path[64];
+    int parent = -1, pinned_fd = -1, notify_fd = -1;
+    int result = -1, saved_errno = 0;
+    struct stat target_stat;
+
+    if (!guest_path) { errno = EFAULT; return -1; }
+    if (resolve_parent(guest_path, &parent, leaf) != 0) return -1;
+    pinned_fd = openat(parent, leaf, O_PATH | O_NOFOLLOW | O_CLOEXEC);
+    saved_errno = errno;
+    close(parent);
+    if (pinned_fd < 0) { errno = saved_errno; return -1; }
+    if (fstat(pinned_fd, &target_stat) != 0) {
+        saved_errno = errno;
+        close(pinned_fd);
+        errno = saved_errno;
+        return -1;
+    }
+    if (S_ISLNK(target_stat.st_mode)) {
+        close(pinned_fd);
+        errno = ELOOP;
+        return -1;
+    }
+    int written = snprintf(proc_path, sizeof(proc_path),
+                           "/proc/self/fd/%d", pinned_fd);
+    if (written < 0 || (size_t)written >= sizeof(proc_path)) {
+        close(pinned_fd);
+        errno = ENAMETOOLONG;
+        return -1;
+    }
+    notify_fd = duplicate_guest_fd(fd);
+    if (notify_fd >= 0) {
+        /* We pinned a non-symlink object beneath the sandbox; the host procfd
+         * path refers to that exact object, not a guest-controlled pathname. */
+        result = inotify_add_watch(notify_fd, proc_path, mask);
+        saved_errno = errno;
+    } else {
+        saved_errno = errno;
+    }
+    if (notify_fd >= 0) close(notify_fd);
+    close(pinned_fd);
+    errno = saved_errno;
+    return result;
+}
+
+static int TITAN_GUEST_ABI guest_inotify_rm_watch(int fd, int watch_descriptor) {
+    int notify_fd, result, saved_errno;
+    notify_fd = duplicate_guest_fd(fd);
+    if (notify_fd < 0) return -1;
+    result = inotify_rm_watch(notify_fd, watch_descriptor);
+    saved_errno = errno;
+    close(notify_fd);
+    errno = saved_errno;
+    return result;
 }
 
 static int validate_guest_sockaddr(const struct sockaddr *address,
@@ -1625,6 +1694,10 @@ size_t titan_guest_fs_append_symbols(DynLibFunction *symbols, size_t capacity,
         { (char *)"epoll_create1", (uintptr_t)&guest_epoll_create1 },
         { (char *)"epoll_ctl", (uintptr_t)&guest_epoll_ctl },
         { (char *)"epoll_wait", (uintptr_t)&guest_epoll_wait },
+        { (char *)"inotify_init", (uintptr_t)&guest_inotify_init },
+        { (char *)"inotify_init1", (uintptr_t)&guest_inotify_init1 },
+        { (char *)"inotify_add_watch", (uintptr_t)&guest_inotify_add_watch },
+        { (char *)"inotify_rm_watch", (uintptr_t)&guest_inotify_rm_watch },
         { (char *)"timerfd_create", (uintptr_t)&guest_timerfd_create },
         { (char *)"timerfd_settime", (uintptr_t)&guest_timerfd_settime },
         { (char *)"timerfd_gettime", (uintptr_t)&guest_timerfd_gettime },
