@@ -70,7 +70,9 @@ static int titan_elf32_mapping_size(const char *path, size_t *out_size,
         if (ph[i].p_type == PT_ARM_EXIDX) {
             if (exidx_count || ph[i].p_memsz == 0 ||
                 (ph[i].p_memsz % 8u) != 0 || (ph[i].p_vaddr & 3u) != 0 ||
-                ph[i].p_memsz / 8u > INT32_MAX) goto done;
+                ph[i].p_memsz / 8u > INT32_MAX ||
+                ph[i].p_filesz > ph[i].p_memsz ||
+                (uint64_t)ph[i].p_offset + ph[i].p_filesz > (uint64_t)file_size) goto done;
             exidx_vaddr = ph[i].p_vaddr;
             exidx_count = (int)(ph[i].p_memsz / 8u);
             continue;
