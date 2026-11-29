@@ -128,5 +128,3 @@ int main(int argc, char **argv) {
     titan_native_loader_dispose(&loader);
     return TITAN_EXIT_NOT_READY;
 }
-
-[executed on device: SnyX-PC (cde0589c-0418-41c7-a0c5-371e66fb4eb6)]
