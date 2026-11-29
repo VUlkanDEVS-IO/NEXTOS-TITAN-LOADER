@@ -2,6 +2,7 @@
 #define TITAN_PLATFORM_IMPORTS_H
 
 #include <stddef.h>
+#include <stdint.h>
 #include "nextos_so_util_api.h"
 
 #ifdef __cplusplus
@@ -23,12 +24,22 @@ void titan_platform_free_symbols(DynLibFunction *symbols);
 typedef void *(*TitanHostDlOpen)(void *opaque, const char *name, int flags);
 typedef uintptr_t (*TitanHostDlsym)(void *opaque, void *handle, const char *symbol);
 typedef int (*TitanHostDlClose)(void *opaque, void *handle);
+typedef struct TitanGuestDlInfo {
+    const char *dli_fname;
+    void *dli_fbase;
+    const char *dli_sname;
+    void *dli_saddr;
+} TitanGuestDlInfo;
+typedef int (*TitanHostDlAddr)(void *opaque, const void *address, TitanGuestDlInfo *info);
+typedef const uint32_t *(*TitanHostDlUnwindFindExidx)(void *opaque, const void *pc, int *count);
 typedef struct TitanGuestDlInfo { const char *dli_fname; void *dli_fbase; const char *dli_sname; void *dli_saddr; } TitanGuestDlInfo;
 typedef int (*TitanHostDlAddr)(void *opaque, const void *address, TitanGuestDlInfo *info);
 typedef const uint32_t *(*TitanHostDlUnwindFindExidx)(void *opaque, const void *pc, int *count);
 void titan_platform_set_dl_backend(void *opaque, TitanHostDlOpen open_fn,
                                    TitanHostDlsym sym_fn,
                                    TitanHostDlClose close_fn);
+void titan_platform_set_dl_addr_backend(TitanHostDlAddr addr_fn,
+                                       TitanHostDlUnwindFindExidx exidx_fn);
 
 /* Explicitly report what this layer does NOT emulate yet. */
 const char *titan_platform_imports_status(void);
