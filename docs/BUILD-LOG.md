@@ -42,8 +42,18 @@ Esta contagem é a sequência de etapas de engenharia combinadas com o usuário;
 - Consultas por caminho resolvem o diretório pai dentro do sandbox e rejeitam symlink final (`ELOOP`) para não permitir saída da raiz.
 - Consultas por FD aceitam somente descritores virtuais; ponteiro de saída nulo retorna `EFAULT`.
 - Testes adicionados para tamanho, modo, inode/dispositivo, caminho fora do sandbox, symlink final e FD inválido.
+- CI #46308410224, #46308425150, #46308440534, #46308448633 e #46308452249: versões corrigidas concluíram com sucesso; não testado no R36S físico.
+
+## Build 6/100 — Filesystem: diretórios virtuais
+
+- Implementados `opendir`, `readdir`, `readdir64` e `closedir` sobre streams host internos; os ponteiros `DIR*` vistos pelo guest são tokens virtuais, nunca ponteiros de `DIR*` do host.
+- Caminhos são resolvidos sob a raiz confiável, componentes intermediários passam por `O_NOFOLLOW`, diretórios finais exigem `O_DIRECTORY|O_NOFOLLOW`, e caminhos com `..` são rejeitados.
+- Adicionado `TitanAndroidDirent32` seguindo o layout Bionic ARM32 (inode e offset de 64 bits; `dirent` e `dirent64` idênticos).
+- Cada stream mantém entrada convertida própria; handles incluem geração para rejeitar uso após `closedir` e evitar reutilização acidental de tokens.
+- Limite explícito de 32 streams simultâneos; `EMFILE` ao esgotar slots. Shutdown fecha streams ainda abertos.
+- Testes cobrem enumeração, EOF sem erro, nomes e record length, diretório raiz, traversal, symlink final, handles inválidos e stale.
 - CI pendente; não testado no R36S físico.
 
 ## Próxima build
 
-Aguardar CI da Build 5 e, se aprovado, avançar para operações de diretório (`opendir/readdir/closedir`) com handles virtuais.
+Aguardar CI da Build 6; após aprovação, implementar operações de diretório por FD e navegação (`rewinddir`, `telldir`, `seekdir`) somente após definir compatibilidade ABI.
