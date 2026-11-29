@@ -3,6 +3,7 @@
 Atualizado em 2026-11-29. Progresso incremental: Build 23/100 aprovada; Builds 24 e 25/100 aprovadas; Builds 26, 27 e 28/100 aprovadas; Builds 29 e 30/100 aprovadas; Build 31/100 aprovada; Build 32/100 em validação.
 
 ## Em validação
+- Build 51/100: adicionados `sysconf` e `getpagesize` para consultas do tamanho da página e limites do processo; testes de `_SC_PAGESIZE`, `_SC_OPEN_MAX`, selector não suportado e igualdade entre as duas APIs. CI pendente.
 - Build 50/100: adicionados `mmap`, `mmap64`, `mmap2`, `munmap`, `mprotect`, `msync` e `madvise`; mapeamentos de arquivos traduzem FDs guest para host. Testes de mapeamento anônimo e de arquivo, sync, proteção, offset 64-bit e offset em páginas ARM32. CI pendente.
 - Build 49/100: adicionado `memfd_create` com descritores virtuais e suporte de `fcntl` a `F_GET_SEALS`/`F_ADD_SEALS`; testes de escrita/leitura, `MFD_CLOEXEC`, seal de redução, flags inválidas e nome nulo. CI pendente.
 
