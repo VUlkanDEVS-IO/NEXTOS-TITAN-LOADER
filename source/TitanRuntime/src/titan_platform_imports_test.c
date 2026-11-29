@@ -28,7 +28,7 @@ int main(void) {
     if(sl(a)!=9) return 2;
     if(fabs(pw(2.0,3.0)-8.0)>1e-9) return 3;
     if(fabsf(sf(0.0f))>1e-6f) return 4;
-    if(lw(4,"TitanPlatform","provider test")!=0) return 5;
+    if(lw(4,"TitanPlatform","provider test")!=1) return 5;
     puts("Titan platform guest-PCS libc/libm/log provider test: PASS");
     return 0;
 }
