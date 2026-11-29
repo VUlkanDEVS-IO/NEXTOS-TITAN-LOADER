@@ -1,5 +1,6 @@
 #define _GNU_SOURCE
 #include "titan_native_loader.h"
+#include "titan_platform_imports.h"
 #include <elf.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -62,7 +63,6 @@ int main(void) {
         "libsentry.so", "libsentry-android.so", "libscid_sdk.so", "libg.so"
     };
     char dir[] = "/tmp/titan-cr-provider-XXXXXX";
-    DynLibFunction base = { (char *)"platform_stub", (uintptr_t)0x1234 };
     TitanNativeLoader loader;
     if (!mkdtemp(dir)) return 1;
     for (size_t i = 0; i < sizeof(expected) / sizeof(expected[0]); ++i) {
@@ -70,7 +70,7 @@ int main(void) {
         snprintf(path, sizeof(path), "%s/%s", dir, expected[i]);
         if (write_minimal_elf(path, 0x05000200u) != 0) return 2;
     }
-    if (titan_native_loader_init_clash_royale(&loader, &base, 1, dir) != 0) {
+    if (titan_native_loader_init_clash_royale_platform(&loader, dir) != 0) {
         fprintf(stderr, "constructor-deferred provider loader failed\n");
         return 3;
     }
