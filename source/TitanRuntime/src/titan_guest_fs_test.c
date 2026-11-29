@@ -1,0 +1,65 @@
+#define _GNU_SOURCE
+#include "titan_guest_fs.h"
+#include "titan_platform_imports.h"
+#include <errno.h>
+#include <fcntl.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/stat.h>
+#include <unistd.h>
+
+typedef int (TITAN_GUEST_ABI *GuestOpen)(const char *, int, ...);
+typedef ssize_t (TITAN_GUEST_ABI *GuestRead)(int, void *, size_t);
+typedef ssize_t (TITAN_GUEST_ABI *GuestWrite)(int, const void *, size_t);
+typedef int (TITAN_GUEST_ABI *GuestClose)(int);
+typedef off_t (TITAN_GUEST_ABI *GuestSeek)(int, off_t, int);
+
+int main(void) {
+    char root[]="/tmp/titan-fs-root-XXXXXX";
+    char outside[]="/tmp/titan-fs-out-XXXXXX";
+    if(!mkdtemp(root)||!mkdtemp(outside)) return 1;
+    char path[512], outside_file[512], linkpath[512];
+    snprintf(path,sizeof(path),"%s/data",root);
+    if(mkdir(path,0700)!=0) return 2;
+    snprintf(outside_file,sizeof(outside_file),"%s/secret",outside);
+    int raw=open(outside_file,O_CREAT|O_WRONLY,0600);
+    if(raw<0||write(raw,"secret",6)!=6) return 3;
+    close(raw);
+    snprintf(linkpath,sizeof(linkpath),"%s/escape",root);
+    if(symlink(outside,linkpath)!=0) return 4;
+    if(titan_guest_fs_init(root)!=0) return 5;
+
+    size_t n=0; DynLibFunction *symbols=titan_platform_base_symbols(&n);
+    DynLibFunction guest_entries[128];
+    memcpy(guest_entries,symbols,n*sizeof(*symbols));
+    size_t extra=titan_guest_fs_append_symbols(guest_entries,128,n);
+    if(!extra) return 6;
+    GuestOpen op=NULL; GuestRead rd=NULL; GuestWrite wr=NULL;
+    GuestClose cl=NULL; GuestSeek sk=NULL;
+    for(size_t i=n;i<n+extra;i++){
+        if(!strcmp(guest_entries[i].symbol,"open")) op=(GuestOpen)guest_entries[i].func;
+        if(!strcmp(guest_entries[i].symbol,"read")) rd=(GuestRead)guest_entries[i].func;
+        if(!strcmp(guest_entries[i].symbol,"write")) wr=(GuestWrite)guest_entries[i].func;
+        if(!strcmp(guest_entries[i].symbol,"close")) cl=(GuestClose)guest_entries[i].func;
+        if(!strcmp(guest_entries[i].symbol,"lseek")) sk=(GuestSeek)guest_entries[i].func;
+    }
+    if(!op||!rd||!wr||!cl||!sk) return 7;
+    int fd=op("/data/save.bin",O_CREAT|O_RDWR|O_TRUNC,0600);
+    if(fd<3||titan_guest_fs_virtual_fd_count()!=1) return 8;
+    if(wr(fd,"hello",5)!=5||sk(fd,0,SEEK_SET)!=0) return 9;
+    char buf[8]={0};
+    if(rd(fd,buf,5)!=5||strcmp(buf,"hello")!=0) return 10;
+    if(cl(fd)!=0||cl(fd)==0) return 11;
+    errno=0;
+    if(op("../secret",O_RDONLY)<0||errno!=EACCES) return 12;
+    errno=0;
+    if(op("/escape/secret",O_RDONLY)<0||!(errno==ELOOP||errno==ENOTDIR)) return 13;
+    if(titan_guest_fs_virtual_fd_count()!=0) return 14;
+    titan_guest_fs_shutdown();
+    unlink(outside_file); rmdir(outside); unlink(linkpath);
+    snprintf(path,sizeof(path),"%s/data/save.bin",root); unlink(path);
+    snprintf(path,sizeof(path),"%s/data",root); rmdir(path); rmdir(root);
+    puts("Titan guest filesystem sandbox/virtual-FD test: PASS");
+    return 0;
+}
