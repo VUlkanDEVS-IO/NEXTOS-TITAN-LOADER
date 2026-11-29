@@ -5,6 +5,7 @@
 
 #include <errno.h>
 #include <fcntl.h>
+#include <dirent.h>
 #include <stdarg.h>
 #include <stdatomic.h>
 #include <stdint.h>
@@ -29,6 +30,15 @@
 #define TITAN_GUEST_FD_BASE 3
 #define TITAN_GUEST_FD_CAPACITY 256
 
+#define TITAN_GUEST_DIR_CAPACITY 32
+#define TITAN_GUEST_DIR_TOKEN_BASE ((uintptr_t)0x54490000u)
+
+typedef struct TitanGuestDirSlot {
+    DIR *host_dir;
+    TitanAndroidDirent32 entry;
+} TitanGuestDirSlot;
+
+static TitanGuestDirSlot g_guest_dirs[TITAN_GUEST_DIR_CAPACITY];
 static int g_root_fd = -1;
 static int g_guest_fds[TITAN_GUEST_FD_CAPACITY];
 static atomic_flag g_fd_lock = ATOMIC_FLAG_INIT;
@@ -383,6 +393,98 @@ static int TITAN_GUEST_ABI guest_fstat(int fd, TitanAndroidStat32 *out) {
     return result;
 }
 
+
+static int open_guest_directory(const char *path) {
+    char leaf[PATH_MAX];
+    int parent = -1, fd, saved_errno;
+    if (!path) { errno = EFAULT; return -1; }
+    if (!strcmp(path, "/") || !strcmp(path, ".")) {
+        fd_lock();
+        if (g_root_fd < 0) { fd_unlock(); errno = ENODEV; return -1; }
+        fd = openat(g_root_fd, ".", O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC);
+        fd_unlock();
+        return fd;
+    }
+    if (resolve_parent(path, &parent, leaf) != 0) return -1;
+    fd = openat(parent, leaf, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC);
+    saved_errno = errno;
+    close(parent);
+    errno = saved_errno;
+    return fd;
+}
+
+static void *TITAN_GUEST_ABI guest_opendir(const char *path) {
+    int fd = open_guest_directory(path);
+    DIR *stream;
+    if (fd < 0) return NULL;
+    stream = fdopendir(fd);
+    if (!stream) { int saved = errno; close(fd); errno = saved; return NULL; }
+    fd_lock();
+    for (size_t i = 0; i < TITAN_GUEST_DIR_CAPACITY; ++i) {
+        if (!g_guest_dirs[i].host_dir) {
+            memset(&g_guest_dirs[i].entry, 0, sizeof(g_guest_dirs[i].entry));
+            g_guest_dirs[i].host_dir = stream;
+            fd_unlock();
+            return (void *)(TITAN_GUEST_DIR_TOKEN_BASE | (uintptr_t)(i + 1));
+        }
+    }
+    fd_unlock();
+    closedir(stream);
+    errno = EMFILE;
+    return NULL;
+}
+
+static int guest_dir_index(void *guest_dir) {
+    uintptr_t token = (uintptr_t)guest_dir;
+    uintptr_t low = token & 0xffffu;
+    if ((token & ~(uintptr_t)0xffffu) != TITAN_GUEST_DIR_TOKEN_BASE ||
+        low == 0 || low > TITAN_GUEST_DIR_CAPACITY) return -1;
+    return (int)low - 1;
+}
+
+static TitanAndroidDirent32 *TITAN_GUEST_ABI guest_readdir(void *guest_dir) {
+    int index = guest_dir_index(guest_dir);
+    struct dirent *host_entry;
+    TitanGuestDirSlot *slot;
+    int saved_errno;
+    if (index < 0) { errno = EBADF; return NULL; }
+    fd_lock();
+    slot = &g_guest_dirs[index];
+    if (!slot->host_dir) { fd_unlock(); errno = EBADF; return NULL; }
+    errno = 0;
+    host_entry = readdir(slot->host_dir);
+    saved_errno = errno;
+    if (!host_entry) {
+        fd_unlock();
+        errno = saved_errno;
+        return NULL;
+    }
+    memset(&slot->entry, 0, sizeof(slot->entry));
+    slot->entry.d_ino = (uint64_t)host_entry->d_ino;
+    slot->entry.d_off = (int64_t)host_entry->d_off;
+    slot->entry.d_reclen = (uint16_t)sizeof(slot->entry);
+    slot->entry.d_type = host_entry->d_type;
+    memcpy(slot->entry.d_name, host_entry->d_name,
+           strnlen(host_entry->d_name, sizeof(slot->entry.d_name) - 1));
+    fd_unlock();
+    return &slot->entry;
+}
+
+static int TITAN_GUEST_ABI guest_closedir(void *guest_dir) {
+    int index = guest_dir_index(guest_dir);
+    DIR *stream;
+    int result;
+    if (index < 0) { errno = EBADF; return -1; }
+    fd_lock();
+    if (!g_guest_dirs[index].host_dir) { fd_unlock(); errno = EBADF; return -1; }
+    stream = g_guest_dirs[index].host_dir;
+    g_guest_dirs[index].host_dir = NULL;
+    memset(&g_guest_dirs[index].entry, 0, sizeof(g_guest_dirs[index].entry));
+    result = closedir(stream);
+    fd_unlock();
+    return result;
+}
+
 static int TITAN_GUEST_ABI guest_ftruncate(int fd, off_t length) {
     int result;
     fd_lock();
@@ -511,6 +613,10 @@ size_t titan_guest_fs_append_symbols(DynLibFunction *symbols, size_t capacity,
         { (char *)"ftruncate", (uintptr_t)&guest_ftruncate },
         { (char *)"fdatasync", (uintptr_t)&guest_fdatasync },
         { (char *)"fchmod", (uintptr_t)&guest_fchmod },
+        { (char *)"opendir", (uintptr_t)&guest_opendir },
+        { (char *)"readdir", (uintptr_t)&guest_readdir },
+        { (char *)"readdir64", (uintptr_t)&guest_readdir },
+        { (char *)"closedir", (uintptr_t)&guest_closedir },
         { (char *)"stat", (uintptr_t)&guest_stat },
         { (char *)"stat64", (uintptr_t)&guest_stat },
         { (char *)"lstat", (uintptr_t)&guest_lstat },
