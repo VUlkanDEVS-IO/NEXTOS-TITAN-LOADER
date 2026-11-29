@@ -8,6 +8,7 @@
 #include <limits.h>
 #include <netinet/in.h>
 #include <netdb.h>
+#include <arpa/inet.h>
 #include <poll.h>
 #include <dirent.h>
 #include <stdarg.h>
@@ -379,6 +380,17 @@ static int TITAN_GUEST_ABI guest_getsockname(int fd, struct sockaddr *address,
 static int TITAN_GUEST_ABI guest_getpeername(int fd, struct sockaddr *address,
                                              socklen_t *address_length) {
     return guest_socket_name(fd, address, address_length, 1);
+}
+
+static int TITAN_GUEST_ABI guest_inet_pton(int family, const char *source,
+                                             void *destination) {
+    if (!source || !destination) { errno = EFAULT; return -1; }
+    return inet_pton(family, source, destination);
+}
+static const char *TITAN_GUEST_ABI guest_inet_ntop(int family,
+        const void *source, char *destination, socklen_t destination_length) {
+    if (!source || !destination) { errno = EFAULT; return NULL; }
+    return inet_ntop(family, source, destination, destination_length);
 }
 
 /* Name-service helpers use the host resolver while preserving Bionic's
@@ -1399,6 +1411,8 @@ size_t titan_guest_fs_append_symbols(DynLibFunction *symbols, size_t capacity,
         { (char *)"setsockopt", (uintptr_t)&guest_setsockopt },
         { (char *)"getsockopt", (uintptr_t)&guest_getsockopt },
         { (char *)"shutdown", (uintptr_t)&guest_shutdown },
+        { (char *)"inet_pton", (uintptr_t)&guest_inet_pton },
+        { (char *)"inet_ntop", (uintptr_t)&guest_inet_ntop },
         { (char *)"getaddrinfo", (uintptr_t)&guest_getaddrinfo },
         { (char *)"freeaddrinfo", (uintptr_t)&guest_freeaddrinfo },
         { (char *)"getnameinfo", (uintptr_t)&guest_getnameinfo },
