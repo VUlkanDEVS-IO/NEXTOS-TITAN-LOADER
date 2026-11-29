@@ -220,7 +220,7 @@ static int TITAN_GUEST_ABI guest_android_log_write(int priority,
         case 7: level = "F"; break;
         default: break;
     }
-    return fprintf(stderr, "[Android/%s] %s: %s\\n", level,
+    return fprintf(stderr, "[Android/%s] %s: %s\n", level,
                    tag ? tag : "?", message ? message : "") < 0 ? -1 : 1;
 }
 static int TITAN_GUEST_ABI guest_android_log_print(int priority,
