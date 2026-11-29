@@ -393,7 +393,8 @@
         "pthread_key_delete",
         "pthread_setspecific",
         "pthread_getspecific",
-        "pthread_cond_timedwait"
+        "pthread_cond_timedwait",
+        "pthread_mutex_timedlock"
       ]
     },
     "intentionally_unresolved": [
@@ -431,7 +432,7 @@
       "duplicate_symbols": "rejected",
       "purpose": "Accept only explicitly supplied guest-PCS symbols from future Android Native, EGL and GLES backends; no such backend is bundled yet."
     },
-    "base_symbol_entries": 144,
+    "base_symbol_entries": 145,
     "security_policy": "No direct host filesystem or descriptor forwarding; those imports remain unresolved until sandboxed guest path/FD virtualization exists. No predictable stack canary is exported.",
     "libdl_scope": "Limited: only already-mapped Titan modules and built-in libc/libm/libdl/liblog namespaces; dlsym uses process-global symbol table; dlclose does not unmap.",
     "validation": {
@@ -488,11 +489,11 @@
         "automatic launcher/runtime initialization"
       ],
       "validation": {
-        "host_test": "pass_on_run_182_pending_full_armhf_run",
-        "armhf_qemu_test": "pass",
+        "host_test": "pass previous revision; timed mutex test pending CI",
+        "armhf_qemu_test": "pass previous revision; timed mutex test pending CI",
         "device_test": "not_tested"
       },
-      "timed_wait": "pthread_cond_timedwait uses target ARM32 timespec layout; realtime clock; tested for ETIMEDOUT on host and ARMHF QEMU",
+      "timed_wait": "pthread_cond_timedwait and pthread_mutex_timedlock use target ARM32 timespec layout; realtime clock; timeout tests included",
       "tls_value_lifecycle": "tracked wrappers are freed on value replacement and key deletion; key deletion does not invoke guest destructor; reset requires all guest threads quiesced"
     }
   }
