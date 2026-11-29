@@ -8,6 +8,7 @@
 #include <time.h>
 #include <errno.h>
 #include <sched.h>
+#include <pthread.h>
 
 typedef int (TITAN_GUEST_ABI *MutexFn)(void *);
 typedef int (TITAN_GUEST_ABI *MutexTimedLockFn)(void *,const struct timespec *);
