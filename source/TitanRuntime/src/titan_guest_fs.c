@@ -7,6 +7,7 @@
 #include <fcntl.h>
 #include <limits.h>
 #include <netinet/in.h>
+#include <netdb.h>
 #include <poll.h>
 #include <dirent.h>
 #include <stdarg.h>
@@ -378,6 +379,27 @@ static int TITAN_GUEST_ABI guest_getsockname(int fd, struct sockaddr *address,
 static int TITAN_GUEST_ABI guest_getpeername(int fd, struct sockaddr *address,
                                              socklen_t *address_length) {
     return guest_socket_name(fd, address, address_length, 1);
+}
+
+/* Name-service helpers use the host resolver while preserving Bionic's
+ * addrinfo layout on the 32-bit ARM target. Returned lists must be released
+ * through the matching guest freeaddrinfo export below. */
+static int TITAN_GUEST_ABI guest_getaddrinfo(const char *node,
+        const char *service, const struct addrinfo *hints,
+        struct addrinfo **result) {
+    return getaddrinfo(node, service, hints, result);
+}
+static void TITAN_GUEST_ABI guest_freeaddrinfo(struct addrinfo *result) {
+    freeaddrinfo(result);
+}
+static int TITAN_GUEST_ABI guest_getnameinfo(const struct sockaddr *address,
+        socklen_t address_length, char *host, socklen_t host_length,
+        char *service, socklen_t service_length, int flags) {
+    return getnameinfo(address, address_length, host, host_length,
+                       service, service_length, flags);
+}
+static const char *TITAN_GUEST_ABI guest_gai_strerror(int error_code) {
+    return gai_strerror(error_code);
 }
 
 static int TITAN_GUEST_ABI guest_setsockopt(int fd, int level, int option,
@@ -1377,6 +1399,10 @@ size_t titan_guest_fs_append_symbols(DynLibFunction *symbols, size_t capacity,
         { (char *)"setsockopt", (uintptr_t)&guest_setsockopt },
         { (char *)"getsockopt", (uintptr_t)&guest_getsockopt },
         { (char *)"shutdown", (uintptr_t)&guest_shutdown },
+        { (char *)"getaddrinfo", (uintptr_t)&guest_getaddrinfo },
+        { (char *)"freeaddrinfo", (uintptr_t)&guest_freeaddrinfo },
+        { (char *)"getnameinfo", (uintptr_t)&guest_getnameinfo },
+        { (char *)"gai_strerror", (uintptr_t)&guest_gai_strerror },
         { (char *)"socketpair", (uintptr_t)&guest_socketpair },
         { (char *)"close", (uintptr_t)&guest_close },
         { (char *)"fcntl", (uintptr_t)&guest_fcntl },
