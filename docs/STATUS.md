@@ -1,11 +1,12 @@
 # Estado do projeto
 
-Atualizado em 2026-11-29. Progresso incremental: Build 21/100 aprovada; Build 22/100 em validação.
+Atualizado em 2026-11-29. Progresso incremental: Build 22/100 aprovada; Build 23/100 em validação.
 
 ## Em validação
-- Build 22/100: endurecida a validação de `readv` e `writev`: rejeita `iovcnt` negativo ou acima de `IOV_MAX` (`EINVAL`) e vetor nulo com contagem positiva (`EFAULT`); testes para contagem zero, limites e argumentos inválidos. CI pendente.
+- Build 23/100: adicionada a função `isatty` para descritores padrão e virtuais; teste de descritor de arquivo regular e descritor inválido. CI pendente.
 
 ## Concluído nesta etapa
+- Build 22/100: endurecida a validação de `readv` e `writev`: rejeita `iovcnt` negativo ou acima de `IOV_MAX` (`EINVAL`) e vetor nulo com contagem positiva (`EFAULT`); testes para contagem zero, limites e argumentos inválidos; CI #46318419432, #46318435402 e #46318448614 aprovados.
 - Build 21/100: adicionados `readv` e `writev` para descritores virtuais, preservando a separação entre FDs guest e host; testes de vetores múltiplos, conteúdo e FD inválido; CI #46318156787, #46318160507 e #46318164065 aprovados.
 - Build 20/100: adicionados `link`, `linkat` e `renameat2`; `linkat` aceita somente `AT_FDCWD` e flags zero, mantendo ambos os caminhos dentro do sandbox; `renameat2` aceita somente flags zero e delega à operação sandboxada `renameat`. Testes de hard links, flags, dirfd e traversal; CI #46317913455 e #46317929680 aprovados.
 - Build 19/100: adicionados `mkdirat`, `unlinkat` e `renameat`, limitados a `AT_FDCWD` e caminhos resolvidos dentro do sandbox; `unlinkat` aceita somente flags zero ou `AT_REMOVEDIR`. Capacidade da tabela global de símbolos ampliada de 192 para 256. CI #46317562569 e #46317580119 aprovados.\n- Build 18/100: adicionados `fstatat` e `fstatat64` com ABI `TitanAndroidStat32`; aceita apenas `AT_FDCWD` e flags zero ou `AT_SYMLINK_NOFOLLOW`. Mantém rejeição de symlink final (`ELOOP`) para impedir escape do sandbox; CI #46317170736 aprovado.
