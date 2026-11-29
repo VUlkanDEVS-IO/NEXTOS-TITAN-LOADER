@@ -124,10 +124,18 @@ static void TITAN_GUEST_ABI guest_sincosf(float x, float *s, float *c) {
 static int TITAN_GUEST_ABI guest_android_log_write(int priority,
                                                     const char *tag,
                                                     const char *message) {
-    static const char *const levels[] = {"U","U","D","I","W","E","F"};
-    const char *level = (priority >= 0 && priority < 7) ? levels[priority] : "?";
-    return fprintf(stderr, "[Android/%s] %s: %s\n", level,
-                   tag ? tag : "?", message ? message : "") < 0 ? -1 : 0;
+    const char *level = "?";
+    switch (priority) {
+        case 2: level = "V"; break;
+        case 3: level = "D"; break;
+        case 4: level = "I"; break;
+        case 5: level = "W"; break;
+        case 6: level = "E"; break;
+        case 7: level = "F"; break;
+        default: break;
+    }
+    return fprintf(stderr, "[Android/%s] %s: %s\\n", level,
+                   tag ? tag : "?", message ? message : "") < 0 ? -1 : 1;
 }
 static int TITAN_GUEST_ABI guest_android_log_print(int priority,
                                                     const char *tag,
