@@ -25,6 +25,7 @@
 #include <sys/socket.h>
 #include <sys/eventfd.h>
 #include <sys/epoll.h>
+#include <sys/timerfd.h>
 #include <sys/random.h>
 #include <sys/un.h>
 #include <sys/syscall.h>
@@ -286,6 +287,43 @@ static int TITAN_GUEST_ABI guest_epoll_wait(int epfd,
     result = epoll_wait(host_epfd, events, maxevents, timeout);
     saved_errno = errno;
     close(host_epfd);
+    errno = saved_errno;
+    return result;
+}
+
+static int TITAN_GUEST_ABI guest_timerfd_create(int clock_id, int flags) {
+    int host_fd;
+    if (flags & ~(TFD_CLOEXEC | TFD_NONBLOCK)) { errno = EINVAL; return -1; }
+    host_fd = timerfd_create(clock_id, flags);
+    if (host_fd < 0) return -1;
+    return allocate_guest_fd(host_fd);
+}
+
+static int TITAN_GUEST_ABI guest_timerfd_settime(int fd, int flags,
+        const struct itimerspec *new_value, struct itimerspec *old_value) {
+    int host_fd, result, saved_errno;
+    if (!new_value) { errno = EFAULT; return -1; }
+    if (flags & ~(TFD_TIMER_ABSTIME | TFD_TIMER_CANCEL_ON_SET)) {
+        errno = EINVAL; return -1;
+    }
+    host_fd = duplicate_guest_fd(fd);
+    if (host_fd < 0) return -1;
+    result = timerfd_settime(host_fd, flags, new_value, old_value);
+    saved_errno = errno;
+    close(host_fd);
+    errno = saved_errno;
+    return result;
+}
+
+static int TITAN_GUEST_ABI guest_timerfd_gettime(int fd,
+                                                  struct itimerspec *current) {
+    int host_fd, result, saved_errno;
+    if (!current) { errno = EFAULT; return -1; }
+    host_fd = duplicate_guest_fd(fd);
+    if (host_fd < 0) return -1;
+    result = timerfd_gettime(host_fd, current);
+    saved_errno = errno;
+    close(host_fd);
     errno = saved_errno;
     return result;
 }
@@ -1587,6 +1625,9 @@ size_t titan_guest_fs_append_symbols(DynLibFunction *symbols, size_t capacity,
         { (char *)"epoll_create1", (uintptr_t)&guest_epoll_create1 },
         { (char *)"epoll_ctl", (uintptr_t)&guest_epoll_ctl },
         { (char *)"epoll_wait", (uintptr_t)&guest_epoll_wait },
+        { (char *)"timerfd_create", (uintptr_t)&guest_timerfd_create },
+        { (char *)"timerfd_settime", (uintptr_t)&guest_timerfd_settime },
+        { (char *)"timerfd_gettime", (uintptr_t)&guest_timerfd_gettime },
         { (char *)"eventfd", (uintptr_t)&guest_eventfd },
         { (char *)"eventfd2", (uintptr_t)&guest_eventfd },
         { (char *)"socket", (uintptr_t)&guest_socket },
