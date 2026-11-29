@@ -1,6 +1,6 @@
 # Estado do projeto
 
-Atualizado em 2026-11-29. Progresso incremental: Build 8/100 (CI pendente).
+Atualizado em 2026-11-29. Progresso incremental: Build 9/100 (CI pendente).
 
 ## Concluído nesta etapa
 - Build 1/100: `access()` agora abre o objeto final com `O_PATH|O_NOFOLLOW`, rejeita symlink final e usa `faccessat2(AT_EMPTY_PATH)` para verificar o descritor fixado, evitando seguir um link trocado após a validação. Em kernels sem suporte a essa interface, falha fechado com `EOPNOTSUPP`.
