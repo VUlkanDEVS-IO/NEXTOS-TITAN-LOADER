@@ -514,5 +514,31 @@
         "ci_run": 204
       }
     }
+  },
+  "jni_thread_attachment": {
+    "status": "per_thread_env_attach_getenv_detach_host_and_armhf_qemu_ci_passed_not_device_integrated",
+    "source": "source/TitanRuntime/src/titan_jni_runtime.c",
+    "header": "source/TitanRuntime/include/titan_jni_runtime.h",
+    "test": "source/TitanRuntime/src/titan_jni_runtime_test.c",
+    "behavior": {
+      "environment": "JNIEnv handle is thread-local; each attached native thread receives its own env handle",
+      "attach": "AttachCurrentThread initializes the calling thread's JNIEnv",
+      "get_env": "GetEnv returns JNI_EDETACHED until the calling thread is attached",
+      "detach": "DetachCurrentThread clears only the calling thread's attachment state",
+      "vm_creator": "Thread that initializes the partial VM starts attached"
+    },
+    "limits": [
+      "partial JNI function table only",
+      "no ART/JVM or Java class execution",
+      "no Java object/class loader/activity lifecycle implementation",
+      "not integrated into guest ELF startup or native library execution"
+    ],
+    "validation": {
+      "host_test": "pass",
+      "armhf_qemu_test": "pass",
+      "armhf_cross_compile": "pass",
+      "device_test": "not_tested",
+      "ci_run": 211
+    }
   }
 }
