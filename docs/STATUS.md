@@ -1,6 +1,9 @@
 # Estado do projeto
 
-Atualizado em 2026-11-29. Progresso incremental: Build 20/100 aprovada.
+Atualizado em 2026-11-29. Progresso incremental: Build 20/100 aprovada; Build 21/100 em validação.
+
+## Em validação
+- Build 21/100: adicionados `readv` e `writev` para descritores virtuais, preservando a separação entre FDs guest e host; testes com vetores múltiplos, conteúdo e FD inválido. CI pendente.
 
 ## Concluído nesta etapa
 - Build 20/100: adicionados `link`, `linkat` e `renameat2`; `linkat` aceita somente `AT_FDCWD` e flags zero, mantendo ambos os caminhos dentro do sandbox; `renameat2` aceita somente flags zero e delega à operação sandboxada `renameat`. Testes de hard links, flags, dirfd e traversal; CI #46317913455 e #46317929680 aprovados.
