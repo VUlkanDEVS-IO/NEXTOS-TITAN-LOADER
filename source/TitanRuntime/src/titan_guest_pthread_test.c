@@ -78,7 +78,8 @@ int main(void){
     if(atomic_load(&destructor_count)!=1)return 10;
     if(once_fn(guest_once,once_callback)||once_fn(guest_once,once_callback)||atomic_load(&once_count)!=1)return 11;
     if(key_delete_fn(tls_key))return 12;
-    if(mdestroy_fn(guest_mutex)||cdestroy_fn(guest_cond))return 13;
+    if(mdestroy_fn(guest_mutex))return 17;
+    if(cdestroy_fn(guest_cond))return 18;
     titan_guest_pthread_reset();
     puts("Titan Bionic pthread/TLS guest-PCS test: PASS");
     return 0;
