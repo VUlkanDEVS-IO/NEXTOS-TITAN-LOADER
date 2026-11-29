@@ -59,10 +59,6 @@ GUEST_RET(strtof, float, (const char *s, char **e), (s,e))
 GUEST_RET(strtol, long, (const char *s, char **e, int b), (s,e,b))
 GUEST_RET(strtoll, long long, (const char *s, char **e, int b), (s,e,b))
 GUEST_RET(strtoul, unsigned long, (const char *s, char **e, int b), (s,e,b))
-GUEST_RET(bsearch, void *, (const void *k, const void *b, size_t n, size_t z,
-                            int (*cmp)(const void *, const void *)), (k,b,n,z,cmp))
-GUEST_VOID(qsort, (void *b, size_t n, size_t z,
-                   int (*cmp)(const void *, const void *)), (b,n,z,cmp))
 
 GUEST_RET(read, ssize_t, (int fd, void *b, size_t n), (fd,b,n))
 GUEST_RET(write, ssize_t, (int fd, const void *b, size_t n), (fd,b,n))
@@ -157,7 +153,6 @@ static DynLibFunction k_base_symbols[] = {
     ENTRY(strspn), ENTRY(strstr), ENTRY(wmemchr),
     ENTRY(malloc), ENTRY(calloc), ENTRY(realloc), ENTRY(free), ENTRY(posix_memalign),
     ENTRY(atoi), ENTRY(atof), ENTRY(atoll), ENTRY(strtod), ENTRY(strtof),
-    ENTRY(strtol), ENTRY(strtoll), ENTRY(strtoul), ENTRY(bsearch), ENTRY(qsort),
     ENTRY(read), ENTRY(write), ENTRY(close), ENTRY(access), ENTRY(unlink),
     ENTRY(rename), ENTRY(rmdir), ENTRY(getcwd), ENTRY(time), ENTRY(difftime),
     ENTRY(rand), ENTRY(srand), ENTRY(getpid),
