@@ -5,6 +5,8 @@
 
 #include <errno.h>
 #include <fcntl.h>
+#include <ifaddrs.h>
+#include <net/if.h>
 #include <limits.h>
 #include <netinet/in.h>
 #include <netdb.h>
@@ -380,6 +382,23 @@ static int TITAN_GUEST_ABI guest_getsockname(int fd, struct sockaddr *address,
 static int TITAN_GUEST_ABI guest_getpeername(int fd, struct sockaddr *address,
                                              socklen_t *address_length) {
     return guest_socket_name(fd, address, address_length, 1);
+}
+
+static int TITAN_GUEST_ABI guest_getifaddrs(struct ifaddrs **interfaces) {
+    if (!interfaces) { errno = EFAULT; return -1; }
+    return getifaddrs(interfaces);
+}
+static void TITAN_GUEST_ABI guest_freeifaddrs(struct ifaddrs *interfaces) {
+    if (interfaces) freeifaddrs(interfaces);
+}
+static unsigned int TITAN_GUEST_ABI guest_if_nametoindex(const char *name) {
+    if (!name) { errno = EFAULT; return 0; }
+    return if_nametoindex(name);
+}
+static char *TITAN_GUEST_ABI guest_if_indextoname(unsigned int index,
+                                                   char *name) {
+    if (!name) { errno = EFAULT; return NULL; }
+    return if_indextoname(index, name);
 }
 
 static int TITAN_GUEST_ABI guest_inet_pton(int family, const char *source,
@@ -1411,6 +1430,10 @@ size_t titan_guest_fs_append_symbols(DynLibFunction *symbols, size_t capacity,
         { (char *)"setsockopt", (uintptr_t)&guest_setsockopt },
         { (char *)"getsockopt", (uintptr_t)&guest_getsockopt },
         { (char *)"shutdown", (uintptr_t)&guest_shutdown },
+        { (char *)"getifaddrs", (uintptr_t)&guest_getifaddrs },
+        { (char *)"freeifaddrs", (uintptr_t)&guest_freeifaddrs },
+        { (char *)"if_nametoindex", (uintptr_t)&guest_if_nametoindex },
+        { (char *)"if_indextoname", (uintptr_t)&guest_if_indextoname },
         { (char *)"inet_pton", (uintptr_t)&guest_inet_pton },
         { (char *)"inet_ntop", (uintptr_t)&guest_inet_ntop },
         { (char *)"getaddrinfo", (uintptr_t)&guest_getaddrinfo },
