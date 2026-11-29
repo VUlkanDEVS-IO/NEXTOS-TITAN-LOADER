@@ -1,0 +1,37 @@
+{
+  "schemaVersion": 1,
+  "backend": "SDL2 GameController",
+  "touchInjection": {
+    "state": "not-implemented",
+    "requires": "A verified virtual-touch path supported by the selected Android runtime and the R36S kernel."
+  },
+  "profiles": {
+    "clash-royale": {
+      "style": "tap-and-deploy",
+      "status": "needs-screen-calibration",
+      "actions": {
+        "A": "primary-tap",
+        "B": "cancel-or-back",
+        "DPAD": "select-card-or-menu",
+        "L1": "previous-card",
+        "R1": "next-card",
+        "START": "pause-or-menu"
+      },
+      "coordinates": null
+    },
+    "brawl-stars": {
+      "style": "dual-stick",
+      "status": "needs-screen-calibration",
+      "actions": {
+        "LEFT_STICK": "movement",
+        "RIGHT_STICK": "aim-and-attack",
+        "A": "super",
+        "B": "gadget-or-secondary",
+        "L1": "alternate-action",
+        "R1": "alternate-action",
+        "START": "pause-or-menu"
+      },
+      "coordinates": null
+    }
+  }
+}

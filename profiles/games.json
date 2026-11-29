@@ -1,0 +1,38 @@
+{
+  "schemaVersion": 1,
+  "target": {
+    "device": "R36S",
+    "soc": "RK3326",
+    "os": "NextOS/ArkOS4Clone",
+    "abi": "armhf"
+  },
+  "distribution": "official-online-apk",
+  "securityPolicy": {
+    "modifyApk": false,
+    "bypassAuthentication": false,
+    "bypassAntiCheat": false,
+    "tamperWithGameMemory": false
+  },
+  "games": [
+    {
+      "id": "clash-royale",
+      "name": "Clash Royale",
+      "packageId": "com.supercell.clashroyale",
+      "distribution": "official-online-apk",
+      "runtimeAdapter": null,
+      "launchEnabled": false,
+      "status": "blocked-runtime-missing",
+      "controlsProfile": "clash-royale"
+    },
+    {
+      "id": "brawl-stars",
+      "name": "Brawl Stars",
+      "packageId": "com.supercell.brawlstars",
+      "distribution": "official-online-apk",
+      "runtimeAdapter": null,
+      "launchEnabled": false,
+      "status": "blocked-runtime-missing",
+      "controlsProfile": "brawl-stars"
+    }
+  ]
+}

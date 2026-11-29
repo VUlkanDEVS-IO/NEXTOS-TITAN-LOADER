@@ -1,0 +1,11 @@
+builds/*
+dist/
+*.o
+*.so
+*.dll
+*.exe
+*.log
+
+source/.git/
+source/**/.git/
+source/TitanRuntime/vendor/*.b64

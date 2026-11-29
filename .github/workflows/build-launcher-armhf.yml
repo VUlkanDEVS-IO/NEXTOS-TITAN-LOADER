@@ -1,0 +1,78 @@
+name: Build NEXTOS Titan Loader (R36S ARMHF)
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "launcher/**"
+      - "profiles/**"
+      - "scripts/**"
+      - ".github/workflows/build-launcher-armhf.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  build-armhf:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Cross-compile SDL2 launcher for ARMHF
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p builds
+          docker run --rm -v "$GITHUB_WORKSPACE:/work" -w /work debian:buster-slim bash -euxo pipefail -c '
+            dpkg --add-architecture armhf
+            sed -i "s|deb.debian.org|archive.debian.org|g; s|security.debian.org|archive.debian.org|g" /etc/apt/sources.list
+            apt-get -o Acquire::Check-Valid-Until=false update
+            DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+              gcc-arm-linux-gnueabihf binutils-arm-linux-gnueabihf libc6-dev-armhf-cross \
+              libsdl2-dev:armhf file
+            export PKG_CONFIG_LIBDIR=/usr/lib/arm-linux-gnueabihf/pkgconfig:/usr/share/pkgconfig
+            export PKG_CONFIG_SYSROOT_DIR=/
+            arm-linux-gnueabihf-gcc -std=c11 -O2 -Wall -Wextra -Werror \
+              -march=armv7-a -mfpu=vfpv3-d16 -mfloat-abi=hard \
+              $(pkg-config --cflags sdl2) launcher/main.c launcher/runtime_adapter.c \
+              -o builds/nextos-titan-loader $(pkg-config --libs sdl2)
+            file builds/nextos-titan-loader
+            arm-linux-gnueabihf-readelf -h builds/nextos-titan-loader
+            arm-linux-gnueabihf-readelf -A builds/nextos-titan-loader
+            arm-linux-gnueabihf-readelf --version-info builds/nextos-titan-loader > /tmp/versions.txt
+            max_glibc=$(grep -o "GLIBC_[0-9.]*" /tmp/versions.txt | sort -Vu | tail -n 1 || true)
+            echo "Maximum GLIBC requirement: ${max_glibc:-none}"
+            if [ -n "$max_glibc" ] && [ "$(printf "%s\n" "$max_glibc" GLIBC_2.30 | sort -V | tail -n 1)" != "GLIBC_2.30" ]; then
+              echo "Binary exceeds GLIBC 2.30 baseline"
+              exit 1
+            fi
+          '
+
+      - name: Assemble port package
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p dist/nextos-titan-loader
+          cp builds/nextos-titan-loader dist/nextos-titan-loader/
+          cp README.md dist/nextos-titan-loader/
+          cp profiles/games.json profiles/runtime.json profiles/controls.json dist/nextos-titan-loader/
+          cp docs/STATUS.md docs/OFFICIAL-APK-COMPATIBILITY.md dist/nextos-titan-loader/
+          cp scripts/diagnose-r36s.sh dist/nextos-titan-loader/
+          cat > dist/nextos-titan-loader/launch.sh <<'EOF'
+          #!/bin/sh
+          set -eu
+          HERE="$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)"
+          cd "$HERE"
+          exec ./nextos-titan-loader
+          EOF
+          chmod 755 dist/nextos-titan-loader/launch.sh dist/nextos-titan-loader/diagnose-r36s.sh dist/nextos-titan-loader/nextos-titan-loader
+          printf '%s\n' "Launcher UI only. Official Android game execution is disabled until a compatible Android runtime is available and validated on the R36S." > dist/nextos-titan-loader/STATUS.txt
+          cd dist
+          zip -qr ../nextos-titan-loader-r36s-armhf.zip nextos-titan-loader
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: nextos-titan-loader-r36s-armhf
+          path: nextos-titan-loader-r36s-armhf.zip
+          if-no-files-found: error
+          retention-days: 14
