@@ -203,6 +203,8 @@ static unsigned char guest_worker_attr_storage[64];
 static _Alignas(4096) unsigned char guest_custom_stack[65536];
 static _Alignas(8) uint64_t guest_cxa_guard_main, guest_cxa_guard_abort;
 static atomic_int ready,once_count,destructor_count;
+static atomic_int once_cancel_init_started, once_cancel_retry_count;
+static unsigned char guest_once_cancel[64];
 static atomic_int name_ready,name_release;
 static atomic_int detached_started,detached_release,detached_completed;
 static atomic_int rwlock_writer_acquired, spin_worker_acquired, barrier_worker_passed;
@@ -256,6 +258,22 @@ static void *TITAN_GUEST_ABI tls_live_delete_worker(void *unused) {
     return (void *)(uintptr_t)0x1D;
 }
 static void TITAN_GUEST_ABI once_callback(void){atomic_fetch_add(&once_count,1);}
+static void TITAN_GUEST_ABI once_cancel_initializer(void) {
+    atomic_store(&once_cancel_init_started, 1);
+    for (;;) {
+        testcancel_fn();
+        sched_yield_fn();
+    }
+}
+static void TITAN_GUEST_ABI once_cancel_retry_initializer(void) {
+    atomic_fetch_add(&once_cancel_retry_count, 1);
+}
+static void *TITAN_GUEST_ABI once_cancel_worker(void *unused) {
+    (void)unused;
+    if (once_fn(guest_once_cancel, once_cancel_initializer) != 0)
+        return (void *)(uintptr_t)0xFA;
+    return (void *)(uintptr_t)0xFB;
+}
 static void *TITAN_GUEST_ABI timed_mutex_worker(void *opaque){
     int rc=mtimedlock_fn(guest_mutex,(const struct timespec *)opaque);
     return (void *)(uintptr_t)rc;
@@ -866,6 +884,22 @@ int main(void){
     void *result=NULL;if(join_fn(tid,&result)||result!=(void *)(uintptr_t)0x55)return 9;
     if(atomic_load(&destructor_count)!=1)return 10;
     if(once_fn(guest_once,once_callback)||once_fn(guest_once,once_callback)||atomic_load(&once_count)!=1)return 11;
+
+    /* A canceled pthread_once initializer must reset its control word so a
+     * later caller can run the initializer instead of waiting forever. */
+    atomic_store(&once_cancel_init_started, 0);
+    atomic_store(&once_cancel_retry_count, 0);
+    uint32_t once_cancel_tid = 0;
+    if (create_fn(&once_cancel_tid, NULL, once_cancel_worker, NULL) != 0 ||
+        !once_cancel_tid) return 278;
+    while (!atomic_load(&once_cancel_init_started)) sched_yield();
+    if (cancel_fn(once_cancel_tid) != 0) return 279;
+    void *once_cancel_result = NULL;
+    if (join_fn(once_cancel_tid, &once_cancel_result) != 0 ||
+        once_cancel_result != PTHREAD_CANCELED) return 280;
+    if (once_fn(guest_once_cancel, once_cancel_retry_initializer) != 0 ||
+        atomic_load(&once_cancel_retry_count) != 1) return 281;
+
     if(key_delete_fn(tls_key))return 12;
     if(key_create_fn(&tls_delete_key,tls_destructor))return 20;
     if(setspecific_fn(tls_delete_key,(void *)(uintptr_t)0x1234))return 21;
