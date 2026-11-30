@@ -26,6 +26,11 @@ jobs:
           python3 scripts/audit-native-libs.py --self-test
           python3 scripts/classify-native-imports.py --self-test
           python3 scripts/resolve-native-imports.py --self-test
+      - name: Android host primitives probe self-test
+        run: |
+          set -euo pipefail
+          cc -std=c11 -Wall -Wextra -Werror -O2 -Isource/AndroidHost source/AndroidHost/titan_android_host_probe.c source/AndroidHost/titan_android_host_probe_test.c -o /tmp/titan-android-host-probe-test
+          /tmp/titan-android-host-probe-test
       - name: Host JNI ABI self-test
         run: |
           set -euo pipefail
@@ -58,6 +63,9 @@ jobs:
             export PKG_CONFIG_SYSROOT_DIR=/
             CFLAGS="-std=c11 -O2 -Wall -Wextra -Werror -march=armv7-a -mfpu=vfpv3-d16 -mfloat-abi=hard -fPIC"
             arm-linux-gnueabihf-gcc $CFLAGS $(pkg-config --cflags sdl2) launcher/main.c launcher/runtime_adapter.c -o builds/nextos-titan-loader $(pkg-config --libs sdl2)
+            arm-linux-gnueabihf-gcc $CFLAGS -Isource/AndroidHost source/AndroidHost/titan_android_host_probe.c source/AndroidHost/titan_android_host_probe_main.c -o builds/titan-android-host-probe
+            arm-linux-gnueabihf-gcc $CFLAGS -Isource/AndroidHost source/AndroidHost/titan_android_host_probe.c source/AndroidHost/titan_android_host_probe_test.c -o /tmp/titan-android-host-probe-armhf-test
+            qemu-arm -L /usr/arm-linux-gnueabihf /tmp/titan-android-host-probe-armhf-test
             arm-linux-gnueabihf-gcc $CFLAGS -Isource/TitanRuntime/include -c source/TitanRuntime/src/titan_abi_bridge.c -o /tmp/titan_abi_bridge_host.o
             arm-linux-gnueabihf-gcc $CFLAGS -Isource/TitanRuntime/include -c source/TitanRuntime/src/titan_abi_bridge_test.c -o /tmp/titan_abi_bridge_test_host.o
             arm-linux-gnueabihf-gcc -std=c11 -O2 -Wall -Wextra -Werror -march=armv7-a -mfpu=vfpv3-d16 -mfloat-abi=softfp -ffreestanding -fno-builtin -Isource/TitanRuntime/include -c source/TitanRuntime/src/titan_abi_bridge_guest.c -o /tmp/titan_abi_bridge_guest_softfp.o
@@ -100,6 +108,7 @@ jobs:
           set -euo pipefail
           mkdir -p dist/darklauncher/imports dist/darklauncher/installed
           cp builds/nextos-titan-loader dist/darklauncher/darklauncher
+          cp builds/titan-android-host-probe dist/darklauncher/titan-android-host-probe
           cp DARKLAUNCHER.sh install-game.sh dist/darklauncher/
           cp README.md dist/darklauncher/
           cp profiles/games.json profiles/runtime.json profiles/controls.json dist/darklauncher/
@@ -110,7 +119,7 @@ jobs:
           cp source/TitanRuntime/clash-royale-arm32-modules.json dist/darklauncher/
           cp scripts/diagnose-r36s.sh dist/darklauncher/
           printf '%s\\n' "Put matching .apk, .xapk or .apkm files in imports/. Run DARKLAUNCHER.sh. A green INSTALADO label means extracted/staged on the SD card only; Android runtime is not included." > dist/darklauncher/LEIA-ME-ANTES.txt
-          chmod 755 dist/darklauncher/DARKLAUNCHER.sh dist/darklauncher/install-game.sh dist/darklauncher/diagnose-r36s.sh dist/darklauncher/darklauncher
+          chmod 755 dist/darklauncher/DARKLAUNCHER.sh dist/darklauncher/install-game.sh dist/darklauncher/diagnose-r36s.sh dist/darklauncher/darklauncher dist/darklauncher/titan-android-host-probe
           touch dist/darklauncher/imports/.keep dist/darklauncher/installed/.keep
           cd dist
           zip -qr ../darklauncher-r36s-armhf.zip darklauncher
