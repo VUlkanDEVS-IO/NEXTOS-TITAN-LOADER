@@ -1,9 +1,9 @@
 # Estado do projeto
 
-Atualizado em 2026-11-29. Progresso incremental: Builds 1–84/100 aprovadas em CI; Build 85/100 em validação. A execução no R36S físico continua pendente. As Builds 49–51 passaram na suíte host/JNI, cross-compile ARMHF, testes ARMHF/QEMU e empacotamento DarkLauncher. A execução no R36S físico continua pendente.
+Atualizado em 2026-11-29. Progresso incremental: Builds 1–85/100 aprovadas em CI; Build 86/100 em validação. A execução no R36S físico continua pendente. As Builds 49–51 passaram na suíte host/JNI, cross-compile ARMHF, testes ARMHF/QEMU e empacotamento DarkLauncher. A execução no R36S físico continua pendente.
 
 ## Em validação
-- Build 85/100: `pthread_once` agora restaura o estado não inicializado se a thread que executa o inicializador for cancelada; teste cancela o inicializador em execução, confirma `PTHREAD_CANCELED` e verifica que uma chamada posterior consegue inicializar com sucesso.
+- Build 86/100: teste da semântica de cancelamento de `sem_wait`: cancela uma thread bloqueada na espera, exige `PTHREAD_CANCELED` e verifica que o cancelamento não consome o token do semáforo.
 - Build 77/100: teste de isolamento entre duas listas de destrutores C++ TLS de workers distintos; ambos registram o mesmo callback com objetos diferentes, são executados/encerrados independentemente e cada destrutor deve disparar exatamente uma vez. CI pendente.
 - Build 75/100: ampliados os testes de `__cxa_thread_atexit_impl` para cobrir registro reentrante de outro destrutor durante a execução do primeiro, verificando a ordem LIFO; CI pendente.
 - Build 76/100: adicionados `__cxa_guard_acquire`, `__cxa_guard_release` e `__cxa_guard_abort`, com tabela de guard objects e espera de threads concorrentes; grava o byte de inicialização do ABI e acorda os waiters após release/abort. Testes de inicializador único, waiter concorrente, abort/retry e argumentos nulos. CI pendente.
@@ -29,6 +29,7 @@ Atualizado em 2026-11-29. Progresso incremental: Builds 1–84/100 aprovadas em 
 - Build 24/100: ampliado `fcntl` para aceitar stdin/stdout/stderr diretamente, preservando duplicação para o espaço de FDs virtuais; testes de `F_GETFL`, `F_GETFD` e `F_DUPFD` no stdout. CI #46318867932, #46318887664 e #46318896756 aprovados.
 
 ## Concluído nesta etapa
+- Build 85/100: `pthread_once` restaura o estado não inicializado quando a thread do inicializador é cancelada, acordando waiters para permitir retry; teste confirma `PTHREAD_CANCELED` e inicialização posterior. CI #46331666004 aprovado.
 - Build 84/100: `tls_lookup` rejeita handles TLS com bits superiores fora do formato de 8 bits de slot + 16 bits de geração; testes impedem leitura/escrita com identificadores malformados. CI #46330815194, #46330804420 e #46330792947 aprovados.
 - Build 83/100: validada a reutilização de slot TLS após exclusão; o identificador antigo permanece inválido e não lê nem sobrescreve o valor da nova chave. CI #46330351010 aprovado.
 - Build 82/100: teste de `pthread_key_delete` enquanto outra thread ainda possui um valor associado; a exclusão impede a execução posterior do destrutor quando a thread termina. CI #46328782356 aprovado.
