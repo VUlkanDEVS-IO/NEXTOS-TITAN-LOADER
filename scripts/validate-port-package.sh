@@ -19,7 +19,7 @@ for name in ("games.json", "runtime.json", "controls.json"):
     with (root / name).open(encoding="utf-8") as stream:
         json.load(stream)
 readme = (root / "LEIA-ME-ANTES.txt").read_text(encoding="utf-8").lower()
-if "android runtime is not included" not in readme:
+if "android runtime is not included" not in readme and not ("nao inclui" in readme and "runtime android" in readme):
     raise SystemExit("package must disclose that Android runtime is not included")
 PY
 # Exercise the SD-card staging path with a disposable APK-shaped ZIP fixture.
@@ -43,7 +43,7 @@ if [ -n "$ARCHIVE" ]; then
   unzip -tq "$ARCHIVE" >/dev/null
   listing="$(unzip -Z1 "$ARCHIVE")"
   for f in darklauncher/darklauncher darklauncher/DARKLAUNCHER.sh darklauncher/install-game.sh darklauncher/ARM32-LINKER-PLAN.md darklauncher/LEIA-ME-ANTES.txt; do
-    printf '%s\\n' "$listing" | grep -Fxq "$f" || { echo "ZIP entry missing: $f" >&2; exit 1; }
+    printf '%s\n' "$listing" | grep -Fxq "$f" || { echo "ZIP entry missing: $f" >&2; exit 1; }
   done
   mkdir -p "$tmp/archive"
   unzip -oq "$ARCHIVE" -d "$tmp/archive"

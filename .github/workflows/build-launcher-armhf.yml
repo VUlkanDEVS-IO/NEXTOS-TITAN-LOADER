@@ -152,21 +152,21 @@ jobs:
           cp source/TitanRuntime/clash-royale-arm32-modules.json dist/darklauncher/
           cp scripts/diagnose-r36s.sh dist/darklauncher/
           cat > dist/darklauncher/LEIA-ME-ANTES.txt <<'EOF'
-NEXTOS TITAN LOADER - R36S / ARMHF
+          NEXTOS TITAN LOADER - R36S / ARMHF
 
-Este ZIP instala somente o launcher, o diagnostico e os scripts de preparacao no cartao SD.
+          Este ZIP instala somente o launcher, o diagnostico e os scripts de preparacao no cartao SD.
 
-1. Extraia a pasta darklauncher para o cartao SD.
-2. Coloque o arquivo clash-royale.apk (ou nome contendo clash/royale), brawl-stars.apk (ou nome contendo brawl/stars), XAPK ou APKM em darklauncher/imports/.
-3. Execute sh DARKLAUNCHER.sh a partir da pasta darklauncher.
-4. Na tela Import, selecione o jogo e pressione A para preparar/extrair os arquivos.
+          1. Extraia a pasta darklauncher para o cartao SD.
+          2. Coloque o arquivo clash-royale.apk (ou nome contendo clash/royale), brawl-stars.apk (ou nome contendo brawl/stars), XAPK ou APKM em darklauncher/imports/.
+          3. Execute sh DARKLAUNCHER.sh a partir da pasta darklauncher.
+          4. Na tela Import, selecione o jogo e pressione A para preparar/extrair os arquivos.
 
-PREPARADO significa somente extraido no cartao SD; nao e instalacao Android.
+          PREPARADO significa somente extraido no cartao SD; nao e instalacao Android.
 
-Este pacote NAO inclui ART, Bionic, Android Framework, APK do jogo ou runtime Android. O botao Launch permanece bloqueado.
+          Este pacote NAO inclui ART, Bionic, Android Framework, APK do jogo ou runtime Android. O botao Launch permanece bloqueado.
 
-Requer SDL2 e userspace ARMHF compativeis fornecidos pelo firmware. A compilacao no Actions nao substitui teste no R36S fisico.
-EOF
+          Requer SDL2 e userspace ARMHF compativeis fornecidos pelo firmware. A compilacao no Actions nao substitui teste no R36S fisico.
+          EOF
           chmod 755 dist/darklauncher/DARKLAUNCHER.sh dist/darklauncher/install-game.sh dist/darklauncher/diagnose-r36s.sh dist/darklauncher/darklauncher dist/darklauncher/titan-android-host-probe
           touch dist/darklauncher/imports/.keep dist/darklauncher/installed/.keep
           cd dist
