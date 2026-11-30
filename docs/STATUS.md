@@ -1,12 +1,12 @@
 # Estado do projeto
 
-Atualizado em 2026-11-30. A Build 683 do GitHub Actions foi concluída com sucesso. O pacote SD-card passou pela compilação ARMHF, suíte de testes, geração das quatro capturas, montagem do ZIP, validação do instalador em fixture descartável e verificação da integridade/estrutura do ZIP final.
+Atualizado em 2026-11-30. A Build 684 do GitHub Actions foi concluída com sucesso. O pacote SD-card passou pela compilação ARMHF, suíte de testes, geração das quatro capturas, montagem do ZIP, validação do instalador em fixture descartável e verificação da integridade/estrutura do ZIP final.
 
 ## Estado real do pacote
 
-- Artefato: darklauncher-r36s-armhf.zip (Actions run 46537473508).
+- Artefato: darklauncher-r36s-armhf.zip (Actions run 46537727491).
 - Conteúdo: launcher SDL2 ARMHF, probe Android-host, scripts de importação/diagnóstico, perfis e documentação.
-- Testado em CI: ELF ARMHF, compilação cruzada, testes host e ARMHF/QEMU selecionados, geração de screenshots e staging de APK fictício, integridade do ZIP e presença dos arquivos obrigatórios no arquivo final. A Build 683 também atualizou a navegação do seletor e o plano de linker com o inventário do APK 160402017.
+- Testado em CI: ELF ARMHF, compilação cruzada, testes host e ARMHF/QEMU selecionados, geração de screenshots e staging de fixtures APK, XAPK e APKM, integridade do ZIP e presença dos arquivos obrigatórios no arquivo final. A Build 683 atualizou a navegação do seletor e o plano de linker com o inventário do APK 160402017. A Build 684 acrescentou e aprovou fixtures de staging para APK, XAPK e APKM, incluindo extração e validação de APK interno, além do teste de integridade do ZIP.
 - Ainda não testado no R36S físico: boot pelo firmware, presença/versão de SDL2, controles reais, áudio, rede, EGL/GLES ou memória disponível.
 - Limite funcional: o launcher não executa o Clash Royale. O adaptador de runtime continua bloqueando o launch porque ART, Bionic e Android Framework não estão implementados como um guest Android funcional.
 - O estado exibido pela interface é PREPARADO: significa somente que o arquivo foi extraído/preparado no cartão SD; não significa instalação Android.
