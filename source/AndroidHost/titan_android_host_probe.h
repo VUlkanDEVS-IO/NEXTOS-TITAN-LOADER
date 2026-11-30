@@ -72,6 +72,12 @@ typedef struct TitanAndroidHostReport {
  * kernel_config is an optional plain-text kernel .config path. It is not
  * required; absent config values remain -1 (unknown), never guessed.
  */
+/* Validate framebuffer geometry before treating ioctl metadata as usable. */
+int titan_android_framebuffer_metadata_valid(uint32_t width, uint32_t height,
+                                              uint32_t bits_per_pixel,
+                                              uint64_t line_length,
+                                              uint64_t memory_bytes);
+
 int titan_android_host_probe(const char *root, const char *kernel_config,
                              TitanAndroidHostReport *out);
 
