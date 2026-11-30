@@ -31,7 +31,8 @@ static int make_fixture(const char *path,int malformed){
 }
 int main(void){
     char path[]="/tmp/titan-reloc-XXXXXX";int fd=mkstemp(path);TitanElfRelocationSummary s;
-    if(fd<0)return 1;close(fd);
+    if(fd<0)return 1;
+    close(fd);
     if(make_fixture(path,0)||titan_elf_inspect_relocations(path,&s)||s.rel_count!=2||
        s.plt_rel_count!=1||s.type_count!=2)return 2;
     if(make_fixture(path,1)||titan_elf_inspect_relocations(path,&s)!=-1||s.type_count)return 3;
