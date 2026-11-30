@@ -1,0 +1,223 @@
+#define _GNU_SOURCE
+#include "titan_android_host_probe.h"
+
+#include <errno.h>
+#include <fcntl.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/stat.h>
+#include <sys/utsname.h>
+#include <sys/syscall.h>
+#include <unistd.h>
+#if defined(__linux__)
+#include <linux/memfd.h>
+#endif
+
+#ifndef MFD_CLOEXEC
+#define MFD_CLOEXEC 0x0001U
+#endif
+
+static int make_path(char *out, size_t capacity, const char *root,
+                     const char *relative) {
+    int n;
+    if (!out || !capacity || !relative || relative[0] == '/') return -1;
+    if (!root || !root[0]) root = "/";
+    if (strcmp(root, "/") == 0)
+        n = snprintf(out, capacity, "/%s", relative);
+    else
+        n = snprintf(out, capacity, "%s/%s", root, relative);
+    return n < 0 || (size_t)n >= capacity ? -1 : 0;
+}
+
+static int path_exists(const char *root, const char *relative) {
+    char path[1024];
+    struct stat st;
+    return make_path(path, sizeof(path), root, relative) == 0 &&
+           stat(path, &st) == 0;
+}
+
+static int path_rw(const char *root, const char *relative) {
+    char path[1024];
+    return make_path(path, sizeof(path), root, relative) == 0 &&
+           access(path, R_OK | W_OK) == 0;
+}
+
+static void read_meminfo(const char *root, TitanAndroidHostReport *out) {
+    char path[1024], line[256], key[64], unit[32];
+    unsigned long long value;
+    FILE *fp;
+    if (make_path(path, sizeof(path), root, "proc/meminfo") != 0) return;
+    fp = fopen(path, "r");
+    if (!fp) return;
+    while (fgets(line, sizeof(line), fp)) {
+        key[0] = unit[0] = '\0';
+        value = 0;
+        if (sscanf(line, "%63[^:]: %llu %31s", key, &value, unit) < 2)
+            continue;
+        if (strcmp(key, "MemTotal") == 0)
+            out->mem_total_kib = (uint64_t)value;
+        else if (strcmp(key, "MemAvailable") == 0)
+            out->mem_available_kib = (uint64_t)value;
+        else if (strcmp(key, "SwapTotal") == 0)
+            out->swap_total_kib = (uint64_t)value;
+    }
+    fclose(fp);
+}
+
+static int config_value(const char *path, const char *name) {
+    char line[512], unset[160];
+    FILE *fp;
+    size_t n;
+    int result = -1;
+    if (!path || !path[0] || !name || !name[0]) return -1;
+    fp = fopen(path, "r");
+    if (!fp) return -1;
+    n = strlen(name);
+    if (snprintf(unset, sizeof(unset), "# %s is not set", name) >=
+        (int)sizeof(unset)) {
+        fclose(fp);
+        return -1;
+    }
+    while (fgets(line, sizeof(line), fp)) {
+        if (strncmp(line, name, n) == 0 && line[n] == '=') {
+            result = (line[n + 1] == 'y' || line[n + 1] == 'm') ? 1 : 0;
+            break;
+        }
+        if (strncmp(line, unset, strlen(unset)) == 0) {
+            result = 0;
+            break;
+        }
+    }
+    fclose(fp);
+    return result;
+}
+
+static void probe_namespaces(const char *root, TitanAndroidHostReport *out) {
+    static const struct {
+        const char *path;
+        uint32_t bit;
+    } entries[] = {
+        {"proc/self/ns/mnt", TITAN_ANDROID_NS_MOUNT},
+        {"proc/self/ns/pid", TITAN_ANDROID_NS_PID},
+        {"proc/self/ns/net", TITAN_ANDROID_NS_NET},
+        {"proc/self/ns/ipc", TITAN_ANDROID_NS_IPC},
+        {"proc/self/ns/uts", TITAN_ANDROID_NS_UTS},
+        {"proc/self/ns/user", TITAN_ANDROID_NS_USER}
+    };
+    size_t i;
+    for (i = 0; i < sizeof(entries) / sizeof(entries[0]); ++i)
+        if (path_exists(root, entries[i].path))
+            out->namespaces |= entries[i].bit;
+}
+
+static void probe_devices(const char *root, TitanAndroidHostReport *out) {
+    static const struct {
+        const char *path;
+        uint32_t bit;
+    } binder[] = {
+        {"dev/binder", TITAN_ANDROID_BINDER},
+        {"dev/binderfs/binder", TITAN_ANDROID_BINDER},
+        {"dev/hwbinder", TITAN_ANDROID_HWBINDER},
+        {"dev/binderfs/hwbinder", TITAN_ANDROID_HWBINDER},
+        {"dev/vndbinder", TITAN_ANDROID_VNDBINDER},
+        {"dev/binderfs/vndbinder", TITAN_ANDROID_VNDBINDER}
+    };
+    static const struct {
+        const char *path;
+        uint32_t bit;
+    } gpu[] = {
+        {"dev/mali0", TITAN_ANDROID_GPU_MALI},
+        {"dev/mali", TITAN_ANDROID_GPU_MALI},
+        {"dev/dri/card0", TITAN_ANDROID_GPU_DRM_CARD},
+        {"dev/dri/renderD128", TITAN_ANDROID_GPU_DRM_RENDER},
+        {"dev/fb0", TITAN_ANDROID_GPU_FBDEV}
+    };
+    size_t i;
+    for (i = 0; i < sizeof(binder) / sizeof(binder[0]); ++i) {
+        if (path_exists(root, binder[i].path)) {
+            out->binder_devices |= binder[i].bit;
+            if (path_rw(root, binder[i].path))
+                out->binder_rw_devices |= binder[i].bit;
+        }
+    }
+    if (path_exists(root, "dev/ashmem"))
+        out->memory_devices |= TITAN_ANDROID_ASHMEM;
+    if (path_exists(root, "dev/mali0") || path_exists(root, "dev/mali"))
+        out->gpu_devices |= TITAN_ANDROID_GPU_MALI;
+    for (i = 0; i < sizeof(gpu) / sizeof(gpu[0]); ++i)
+        if (path_exists(root, gpu[i].path))
+            out->gpu_devices |= gpu[i].bit;
+}
+
+static int probe_memfd(void) {
+#if defined(__NR_memfd_create)
+    int fd = (int)syscall(__NR_memfd_create, "titan-android-probe",
+                          (unsigned int)MFD_CLOEXEC);
+    if (fd >= 0) {
+        close(fd);
+        return 1;
+    }
+#endif
+    return 0;
+}
+
+static int probe_cgroup_memory(const char *root) {
+    char path[1024], line[256];
+    FILE *fp;
+    if (path_exists(root, "sys/fs/cgroup/memory") ||
+        path_exists(root, "sys/fs/cgroup/memory.max"))
+        return 1;
+    if (make_path(path, sizeof(path), root,
+                  "sys/fs/cgroup/cgroup.controllers") != 0)
+        return 0;
+    fp = fopen(path, "r");
+    if (!fp) return 0;
+    while (fgets(line, sizeof(line), fp)) {
+        if (strstr(line, "memory")) {
+            fclose(fp);
+            return 1;
+        }
+    }
+    fclose(fp);
+    return 0;
+}
+
+int titan_android_host_probe(const char *root, const char *kernel_config,
+                             TitanAndroidHostReport *out) {
+    struct utsname u;
+    if (!out) return -1;
+    memset(out, 0, sizeof(*out));
+    out->binder_ipc_config = -1;
+    out->binderfs_config = -1;
+    out->ashmem_config = -1;
+    if (uname(&u) == 0) {
+        snprintf(out->machine, sizeof(out->machine), "%s", u.machine);
+        snprintf(out->kernel_release, sizeof(out->kernel_release), "%s",
+                 u.release);
+    }
+    read_meminfo(root, out);
+    probe_devices(root, out);
+    probe_namespaces(root, out);
+    out->memory_devices |= probe_memfd() ? TITAN_ANDROID_MEMFD : 0u;
+    out->cgroup_memory = probe_cgroup_memory(root);
+    out->binder_ipc_config =
+        config_value(kernel_config, "CONFIG_ANDROID_BINDER_IPC");
+    out->binderfs_config =
+        config_value(kernel_config, "CONFIG_ANDROID_BINDERFS");
+    out->ashmem_config = config_value(kernel_config, "CONFIG_ASHMEM");
+
+    /*
+     * This is only a host-primitives gate. It deliberately does not mean
+     * ART, Zygote, system_server, graphics, or an APK can boot.
+     */
+    out->kernel_host_candidate =
+        ((out->binder_devices & TITAN_ANDROID_BINDER) != 0u) &&
+        ((out->memory_devices &
+          (TITAN_ANDROID_ASHMEM | TITAN_ANDROID_MEMFD)) != 0u) &&
+        ((out->namespaces &
+          (TITAN_ANDROID_NS_MOUNT | TITAN_ANDROID_NS_PID)) ==
+         (TITAN_ANDROID_NS_MOUNT | TITAN_ANDROID_NS_PID)) &&
+        out->mem_total_kib != 0u;
+    return 0;
+}
