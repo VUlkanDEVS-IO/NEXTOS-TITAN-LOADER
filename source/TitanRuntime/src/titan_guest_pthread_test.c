@@ -909,6 +909,24 @@ int main(void){
     if (atomic_load(&destructor_count) != destructor_count_before_delete)
         return 270;
 
+    /* Reusing a deleted TLS slot must advance its generation: an old guest
+     * key handle must not read or overwrite the new key occupying that slot. */
+    uint32_t stale_tls_key = tls_live_delete_key;
+    uint32_t reused_tls_key = 0;
+    if (key_create_fn(&reused_tls_key, tls_destructor) != 0)
+        return 271;
+    if ((stale_tls_key & 0xffu) != (reused_tls_key & 0xffu))
+        return 272;
+    if (setspecific_fn(reused_tls_key, (void *)(uintptr_t)0x5678) != 0 ||
+        getspecific_fn(reused_tls_key) != (void *)(uintptr_t)0x5678)
+        return 273;
+    if (getspecific_fn(stale_tls_key) != NULL ||
+        setspecific_fn(stale_tls_key, (void *)(uintptr_t)0x9999) != EINVAL)
+        return 274;
+    if (getspecific_fn(reused_tls_key) != (void *)(uintptr_t)0x5678)
+        return 275;
+    if (key_delete_fn(reused_tls_key) != 0) return 276;
+
     unsigned char guest_attr_storage[64] = {0};
     if (attr_init_fn(guest_attr_storage) != 0) return 38;
     if (attr_init_fn(guest_attr_storage) != EBUSY) return 39;
