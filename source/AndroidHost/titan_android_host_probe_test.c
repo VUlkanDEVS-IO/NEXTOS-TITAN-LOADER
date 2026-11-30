@@ -41,6 +41,22 @@ int main(void) {
     TitanAndroidHostReport report;
     assert(root != NULL);
 
+    /* Framebuffer metadata must describe a complete, addressable image. */
+    assert(titan_android_framebuffer_metadata_valid(640u, 480u, 32u,
+                                                     2560u, 1228800u));
+    assert(titan_android_framebuffer_metadata_valid(801u, 600u, 16u,
+                                                     1602u, 961200u));
+    assert(!titan_android_framebuffer_metadata_valid(640u, 480u, 32u,
+                                                      2559u, 1228800u));
+    assert(!titan_android_framebuffer_metadata_valid(640u, 480u, 32u,
+                                                      2560u, 1228799u));
+    assert(!titan_android_framebuffer_metadata_valid(0u, 480u, 32u,
+                                                      2560u, 1228800u));
+    assert(!titan_android_framebuffer_metadata_valid(640u, 480u, 65u,
+                                                      5200u, 2496000u));
+    assert(!titan_android_framebuffer_metadata_valid(1u, 2u, 8u,
+                                                      UINT64_MAX, UINT64_MAX));
+
     make_dirs(root, "proc/self/ns");
     make_dirs(root, "dev/binderfs");
     make_dirs(root, "dev/dri");
