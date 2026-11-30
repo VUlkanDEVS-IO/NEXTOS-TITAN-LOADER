@@ -1,8 +1,9 @@
 # Estado do projeto
 
-Atualizado em 2026-11-29. Progresso incremental: Builds 1–71/100 aprovadas; Builds 72–75/100 em validação. As Builds 49–51 passaram na suíte host/JNI, cross-compile ARMHF, testes ARMHF/QEMU e empacotamento DarkLauncher. A execução no R36S físico continua pendente.
+Atualizado em 2026-11-29. Progresso incremental: Builds 1–71/100 aprovadas; Builds 72–76/100 em validação. As Builds 49–51 passaram na suíte host/JNI, cross-compile ARMHF, testes ARMHF/QEMU e empacotamento DarkLauncher. A execução no R36S físico continua pendente.
 
 ## Em validação
+- Build 76/100: teste de isolamento dos destrutores C++ TLS por thread; registra um destrutor na thread principal, verifica que a limpeza de workers não o executa e confirma execução única no reset da thread principal. CI pendente.
 - Build 75/100: ampliados os testes de `__cxa_thread_atexit_impl` para cobrir registro reentrante de outro destrutor durante a execução do primeiro, verificando a ordem LIFO; CI pendente.
 - Build 74/100: adicionados `__cxa_thread_atexit_impl` e alias `__cxa_thread_atexit`; destructors C++ são registrados por thread e executados em ordem LIFO no encerramento normal ou cancelamento. Os handles DSO são retidos no registro; descarregamento dinâmico de DSO com destructors pendentes continua fora do escopo. Testes de LIFO, thread normal, cancelamento e callback nulo. CI pendente.
 
