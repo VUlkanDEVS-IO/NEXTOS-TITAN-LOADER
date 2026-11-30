@@ -47,6 +47,11 @@ typedef struct TitanAndroidHostReport {
     uint32_t gpu_rw_devices; /* Nodes for which this process has R/W access. */
     uint32_t gpu_ioctl_devices; /* DRM version or valid framebuffer ioctl response. */
     uint32_t gpu_drm_capabilities; /* Nonzero DRM_GET_CAP responses; not GLES/Vulkan proof. */
+    uint32_t framebuffer_width;
+    uint32_t framebuffer_height;
+    uint32_t framebuffer_bits_per_pixel;
+    uint64_t framebuffer_line_length;
+    uint64_t framebuffer_memory_bytes;
     char drm_driver_name[64]; /* Sanitized name returned by DRM_IOCTL_VERSION. */
     int drm_driver_version_major;
     int drm_driver_version_minor;
