@@ -216,8 +216,9 @@ static atomic_int cxa_reentrant_outer_order, cxa_reentrant_inner_order;
 static atomic_int cxa_main_dtor_count;
 static atomic_int cxa_worker7_dtor_count, cxa_worker8_dtor_count;
 static atomic_int cxa_cancel_reentrant_outer_order, cxa_cancel_reentrant_inner_order;
-static uint32_t tls_key, tls_delete_key, tls_iteration_key;
+static uint32_t tls_key, tls_delete_key, tls_iteration_key, tls_live_delete_key;
 static atomic_int tls_iteration_dtor_count, tls_iteration_dtor_error;
+static atomic_int tls_live_delete_ready, tls_live_delete_release;
 static atomic_int pthread_exit_tls_dtor_count;
 static void TITAN_GUEST_ABI pthread_exit_test_destructor(void *opaque) {
     if (opaque == (void *)(uintptr_t)0xF1)
@@ -244,6 +245,15 @@ static void *TITAN_GUEST_ABI tls_iteration_worker(void *unused) {
     if (setspecific_fn(tls_iteration_key, (void *)(uintptr_t)0x1A7E) != 0)
         return (void *)(uintptr_t)1;
     return (void *)(uintptr_t)0x1A7E;
+}
+static void *TITAN_GUEST_ABI tls_live_delete_worker(void *unused) {
+    (void)unused;
+    if (setspecific_fn(tls_live_delete_key,
+            (void *)(uintptr_t)0x1234) != 0)
+        return (void *)(uintptr_t)1;
+    atomic_store(&tls_live_delete_ready, 1);
+    while (!atomic_load(&tls_live_delete_release)) sched_yield();
+    return (void *)(uintptr_t)0x1D;
 }
 static void TITAN_GUEST_ABI once_callback(void){atomic_fetch_add(&once_count,1);}
 static void *TITAN_GUEST_ABI timed_mutex_worker(void *opaque){
@@ -877,6 +887,27 @@ int main(void){
     if (atomic_load(&tls_iteration_dtor_count) != 2 ||
         atomic_load(&tls_iteration_dtor_error) != 0) return 264;
     if (key_delete_fn(tls_iteration_key) != 0) return 265;
+
+    /* Deleting a key while another thread owns a value must suppress its
+     * destructor when that thread subsequently exits. */
+    atomic_store(&tls_live_delete_ready, 0);
+    atomic_store(&tls_live_delete_release, 0);
+    int destructor_count_before_delete = atomic_load(&destructor_count);
+    if (key_create_fn(&tls_live_delete_key, tls_destructor) != 0)
+        return 266;
+    uint32_t tls_live_delete_tid = 0;
+    if (create_fn(&tls_live_delete_tid, NULL,
+            tls_live_delete_worker, NULL) != 0 || !tls_live_delete_tid)
+        return 267;
+    while (!atomic_load(&tls_live_delete_ready)) sched_yield();
+    if (key_delete_fn(tls_live_delete_key) != 0) return 268;
+    atomic_store(&tls_live_delete_release, 1);
+    void *tls_live_delete_result = NULL;
+    if (join_fn(tls_live_delete_tid, &tls_live_delete_result) != 0 ||
+        tls_live_delete_result != (void *)(uintptr_t)0x1D)
+        return 269;
+    if (atomic_load(&destructor_count) != destructor_count_before_delete)
+        return 270;
 
     unsigned char guest_attr_storage[64] = {0};
     if (attr_init_fn(guest_attr_storage) != 0) return 38;
