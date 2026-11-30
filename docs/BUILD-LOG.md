@@ -1,3 +1,10 @@
+## Build 98/100 — DRM: consultar capacidades reportadas pelo driver
+
+- Após o handshake `DRM_IOCTL_VERSION`, o probe consulta `DRM_IOCTL_GET_CAP` para dumb buffers, PRIME, syncobj e syncobj timeline.
+- O novo campo `gpu_drm_capabilities` só marca capacidades cujo ioctl retorna sucesso e valor não zero; nós genéricos como /dev/null continuam sem passar.
+- O relatório JSON expõe a máscara de capacidades. Isso caracteriza recursos DRM anunciados pelo driver, não prova EGL/GLES, Vulkan, renderização 3D nem compatibilidade Android.
+- Teste host e cross-compile ARMHF/QEMU pendentes; R36S físico não testado.
+
 ## Build 97/100 — GPU: permissões R/W por nó gráfico
 
 - O relatório acrescenta gpu_rw_devices, separado de gpu_devices: só marca bits para dispositivos de caractere aos quais o processo consegue acesso simultâneo de leitura e escrita.
