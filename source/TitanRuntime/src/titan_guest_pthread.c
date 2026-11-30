@@ -925,6 +925,28 @@ static int TITAN_GUEST_ABI guest_pthread_attr_getinheritsched(const void *object
     return result;
 }
 
+static int TITAN_GUEST_ABI guest_pthread_attr_setscope(void *object,
+        int scope) {
+    if (!object) return EINVAL;
+    if (scope == PTHREAD_SCOPE_PROCESS) return ENOTSUP;
+    if (scope != PTHREAD_SCOPE_SYSTEM) return EINVAL;
+    registry_lock();
+    AttrEntry *entry = attr_entry(object, 0);
+    int result = entry ? pthread_attr_setscope(&entry->host, scope) : EINVAL;
+    registry_unlock();
+    return result;
+}
+
+static int TITAN_GUEST_ABI guest_pthread_attr_getscope(const void *object,
+        int *scope) {
+    if (!object || !scope) return EINVAL;
+    registry_lock();
+    AttrEntry *entry = attr_entry(object, 0);
+    int result = entry ? pthread_attr_getscope(&entry->host, scope) : EINVAL;
+    registry_unlock();
+    return result;
+}
+
 static void host_thread_cleanup(void *opaque) {
     StartContext *ctx = (StartContext *)opaque;
     uint32_t id = ctx->id;
@@ -1467,6 +1489,8 @@ static DynLibFunction g_symbols[] = {
     PENTRY("pthread_attr_getschedparam",guest_pthread_attr_getschedparam),
     PENTRY("pthread_attr_setinheritsched",guest_pthread_attr_setinheritsched),
     PENTRY("pthread_attr_getinheritsched",guest_pthread_attr_getinheritsched),
+    PENTRY("pthread_attr_setscope",guest_pthread_attr_setscope),
+    PENTRY("pthread_attr_getscope",guest_pthread_attr_getscope),
     PENTRY("pthread_setname_np",guest_pthread_setname_np),
     PENTRY("pthread_getname_np",guest_pthread_getname_np),
     PENTRY("pthread_getschedparam",guest_pthread_getschedparam),

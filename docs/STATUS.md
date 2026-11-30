@@ -1,9 +1,9 @@
 # Estado do projeto
 
-Atualizado em 2026-11-29. Progresso incremental: Builds 1–70/100 aprovadas; Build 71/100 em validação. As Builds 49–51 passaram na suíte host/JNI, cross-compile ARMHF, testes ARMHF/QEMU e empacotamento DarkLauncher. A execução no R36S físico continua pendente.
+Atualizado em 2026-11-29. Progresso incremental: Builds 1–71/100 aprovadas; Build 72/100 em validação. As Builds 49–51 passaram na suíte host/JNI, cross-compile ARMHF, testes ARMHF/QEMU e empacotamento DarkLauncher. A execução no R36S físico continua pendente.
 
 ## Em validação
-- Build 71/100: adicionado `pthread_kill` com tradução do ID guest para a thread host; testes de `sig=0` para thread atual, ID inexistente e número de sinal inválido. CI pendente.
+- Build 72/100: adicionados `pthread_attr_setscope` e `pthread_attr_getscope`; `PTHREAD_SCOPE_SYSTEM` é aceito e `PTHREAD_SCOPE_PROCESS` retorna `ENOTSUP`, pois o runtime não implementa escalonamento por processo guest. Testes de default, get/set, scope não suportado e parâmetros inválidos. CI pendente.
 
 
 
@@ -25,6 +25,7 @@ Atualizado em 2026-11-29. Progresso incremental: Builds 1–70/100 aprovadas; Bu
 - Build 24/100: ampliado `fcntl` para aceitar stdin/stdout/stderr diretamente, preservando duplicação para o espaço de FDs virtuais; testes de `F_GETFL`, `F_GETFD` e `F_DUPFD` no stdout. CI #46318867932, #46318887664 e #46318896756 aprovados.
 
 ## Concluído nesta etapa
+- Build 71/100: adicionado `pthread_kill` com tradução do ID guest para a thread host; testes de `sig=0` para thread atual, ID inexistente e sinal inválido; correção de declaração com `<signal.h>`; CI #46326112046 aprovado.
 - Build 70/100: adicionados `pthread_rwlockattr_init/destroy`, `pthread_rwlockattr_getpshared/setpshared`; `pthread_rwlock_init` aceita atributos guest traduzidos e rejeita `PTHREAD_PROCESS_SHARED`; testes de defaults, atributos inválidos e ciclo de vida; CI #46325886478 aprovado.
 - Build 69/100: adicionado `pthread_getcpuclockid`; IDs guest traduzidos para threads host e clock ID consumido com `clock_gettime`; testes de thread atual, clock válido, ID inexistente e ponteiro nulo; CI #46325721750 aprovado.
 - Build 68/100: adicionados `pthread_attr_getstack` e `pthread_attr_setstack`; consulta stack da thread principal via `pthread_getattr_np`, configura stack externa alinhada e valida endereço/tamanho e entradas inválidas; CI #46325583886 aprovado.
