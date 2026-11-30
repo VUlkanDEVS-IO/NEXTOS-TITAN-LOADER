@@ -1,8 +1,9 @@
 # Estado do projeto
 
-Atualizado em 2026-11-29. Progresso incremental: Builds 1–74/100 aprovadas; Builds 75–76/100 em validação. As Builds 49–51 passaram na suíte host/JNI, cross-compile ARMHF, testes ARMHF/QEMU e empacotamento DarkLauncher. A execução no R36S físico continua pendente.
+Atualizado em 2026-11-29. Progresso incremental: Builds 1–74/100 aprovadas; Builds 75–77/100 em validação. As Builds 49–51 passaram na suíte host/JNI, cross-compile ARMHF, testes ARMHF/QEMU e empacotamento DarkLauncher. A execução no R36S físico continua pendente.
 
 ## Em validação
+- Build 77/100: teste de isolamento entre duas listas de destrutores C++ TLS de workers distintos; ambos registram o mesmo callback com objetos diferentes, são executados/encerrados independentemente e cada destrutor deve disparar exatamente uma vez. CI pendente.
 - Build 75/100: ampliados os testes de `__cxa_thread_atexit_impl` para cobrir registro reentrante de outro destrutor durante a execução do primeiro, verificando a ordem LIFO; CI pendente.
 - Build 76/100: adicionados `__cxa_guard_acquire`, `__cxa_guard_release` e `__cxa_guard_abort`, com tabela de guard objects e espera de threads concorrentes; grava o byte de inicialização do ABI e acorda os waiters após release/abort. Testes de inicializador único, waiter concorrente, abort/retry e argumentos nulos. CI pendente.
 - Build 74/100: adicionados `__cxa_thread_atexit_impl` e alias `__cxa_thread_atexit`; destructors C++ são registrados por thread e executados em ordem LIFO no encerramento normal ou cancelamento. Os handles DSO são retidos no registro; descarregamento dinâmico de DSO com destructors pendentes continua fora do escopo. Testes de LIFO, thread normal, cancelamento e callback nulo. CI pendente.
