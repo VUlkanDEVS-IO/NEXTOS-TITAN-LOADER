@@ -42,6 +42,11 @@ int main(int argc, char **argv) {
     printf("  \"gpu_rw_devices_mask\":%u,\n", r.gpu_rw_devices);
     printf("  \"gpu_ioctl_devices_mask\":%u,\n", r.gpu_ioctl_devices);
     printf("  \"gpu_drm_capabilities_mask\":%u,\n", r.gpu_drm_capabilities);
+    printf("  \"framebuffer_width\":%u,\n", r.framebuffer_width);
+    printf("  \"framebuffer_height\":%u,\n", r.framebuffer_height);
+    printf("  \"framebuffer_bits_per_pixel\":%u,\n", r.framebuffer_bits_per_pixel);
+    printf("  \"framebuffer_line_length\":%llu,\n", (unsigned long long)r.framebuffer_line_length);
+    printf("  \"framebuffer_memory_bytes\":%llu,\n", (unsigned long long)r.framebuffer_memory_bytes);
     printf("  \"drm_driver_name\":\"%s\",\n", r.drm_driver_name);
     printf("  \"drm_driver_version\":\"%d.%d.%d\",\n",
            r.drm_driver_version_major, r.drm_driver_version_minor,
