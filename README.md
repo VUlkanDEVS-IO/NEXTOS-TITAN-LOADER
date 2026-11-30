@@ -14,7 +14,7 @@ Launcher nativo experimental para o R36S (RK3326), com perfis separados para os 
 - `launcher/`: interface SDL2 e adaptador de runtime
 - `profiles/`: perfis dos jogos, runtime e controles
 - `docs/`: arquitetura, compatibilidade e estado
-- `scripts/`: build e diagnóstico do R36S
+- `scripts/`: build, diagnóstico do R36S e inventário ELF ARM32
 - `source/`: checkout do protótipo TitanRuntime anterior
 - `.github/workflows/`: build ARMHF automatizado
 
@@ -26,6 +26,18 @@ Launcher nativo experimental para o R36S (RK3326), com perfis separados para os 
 - Perfis iniciais de controles, ainda sem injeção de toque.
 - Script de diagnóstico read-only para o R36S.
 - ZIP de SD-card validado na Build 684: launcher ARMHF, probe, scripts, perfis e documentação; integridade do arquivo e staging verificados em CI.
+
+## Inventário para o linker ARM32
+
+A ferramenta `scripts/inventory-arm32-elf.py` analisa recursivamente uma pasta com bibliotecas `.so` extraídas do split `armeabi-v7a` e gera JSON com hash SHA-256, cabeçalho ELF, `DT_NEEDED`, tags dinâmicas, relocations por tipo, imports/exports de `.dynsym`, segmentos e informações de versão.
+
+Exemplo em Linux com GNU binutils instalado:
+
+```sh
+python3 inventory-arm32-elf.py --input-dir ./config.armeabi_v7a/lib/armeabi-v7a --output arm32-elf-inventory.json
+```
+
+A ferramenta apenas inspeciona arquivos; não carrega nem altera bibliotecas. O relatório precisa ser executado sobre os `.so` exatos da versão do APK antes de implementar a matriz final de relocations.
 
 ## Limite técnico importante
 O R36S usa Linux ARMHF. APKs Android oficiais não iniciam diretamente no Linux. É necessário um runtime Android compatível e completo, incluindo ART, Bionic, serviços Android, rede e integração gráfica. O protótipo TitanRuntime existente é apenas um loader ELF/JNI parcial e NÃO executa os APKs oficiais.

@@ -11,6 +11,11 @@ Atualizado em 2026-11-30. A Build 684 do GitHub Actions foi concluída com suces
 - Limite funcional: o launcher não executa o Clash Royale. O adaptador de runtime continua bloqueando o launch porque ART, Bionic e Android Framework não estão implementados como um guest Android funcional.
 - O estado exibido pela interface é PREPARADO: significa somente que o arquivo foi extraído/preparado no cartão SD; não significa instalação Android.
 
+## Linker ARM32 — primeira ferramenta
+
+- Adicionada a ferramenta `scripts/inventory-arm32-elf.py`: gera inventário reproduzível de cada `.so`, hash, ELF header, PT_LOAD/TLS/EXIDX, tags dinâmicas, DT_NEEDED, relocations, símbolos indefinidos/exports e resumo de versões.
+- Self-test do parser incluído no CI; o relatório real dos 14 módulos oficiais ainda depende de executar a ferramenta sobre os arquivos `.so` extraídos do split original. Nenhuma relocation foi aplicada nesta entrega.
+
 ## Próxima etapa de runtime
 
 O plano do linker dinâmico ARM32 foi documentado em docs/ARM32-LINKER-PLAN.md. A implementação deverá começar depois da estabilização/validação do pacote, usando inventário de relocations e símbolos dos módulos oficiais da versão exata do APK. Parser e grafo de dependências existentes não equivalem a um linker completo.

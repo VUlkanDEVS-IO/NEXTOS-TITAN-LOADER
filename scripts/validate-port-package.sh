@@ -3,12 +3,13 @@
 set -eu
 ROOT="${1:-dist/darklauncher}"
 [ -d "$ROOT" ] || { echo "package directory missing: $ROOT" >&2; exit 1; }
-for f in darklauncher titan-android-host-probe DARKLAUNCHER.sh install-game.sh README.md LEIA-ME-ANTES.txt games.json runtime.json controls.json ARM32-LINKER-PLAN.md; do
+for f in darklauncher titan-android-host-probe DARKLAUNCHER.sh install-game.sh README.md LEIA-ME-ANTES.txt games.json runtime.json controls.json ARM32-LINKER-PLAN.md inventory-arm32-elf.py; do
   [ -s "$ROOT/$f" ] || { echo "missing package file: $f" >&2; exit 1; }
 done
 for f in DARKLAUNCHER.sh install-game.sh; do
   sh -n "$ROOT/$f"
 done
+python3 "$ROOT/inventory-arm32-elf.py" --self-test
 readelf -h "$ROOT/darklauncher" | grep -q 'Class:.*ELF32'
 readelf -h "$ROOT/darklauncher" | grep -q 'Machine:.*ARM'
 readelf -A "$ROOT/darklauncher" | grep -q 'Tag_ABI_VFP_args: VFP registers'

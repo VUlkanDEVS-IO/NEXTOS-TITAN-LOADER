@@ -62,6 +62,16 @@ Pontos obrigatórios para o desenho:
 
 ### Fase 0 — Inventário reproduzível dos ELF reais
 
+Ferramenta inicial implementada em `scripts/inventory-arm32-elf.py`. Ela usa GNU readelf sem carregar ou modificar o binário e produz JSON com os hashes, ELF headers, PT_LOAD/TLS/EXIDX, DT_NEEDED/tags, tabelas de relocation, imports/exports de .dynsym e trechos de version info. O CI roda `python3 scripts/inventory-arm32-elf.py --self-test`. A execução sobre os 14 .so originais continua pendente até que o diretório extraído do split `config.armeabi_v7a.apk` esteja disponível.
+
+Comando de uso:
+
+```sh
+python3 scripts/inventory-arm32-elf.py --input-dir ./lib/armeabi-v7a --output arm32-elf-inventory.json
+```
+
+
+
 - Congelar a versão e o hash do APK analisado; extrair somente os módulos armeabi-v7a para a análise local, sem incluir APKs proprietários no repositório.
 - Gerar para cada biblioteca: ELF header, program headers, dynamic tags, DT_NEEDED, SONAME, hash tables, dynamic symbols, symbol versions, relocation tables, TLS, ARM exidx e imports/exports.
 - Criar um relatório agregado com a contagem de cada relocation e a lista completa de tags dinâmicas usadas por cada .so.
