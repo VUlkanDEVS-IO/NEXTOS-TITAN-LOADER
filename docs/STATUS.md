@@ -132,3 +132,10 @@ Atualizado em 2026-11-30. Builds 1–102/102 aprovadas em CI. Build 103 em valid
 4. Implementar um guest Android separado com linker, Binder e serviços mínimos; o preflight atual não inicia ART.
 5. Manter Launch desabilitado até validação real.
 6. Implementar touch bridge somente se houver mecanismo suportado e testável.
+
+## Estado atualizado — Build 104 em validação
+
+- Build 103: grafo recursivo e integração ao loader aprovados no GitHub Actions #653.
+- Build 104: auditor estrutural de relocations ARM32 `DT_REL`/`DT_JMPREL` integrado antes do mapeamento ELF.
+- O backend `so_util` ainda é responsável por aplicar relocations; a implementação completa do linker Bionic não está concluída.
+- Testes host e ARMHF/QEMU da Build 104 aguardam CI.
