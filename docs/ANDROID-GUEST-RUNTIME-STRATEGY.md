@@ -31,6 +31,19 @@ References:
 
 These repositories are references and potential upstream sources. No firmware image is flashed by this project, and no third-party ROM binary is copied into this repository.
 
+## Existing Android-in-container implementation to evaluate
+
+ReDroid is a concrete upstream reference for the guest model: its documentation describes Android 11 images for ARM64, started as Android-in-container on a Linux host, using the host kernel rather than a full CPU-emulation layer. Its setup documentation calls out Binder and Ashmem support as host-kernel prerequisites. That aligns with the direction here and gives us an implementation to study instead of inventing every namespace/init detail ourselves.
+
+We will evaluate its Android 11 ARM64 userspace and container startup code for reusable guest-boot pieces. We will not assume its stock graphics path is compatible with the R36S: the documented accelerated paths focus on AMD, Intel and virtio-gpu, not the R36S Mali driver. The same-device Android 11 kernel/vendor configuration remains the more relevant graphics reference.
+
+References:
+- ReDroid documentation: https://github.com/remote-android/redroid-doc
+- ReDroid Android 11 image: https://hub.docker.com/r/redroid/redroid
+- ReDroid container setup and kernel requirements: https://github.com/ArtBreguez/redroid-docs#overview
+
+This is still an Android guest hosted by NEXTOS, not a request to replace NEXTOS with another firmware.
+
 ## Build 88 — host primitive inventory
 
 titan-android-host-probe is a read-only diagnostic compiled for ARMHF and included in the SD-card package. It reports:
