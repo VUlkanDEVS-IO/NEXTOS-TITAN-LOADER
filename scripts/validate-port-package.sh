@@ -1,0 +1,40 @@
+#!/bin/sh
+# Validate the assembled R36S SD-card package without touching a real device.
+set -eu
+ROOT="${1:-dist/darklauncher}"
+[ -d "$ROOT" ] || { echo "package directory missing: $ROOT" >&2; exit 1; }
+for f in darklauncher titan-android-host-probe DARKLAUNCHER.sh install-game.sh README.md LEIA-ME-ANTES.txt games.json runtime.json controls.json; do
+  [ -s "$ROOT/$f" ] || { echo "missing package file: $f" >&2; exit 1; }
+done
+for f in DARKLAUNCHER.sh install-game.sh; do
+  sh -n "$ROOT/$f"
+done
+readelf -h "$ROOT/darklauncher" | grep -q 'Class:.*ELF32'
+readelf -h "$ROOT/darklauncher" | grep -q 'Machine:.*ARM'
+readelf -A "$ROOT/darklauncher" | grep -q 'Tag_ABI_VFP_args: VFP registers'
+python3 - "$ROOT" <<'PY'
+import json, pathlib, sys
+root = pathlib.Path(sys.argv[1])
+for name in ("games.json", "runtime.json", "controls.json"):
+    with (root / name).open(encoding="utf-8") as stream:
+        json.load(stream)
+readme = (root / "LEIA-ME-ANTES.txt").read_text(encoding="utf-8").lower()
+if "android runtime is not included" not in readme:
+    raise SystemExit("package must disclose that Android runtime is not included")
+PY
+# Exercise the SD-card staging path with a disposable APK-shaped ZIP fixture.
+tmp="$(mktemp -d)"
+trap 'rm -rf "$tmp"' EXIT HUP INT TERM
+cp "$ROOT/install-game.sh" "$tmp/install-game.sh"
+mkdir -p "$tmp/imports" "$tmp/installed" "$tmp/apk-fixture"
+printf 'fixture-only manifest placeholder\n' > "$tmp/apk-fixture/AndroidManifest.xml"
+(cd "$tmp/apk-fixture" && zip -q "$tmp/imports/clash-royale-fixture.apk" AndroidManifest.xml)
+(cd "$tmp" && sh ./install-game.sh clash-royale > install.log)
+grep -q 'INSTALADO_NO_CARTAO' "$tmp/install.log"
+[ -s "$tmp/installed/clash-royale/.darklauncher-ready" ]
+grep -qi 'not Android installation' "$tmp/installed/clash-royale/STATUS.txt"
+if (cd "$tmp" && sh ./install-game.sh unknown-game >/dev/null 2>&1); then
+  echo "installer accepted an unknown game id" >&2
+  exit 1
+fi
+echo "R36S package validation: PASS (ARMHF launcher, configs, scripts, SD staging)"
