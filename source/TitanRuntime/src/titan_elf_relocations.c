@@ -7,8 +7,8 @@
 #include <string.h>
 typedef struct DynamicInfo {
     uint32_t rel, relsz, relent, jmprel, pltrelsz, pltrel, relcount;
-    unsigned have_rel:1, have_relsz:1, have_relent:1;
-    unsigned have_jmprel:1, have_pltrelsz:1, have_pltrel:1, have_relcount:1;
+    unsigned have_rel, have_relsz, have_relent;
+    unsigned have_jmprel, have_pltrelsz, have_pltrel, have_relcount;
 } DynamicInfo;
 static int read_at(FILE *f, uint64_t off, void *dst, size_t n, long size) {
     if (off > (uint64_t)size || n > (uint64_t)size-off ||
