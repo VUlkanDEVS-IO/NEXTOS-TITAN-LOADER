@@ -1,3 +1,10 @@
+## Build 100/100 — Validação de geometria e memória do framebuffer
+
+- O probe agora rejeita metadados de framebuffer incoerentes antes de marcá-los como interface válida: stride precisa comportar uma linha completa e a memória reportada precisa cobrir todas as linhas visíveis.
+- A validação usa aritmética de 64 bits com proteção contra overflow e rejeita dimensões/profundidades inválidas.
+- Testes cobrem formatos RGB de 32 bpp e 16 bpp, stride insuficiente, memória insuficiente, dimensões zero, profundidade fora do limite e overflow.
+- A mudança melhora a confiabilidade do diagnóstico gráfico; não implementa aceleração 3D, GLES/Vulkan, Binder userspace, ART ou execução de APK.
+
 ## Build 99/100 — framebuffer: reportar geometria e memória
 
 - Quando `FBIOGET_FSCREENINFO` e `FBIOGET_VSCREENINFO` retornam dados coerentes, o diagnóstico agora registra largura, altura, bits por pixel, stride (`line_length`) e memória de framebuffer (`smem_len`).
