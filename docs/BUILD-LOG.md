@@ -1,3 +1,10 @@
+## Build 102/100 — Leitura segura de dependências ELF DT_NEEDED
+
+- Adicionado parser para ELF32 little-endian ARM compartilhado, que extrai a lista DT_NEEDED usando PT_DYNAMIC e traduz DT_STRTAB virtual para offset de arquivo por PT_LOAD.
+- O parser limita quantidade e tamanho dos SONAMEs, exige DT_NULL, valida offsets/terminadores, rejeita nomes com caminho e duplicatas, e zera a saída em erro.
+- Fixtures verificam duas dependências válidas e offset de string fora da tabela; CI executa no host e em ARMHF via QEMU.
+- Esta build ainda não carrega recursivamente dependências nem resolve ciclos/ordem de inicialização; estabelece a leitura validada necessária para a próxima integração do grafo no loader. Não inicia Bionic/ART nem executa APKs.
+
 ## Build 101/100 — Bionic ARM32 system-library preflight
 
 - A checagem estrutural do Android guest agora exige, além de `libc.so`, `libart.so` e `libandroid_runtime.so`, as bibliotecas centrais `libm.so`, `libdl.so`, `liblog.so` e `libandroid.so` em `system/lib`.
