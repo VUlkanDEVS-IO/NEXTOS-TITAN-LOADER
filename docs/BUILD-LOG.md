@@ -1,3 +1,10 @@
+## Build 101/100 — Bionic ARM32 system-library preflight
+
+- A checagem estrutural do Android guest agora exige, além de `libc.so`, `libart.so` e `libandroid_runtime.so`, as bibliotecas centrais `libm.so`, `libdl.so`, `liblog.so` e `libandroid.so` em `system/lib`.
+- Todas precisam ser ELF32 little-endian, EM_ARM, EABI5, `ET_DYN` e conter ao menos um segmento `PT_LOAD`; arquivos ausentes e presentes porém inválidos são reportados separadamente.
+- Fixtures cobrem a imagem completa, biblioteca ausente e biblioteca com tipo ELF incorreto. CI executa o teste nativo e ARMHF/QEMU.
+- Isto fortalece a validação do userspace Bionic necessário ao runtime; ainda não carrega Bionic, resolve a closure `DT_NEEDED`, inicia linker/ART ou executa APKs.
+
 ## Build 100/100 — Validação de geometria e memória do framebuffer
 
 - O probe agora rejeita metadados de framebuffer incoerentes antes de marcá-los como interface válida: stride precisa comportar uma linha completa e a memória reportada precisa cobrir todas as linhas visíveis.
