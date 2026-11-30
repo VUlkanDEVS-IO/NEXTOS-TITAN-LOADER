@@ -1,3 +1,4 @@
+- Build 106: o auditor rejeita sobreposição entre `DT_REL` e `DT_JMPREL`, evitando que a mesma região de registros seja interpretada/aplicada duas vezes. Fixture válida usa tabelas separadas; teste negativo cobre sobreposição. É validação estrutural, não aplicação de relocations.
 - Build 105 (em validação): o auditor ELF ARM32 agora verifica se cada `r_offset` de `DT_REL`/`DT_JMPREL` aponta para uma região coberta por `PT_LOAD`, considerando largura de 1, 2 ou 4 bytes para relocations estreitas/conservadoras. Teste negativo para alvo fora do mapeamento incluído; isso endurece a validação, mas ainda não substitui a aplicação real das relocations pelo backend `so_util`.\n## Build 103/100 — Grafo recursivo de dependências ELF
 
 - Integrado o parser `DT_NEEDED` ao caminho de inicialização do carregador nativo.
