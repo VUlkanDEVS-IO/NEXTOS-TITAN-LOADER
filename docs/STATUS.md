@@ -1,6 +1,6 @@
 # Estado do projeto
 
-Atualizado em 2026-11-30. Builds 1–99/100 aprovadas em CI. Build 100 em validação; execução do guest Android e validação no R36S físico continuam pendentes.
+Atualizado em 2026-11-30. Builds 1–100/100 aprovadas em CI. Build 101 em validação; execução do guest Android e validação no R36S físico continuam pendentes.
 
 
 
@@ -22,7 +22,7 @@ Atualizado em 2026-11-30. Builds 1–99/100 aprovadas em CI. Build 100 em valida
 - Build 25/100: `fstat` agora aceita stdin/stdout/stderr além dos descritores virtuais; teste de metadados do stdout. CI #46318935786, #46318944339 e #46318958461 aprovados.
 - Build 24/100: ampliado `fcntl` para aceitar stdin/stdout/stderr diretamente, preservando duplicação para o espaço de FDs virtuais; testes de `F_GETFL`, `F_GETFD` e `F_DUPFD` no stdout. CI #46318867932, #46318887664 e #46318896756 aprovados.
 
-- Build 100/100: valida geometria do framebuffer antes de aceitar os metadados: stride deve comportar a linha e a memória deve cobrir a área visível, com proteção contra overflow; testes de casos válidos e inválidos adicionados. CI pendente; não comprova aceleração 3D nem teste físico.\n- Build 99/100: o probe registra largura, altura, bits por pixel, stride e memória do framebuffer quando os dois ioctls FB retornam dados válidos; valores permanecem zerados sem resposta válida. CI #615 aprovado; não comprova aceleração 3D nem teste físico.
+- Build 101/100: o preflight do Android guest agora exige `libc.so`, `libm.so`, `libdl.so`, `liblog.so`, `libandroid.so`, `libart.so` e `libandroid_runtime.so` como ELF32 ARM EABI5 compartilhados; testes nativo e ARMHF/QEMU adicionados. CI pendente; ainda não carrega Bionic nem inicia ART.\n- Build 100/100: valida geometria do framebuffer antes de aceitar os metadados: stride deve comportar a linha e a memória deve cobrir a área visível, com proteção contra overflow; CI #619/#620 aprovados; não comprova aceleração 3D nem teste físico.\n- Build 99/100: o probe registra largura, altura, bits por pixel, stride e memória do framebuffer quando os dois ioctls FB retornam dados válidos; valores permanecem zerados sem resposta válida. CI #615 aprovado; não comprova aceleração 3D nem teste físico.
 - Build 98/100: após identificar a interface DRM, o probe consulta `DRM_IOCTL_GET_CAP` para dumb buffers, PRIME, syncobj e syncobj timeline; a máscara só registra respostas bem-sucedidas com valor não zero. Teste host e ARMHF/QEMU pendentes; isso não comprova GLES/Vulkan nem funcionamento no R36S.
 - Build 97/100: o relatório separa nós gráficos presentes de nós com permissões de leitura e escrita para o processo (gpu_rw_devices). Testes usam /dev/null via symlink para caracterizar acesso permitido e arquivos regulares para assegurar que não sejam considerados nós. CI pendente.
 
