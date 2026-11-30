@@ -3,7 +3,7 @@
 set -eu
 ROOT="${1:-dist/darklauncher}"
 [ -d "$ROOT" ] || { echo "package directory missing: $ROOT" >&2; exit 1; }
-for f in darklauncher titan-android-host-probe DARKLAUNCHER.sh install-game.sh README.md LEIA-ME-ANTES.txt games.json runtime.json controls.json; do
+for f in darklauncher titan-android-host-probe DARKLAUNCHER.sh install-game.sh README.md LEIA-ME-ANTES.txt games.json runtime.json controls.json ARM32-LINKER-PLAN.md; do
   [ -s "$ROOT/$f" ] || { echo "missing package file: $f" >&2; exit 1; }
 done
 for f in DARKLAUNCHER.sh install-game.sh; do
@@ -30,11 +30,24 @@ mkdir -p "$tmp/imports" "$tmp/installed" "$tmp/apk-fixture"
 printf 'fixture-only manifest placeholder\n' > "$tmp/apk-fixture/AndroidManifest.xml"
 (cd "$tmp/apk-fixture" && zip -q "$tmp/imports/clash-royale-fixture.apk" AndroidManifest.xml)
 (cd "$tmp" && sh ./install-game.sh clash-royale > install.log)
-grep -q 'INSTALADO_NO_CARTAO' "$tmp/install.log"
+grep -q 'PREPARADO_NO_CARTAO' "$tmp/install.log"
 [ -s "$tmp/installed/clash-royale/.darklauncher-ready" ]
 grep -qi 'not Android installation' "$tmp/installed/clash-royale/STATUS.txt"
 if (cd "$tmp" && sh ./install-game.sh unknown-game >/dev/null 2>&1); then
   echo "installer accepted an unknown game id" >&2
   exit 1
 fi
-echo "R36S package validation: PASS (ARMHF launcher, configs, scripts, SD staging)"
+ARCHIVE="${2:-}"
+if [ -n "$ARCHIVE" ]; then
+  [ -s "$ARCHIVE" ] || { echo "package ZIP missing: $ARCHIVE" >&2; exit 1; }
+  unzip -tq "$ARCHIVE" >/dev/null
+  listing="$(unzip -Z1 "$ARCHIVE")"
+  for f in darklauncher/darklauncher darklauncher/DARKLAUNCHER.sh darklauncher/install-game.sh darklauncher/ARM32-LINKER-PLAN.md darklauncher/LEIA-ME-ANTES.txt; do
+    printf '%s\\n' "$listing" | grep -Fxq "$f" || { echo "ZIP entry missing: $f" >&2; exit 1; }
+  done
+  mkdir -p "$tmp/archive"
+  unzip -oq "$ARCHIVE" -d "$tmp/archive"
+  [ -s "$tmp/archive/darklauncher/darklauncher" ]
+  [ -s "$tmp/archive/darklauncher/ARM32-LINKER-PLAN.md" ]
+fi
+echo "R36S package validation: PASS (ARMHF launcher, scripts, SD staging, ZIP integrity and required entries)"

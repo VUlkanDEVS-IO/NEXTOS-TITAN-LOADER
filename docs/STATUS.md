@@ -1,6 +1,21 @@
 # Estado do projeto
 
-Atualizado em 2026-11-30. Builds 1–102/102 aprovadas em CI. Build 103 em validação; execução do guest Android e validação no R36S físico continuam pendentes.
+Atualizado em 2026-11-30. A Build 680 do GitHub Actions foi concluída com sucesso. O pacote SD-card passou pela compilação ARMHF, suíte de testes, geração das quatro capturas, montagem do ZIP e validação do instalador em fixture descartável.
+
+## Estado real do pacote
+
+- Artefato: darklauncher-r36s-armhf.zip (Actions run 46536449576).
+- Conteúdo: launcher SDL2 ARMHF, probe Android-host, scripts de importação/diagnóstico, perfis e documentação.
+- Testado em CI: ELF ARMHF, compilação cruzada, testes host e ARMHF/QEMU selecionados, geração de screenshots e staging de APK fictício.
+- Ainda não testado no R36S físico: boot pelo firmware, presença/versão de SDL2, controles reais, áudio, rede, EGL/GLES ou memória disponível.
+- Limite funcional: o launcher não executa o Clash Royale. O adaptador de runtime continua bloqueando o launch porque ART, Bionic e Android Framework não estão implementados como um guest Android funcional.
+- O marcador de importação significa somente que o arquivo foi extraído/preparado no cartão SD; não significa instalação Android.
+
+## Próxima etapa de runtime
+
+O plano do linker dinâmico ARM32 foi documentado em docs/ARM32-LINKER-PLAN.md. A implementação deverá começar depois da estabilização/validação do pacote, usando inventário de relocations e símbolos dos módulos oficiais da versão exata do APK. Parser e grafo de dependências existentes não equivalem a um linker completo.
+
+## Histórico de builds
 
 
 

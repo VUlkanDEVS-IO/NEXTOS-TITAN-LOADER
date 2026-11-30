@@ -25,6 +25,7 @@ Launcher nativo experimental para o R36S (RK3326), com perfis separados para os 
 - Adaptador de runtime que bloqueia a inicialização com uma mensagem clara.
 - Perfis iniciais de controles, ainda sem injeção de toque.
 - Script de diagnóstico read-only para o R36S.
+- ZIP de SD-card validado na Build 680: launcher ARMHF, probe, scripts, perfis e documentação.
 
 ## Limite técnico importante
 O R36S usa Linux ARMHF. APKs Android oficiais não iniciam diretamente no Linux. É necessário um runtime Android compatível e completo, incluindo ART, Bionic, serviços Android, rede e integração gráfica. O protótipo TitanRuntime existente é apenas um loader ELF/JNI parcial e NÃO executa os APKs oficiais.

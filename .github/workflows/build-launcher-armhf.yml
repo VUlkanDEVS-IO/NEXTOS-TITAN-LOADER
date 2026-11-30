@@ -145,13 +145,28 @@ jobs:
           cp README.md dist/darklauncher/
           cp profiles/games.json profiles/runtime.json profiles/controls.json dist/darklauncher/
           cp docs/STATUS.md docs/OFFICIAL-APK-COMPATIBILITY.md docs/CLASH-ROYALE-ARM32-NATIVE-AUDIT.md dist/darklauncher/
-          cp docs/ANDROID-GUEST-RUNTIME-STRATEGY.md dist/darklauncher/
+          cp docs/ANDROID-GUEST-RUNTIME-STRATEGY.md docs/ARM32-LINKER-PLAN.md dist/darklauncher/
           cp scripts/audit-native-libs.py scripts/classify-native-imports.py scripts/resolve-native-imports.py dist/darklauncher/
           cp docs/ARM32-ABI-BRIDGE-AND-LIBG-IMPORTS.md docs/ANDROID-PLATFORM-IMPORT-PROVIDERS.md dist/darklauncher/
           cp source/TitanRuntime/docs/art-runtime-preflight.md dist/darklauncher/
           cp source/TitanRuntime/clash-royale-arm32-modules.json dist/darklauncher/
           cp scripts/diagnose-r36s.sh dist/darklauncher/
-          printf '%s\\n' "Put matching .apk, .xapk or .apkm files in imports/. Run DARKLAUNCHER.sh. A green INSTALADO label means extracted/staged on the SD card only; Android runtime is not included." > dist/darklauncher/LEIA-ME-ANTES.txt
+          cat > dist/darklauncher/LEIA-ME-ANTES.txt <<'EOF'
+NEXTOS TITAN LOADER - R36S / ARMHF
+
+Este ZIP instala somente o launcher, o diagnostico e os scripts de preparacao no cartao SD.
+
+1. Extraia a pasta darklauncher para o cartao SD.
+2. Coloque o arquivo clash-royale.apk (ou nome contendo clash/royale), brawl-stars.apk (ou nome contendo brawl/stars), XAPK ou APKM em darklauncher/imports/.
+3. Execute sh DARKLAUNCHER.sh a partir da pasta darklauncher.
+4. Na tela Import, selecione o jogo e pressione A para preparar/extrair os arquivos.
+
+PREPARADO significa somente extraido no cartao SD; nao e instalacao Android.
+
+Este pacote NAO inclui ART, Bionic, Android Framework, APK do jogo ou runtime Android. O botao Launch permanece bloqueado.
+
+Requer SDL2 e userspace ARMHF compativeis fornecidos pelo firmware. A compilacao no Actions nao substitui teste no R36S fisico.
+EOF
           chmod 755 dist/darklauncher/DARKLAUNCHER.sh dist/darklauncher/install-game.sh dist/darklauncher/diagnose-r36s.sh dist/darklauncher/darklauncher dist/darklauncher/titan-android-host-probe
           touch dist/darklauncher/imports/.keep dist/darklauncher/installed/.keep
           cd dist
@@ -159,7 +174,7 @@ jobs:
       - name: Validate assembled R36S package and installer staging
         run: |
           set -euo pipefail
-          sh scripts/validate-port-package.sh dist/darklauncher
+          sh scripts/validate-port-package.sh dist/darklauncher darklauncher-r36s-armhf.zip
       - uses: actions/upload-artifact@v4
         with:
           name: darklauncher-r36s-armhf
