@@ -13,7 +13,7 @@ static int make_fixture(const char *path,int malformed){
     eh.e_type=ET_DYN;eh.e_machine=EM_ARM;eh.e_phoff=sizeof(eh);
     eh.e_ehsize=sizeof(eh);eh.e_phentsize=sizeof(Elf32_Phdr);eh.e_phnum=2;
     memset(ph,0,sizeof(ph));ph[0].p_type=PT_LOAD;ph[0].p_offset=0;ph[0].p_vaddr=0;
-    ph[0].p_filesz=sizeof(eh)+sizeof(ph)+sizeof(dyn)+sizeof(rel);
+    ph[0].p_filesz=sizeof(eh)+sizeof(ph)+sizeof(dyn)+sizeof(rel);\n    ph[0].p_memsz=ph[0].p_filesz;
     ph[1].p_type=PT_DYNAMIC;ph[1].p_offset=sizeof(eh)+sizeof(ph);ph[1].p_filesz=sizeof(dyn);
     memset(dyn,0,sizeof(dyn));uint32_t rel_addr=sizeof(eh)+sizeof(ph)+sizeof(dyn);
     dyn[0].d_tag=DT_REL;dyn[0].d_un.d_ptr=rel_addr;
