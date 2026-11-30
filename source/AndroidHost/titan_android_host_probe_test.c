@@ -74,6 +74,9 @@ int main(void) {
     assert((report.binder_devices & TITAN_ANDROID_BINDER) != 0u);
     assert((report.binder_devices & TITAN_ANDROID_HWBINDER) != 0u);
     assert((report.binder_devices & TITAN_ANDROID_VNDBINDER) != 0u);
+    /* Regular fixture files must not be mistaken for a live Binder driver. */
+    assert(report.binder_ioctl_devices == 0u);
+    assert(report.binder_protocol_version == -1);
     assert((report.binder_rw_devices &
             (TITAN_ANDROID_BINDER | TITAN_ANDROID_HWBINDER |
              TITAN_ANDROID_VNDBINDER)) ==

@@ -1,5 +1,14 @@
 # NEXTOS Titan — build log (roadmap 1–100)
 
+## Build 90/100 — Binder: handshake UAPI por ioctl
+
+- O diagnóstico ARMHF agora abre os nós Binder acessíveis e envia `BINDER_VERSION` (`_IOWR('b', 9, struct binder_version)`).
+- O relatório registra a máscara dos contextos que responderam e a versão de protocolo retornada; `-1` significa que nenhum driver respondeu com versão válida.
+- O teste usa arquivos regulares de fixture e confirma que a simples existência de `/dev/binder` não é confundida com um driver Binder real.
+- Esta verificação é somente leitura e não registra serviços, cria nós, altera permissões nem monta BinderFS.
+- A compilação/CI ainda precisa passar e o handshake precisa ser executado no R36S real; não prova que o Android Service Manager ou ART iniciam.
+
+
 Esta contagem é a sequência de etapas de engenharia combinadas com o usuário; não é o número do GitHub Actions.
 
 ## Build 1/100 — Filesystem: final symlink hardening

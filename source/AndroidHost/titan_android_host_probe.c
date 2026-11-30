@@ -7,6 +7,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
+#include <sys/ioctl.h>
 #include <sys/utsname.h>
 #include <sys/syscall.h>
 #include <unistd.h>
@@ -109,6 +110,43 @@ static void probe_namespaces(const char *root, TitanAndroidHostReport *out) {
     for (i = 0; i < sizeof(entries) / sizeof(entries[0]); ++i)
         if (path_exists(root, entries[i].path))
             out->namespaces |= entries[i].bit;
+}
+
+struct TitanBinderVersion { int protocol_version; };
+#define TITAN_BINDER_VERSION _IOWR('b', 9, struct TitanBinderVersion)
+
+static void probe_binder_protocol(const char *root,
+                                  TitanAndroidHostReport *out) {
+    static const struct {
+        const char *path;
+        uint32_t bit;
+    } nodes[] = {
+        {"dev/binder", TITAN_ANDROID_BINDER},
+        {"dev/binderfs/binder", TITAN_ANDROID_BINDER},
+        {"dev/hwbinder", TITAN_ANDROID_HWBINDER},
+        {"dev/binderfs/hwbinder", TITAN_ANDROID_HWBINDER},
+        {"dev/vndbinder", TITAN_ANDROID_VNDBINDER},
+        {"dev/binderfs/vndbinder", TITAN_ANDROID_VNDBINDER}
+    };
+    size_t i;
+    out->binder_protocol_version = -1;
+    for (i = 0; i < sizeof(nodes) / sizeof(nodes[0]); ++i) {
+        char path[1024];
+        struct TitanBinderVersion version;
+        int fd;
+        if (make_path(path, sizeof(path), root, nodes[i].path) != 0)
+            continue;
+        fd = open(path, O_RDONLY | O_CLOEXEC);
+        if (fd < 0) continue;
+        version.protocol_version = -1;
+        if (ioctl(fd, TITAN_BINDER_VERSION, &version) == 0 &&
+            version.protocol_version > 0) {
+            out->binder_ioctl_devices |= nodes[i].bit;
+            if (out->binder_protocol_version < 0)
+                out->binder_protocol_version = version.protocol_version;
+        }
+        close(fd);
+    }
 }
 
 static void probe_devices(const char *root, TitanAndroidHostReport *out) {
@@ -238,6 +276,7 @@ int titan_android_host_probe(const char *root, const char *kernel_config,
     }
     read_meminfo(root, out);
     probe_devices(root, out);
+    probe_binder_protocol(root, out);
     probe_namespaces(root, out);
     out->memory_devices |= probe_memfd() ? TITAN_ANDROID_MEMFD : 0u;
     out->cgroup_memory = probe_cgroup_memory(root);
