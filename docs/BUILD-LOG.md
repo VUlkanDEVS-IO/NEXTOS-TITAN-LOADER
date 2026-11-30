@@ -1,3 +1,12 @@
+## Build 103/100 — Grafo recursivo de dependências ELF
+
+- Integrado o parser `DT_NEEDED` ao caminho de inicialização do carregador nativo.
+- Antes de mapear qualquer biblioteca, o loader percorre recursivamente a closure dos módulos raiz, deduplica dependências compartilhadas e produz uma ordem topológica em pós-ordem (dependências antes dos módulos que as usam).
+- Ciclos retornam erro específico; dependências ausentes, ELF inválido, SONAME inseguro e limite de 64 módulos também interrompem o planejamento e limpam a saída.
+- O carregador passa a usar o plano validado, mantém o SONAME em armazenamento estável por módulo e amplia a capacidade para 64 bibliotecas.
+- Testes cobrem árvore compartilhada, ordem de carregamento, ciclo, dependência ausente e caminho inválido; fixtures do loader agora incluem tabela dinâmica ELF válida. CI executa testes host e ARMHF/QEMU.
+- Limitação: isto planeja e ordena o carregamento; não implementa ainda todos os relocations/semântica do linker Bionic, namespaces, symbol versioning, TLS ou inicialização ART/JNI, nem comprova execução no R36S.
+
 ## Build 102/100 — Leitura segura de dependências ELF DT_NEEDED
 
 - Adicionado parser para ELF32 little-endian ARM compartilhado, que extrai a lista DT_NEEDED usando PT_DYNAMIC e traduz DT_STRTAB virtual para offset de arquivo por PT_LOAD.
