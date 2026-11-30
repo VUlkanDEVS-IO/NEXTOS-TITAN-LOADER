@@ -54,14 +54,14 @@ int main(void) {
     char dir[]="/tmp/titan-graph-XXXXXX"; TitanElfLoadPlan p;
     const char *roots[]={"libroot.so"};
     const char *rootdeps[]={"liba.so","libb.so"};
-    const char *adeps[]={"libc.so"}; const char *bdeps[]={"libc.so"};
+    const char *adeps[]={"libshared.so"}; const char *bdeps[]={"libshared.so"};
     const char *none[]={NULL}; size_t a,b,c,root;
     if(!mkdtemp(dir))return 1;
     if(put(dir,"libroot.so",rootdeps,2)||put(dir,"liba.so",adeps,1)||
-       put(dir,"libb.so",bdeps,1)||put(dir,"libc.so",none,0))return 2;
+       put(dir,"libb.so",bdeps,1)||put(dir,"libshared.so",none,0))return 2;
     if(titan_elf_build_load_plan(dir,roots,1,&p)||p.count!=4)return 3;
     if(!has(&p,"liba.so",&a)||!has(&p,"libb.so",&b)||
-       !has(&p,"libc.so",&c)||!has(&p,"libroot.so",&root)||
+       !has(&p,"libshared.so",&c)||!has(&p,"libroot.so",&root)||
        !(c<a&&c<b&&a<root&&b<root))return 4;
     {
       const char *cycle_a[]={"libcycle-b.so"},*cycle_b[]={"libcycle-a.so"};
@@ -85,7 +85,7 @@ int main(void) {
       const char *bad_roots[]={"../escape.so"};
       if(titan_elf_build_load_plan(dir,bad_roots,1,&p)!=-1)return 9;
     }
-    const char *files[]={"libroot.so","liba.so","libb.so","libc.so",
+    const char *files[]={"libroot.so","liba.so","libb.so","libshared.so",
       "libcycle-a.so","libcycle-b.so","libmissing-root.so","libsystem-user.so"};
     for(size_t i=0;i<sizeof(files)/sizeof(files[0]);++i){char path[512];
       snprintf(path,sizeof(path),"%s/%s",dir,files[i]);unlink(path);}
