@@ -817,7 +817,7 @@ static int TITAN_GUEST_ABI guest_pthread_attr_getdetachstate(const void *object,
     return result;
 }
 
-static OnceEntry *once_entry(const void *guest, int create) {
+static __attribute__((noinline)) OnceEntry *once_entry(const void *guest, int create) {
     OnceEntry *free_entry = NULL;
     for (size_t i=0;i<GUEST_ONCE_MAX;i++) {
         if (g_onces[i].used && g_onces[i].guest==guest) return &g_onces[i];
