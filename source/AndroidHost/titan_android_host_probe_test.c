@@ -105,6 +105,9 @@ int main(void) {
     assert((report.gpu_devices & TITAN_ANDROID_GPU_DRM_CARD) != 0u);
     assert((report.gpu_devices & TITAN_ANDROID_GPU_DRM_RENDER) == 0u);
     assert((report.gpu_devices & TITAN_ANDROID_GPU_FBDEV) == 0u);
+    assert((report.gpu_rw_devices & TITAN_ANDROID_GPU_DRM_CARD) != 0u);
+    assert((report.gpu_rw_devices & TITAN_ANDROID_GPU_DRM_RENDER) == 0u);
+    assert((report.gpu_rw_devices & TITAN_ANDROID_GPU_FBDEV) == 0u);
     /* /dev/null is a character device, but it must fail DRM/FB ioctls. */
     assert(report.gpu_ioctl_devices == 0u);
     assert(report.drm_driver_name[0] == '\0');
@@ -121,6 +124,7 @@ int main(void) {
     /* A generic character device is listed by type but fails the DRM handshake. */
     assert(titan_android_host_probe(root, config, &report) == 0);
     assert((report.gpu_devices & TITAN_ANDROID_GPU_DRM_RENDER) != 0u);
+    assert((report.gpu_rw_devices & TITAN_ANDROID_GPU_DRM_RENDER) != 0u);
     assert((report.gpu_ioctl_devices & TITAN_ANDROID_GPU_DRM_RENDER) == 0u);
     assert(report.gpu_ioctl_devices == 0u);
     assert((report.namespaces & TITAN_ANDROID_NS_MOUNT) != 0u);

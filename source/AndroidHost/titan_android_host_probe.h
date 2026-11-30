@@ -40,6 +40,7 @@ typedef struct TitanAndroidHostReport {
     int binder_protocol_version; /* -1 = no successful BINDER_VERSION ioctl */
     uint32_t memory_devices;
     uint32_t gpu_devices; /* Character-device nodes present, not proof of acceleration. */
+    uint32_t gpu_rw_devices; /* Nodes for which this process has R/W access. */
     uint32_t gpu_ioctl_devices; /* DRM version or valid framebuffer ioctl response. */
     char drm_driver_name[64]; /* Sanitized name returned by DRM_IOCTL_VERSION. */
     int drm_driver_version_major;

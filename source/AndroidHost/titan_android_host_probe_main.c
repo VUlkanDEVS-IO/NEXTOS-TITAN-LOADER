@@ -39,6 +39,7 @@ int main(int argc, char **argv) {
     printf("  \"binder_rw_devices_mask\":%u,\n", r.binder_rw_devices);
     printf("  \"memory_devices_mask\":%u,\n", r.memory_devices);
     printf("  \"gpu_devices_mask\":%u,\n", r.gpu_devices);
+    printf("  \"gpu_rw_devices_mask\":%u,\n", r.gpu_rw_devices);
     printf("  \"gpu_ioctl_devices_mask\":%u,\n", r.gpu_ioctl_devices);
     printf("  \"drm_driver_name\":\"%s\",\n", r.drm_driver_name);
     printf("  \"drm_driver_version\":\"%d.%d.%d\",\n",

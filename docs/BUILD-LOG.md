@@ -1,10 +1,17 @@
+## Build 97/100 — GPU: permissões R/W por nó gráfico
+
+- O relatório acrescenta gpu_rw_devices, separado de gpu_devices: só marca bits para dispositivos de caractere aos quais o processo consegue acesso simultâneo de leitura e escrita.
+- A verificação cobre /dev/mali0, /dev/mali, /dev/dri/card0, /dev/dri/renderD128 e /dev/fb0, respeitando o bit de cada classe.
+- Testes usam /dev/null por symlink para exercitar permissões e arquivos regulares para confirmar que não contam como dispositivos.
+- A permissão não equivale a ioctl funcional, inicialização EGL/GLES, aceleração Vulkan ou execução de APK; CI pendente e R36S físico não testado.
+
 ## Build 96/100 — GPU: identificar driver DRM por nome e versão
 
 - O relatório acrescenta nome do driver DRM e versão major.minor.patch retornados por DRM_IOCTL_VERSION.
 - Só aceita nomes curtos com caracteres alfanuméricos, underscore ou hífen, evitando inserir texto arbitrário do driver no JSON do diagnóstico.
 - O primeiro nó DRM válido preenche a identificação; a máscara de nós que responderam continua separada para card/render.
 - Testes garantem que ausência de resposta não invente driver nem versão.
-- Não identifica drivers proprietários fora da interface DRM e não prova aceleração GLES/Vulkan; CI pendente e sem teste físico no R36S.
+- Não identifica drivers proprietários fora da interface DRM e não prova aceleração GLES/Vulkan; CI #602 aprovado, sem teste físico no R36S.
 
 ## Build 95/100 — GPU: handshake de interface DRM e framebuffer
 

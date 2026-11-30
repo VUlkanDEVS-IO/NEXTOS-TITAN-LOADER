@@ -1,6 +1,6 @@
 # Estado do projeto
 
-Atualizado em 2026-11-30. Builds 1–95/100 aprovadas em CI. Build 96 em implementação; execução do guest Android e validação no R36S físico continuam pendentes.
+Atualizado em 2026-11-30. Builds 1–96/100 aprovadas em CI. Build 97 em implementação; execução do guest Android e validação no R36S físico continuam pendentes.
 
 
 
@@ -22,7 +22,7 @@ Atualizado em 2026-11-30. Builds 1–95/100 aprovadas em CI. Build 96 em impleme
 - Build 25/100: `fstat` agora aceita stdin/stdout/stderr além dos descritores virtuais; teste de metadados do stdout. CI #46318935786, #46318944339 e #46318958461 aprovados.
 - Build 24/100: ampliado `fcntl` para aceitar stdin/stdout/stderr diretamente, preservando duplicação para o espaço de FDs virtuais; testes de `F_GETFL`, `F_GETFD` e `F_DUPFD` no stdout. CI #46318867932, #46318887664 e #46318896756 aprovados.
 
-- Build 94/100: a enumeração de nós gráficos agora exige que o caminho resolva para um dispositivo de caractere. Fixtures de arquivos regulares para mali0, renderD128 e fb0 são rejeitadas; um dispositivo de caractere genérico só valida o tipo do nó, não aceleração gráfica funcional. CI pendente.
+- Build 97/100: o relatório separa nós gráficos presentes de nós com permissões de leitura e escrita para o processo (gpu_rw_devices). Testes usam /dev/null via symlink para caracterizar acesso permitido e arquivos regulares para assegurar que não sejam considerados nós. CI pendente.
 
 ## Concluído nesta etapa
 - Build 95/100: probe DRM consulta `DRM_IOCTL_VERSION` em card/render nodes e framebuffer consulta `FBIOGET_FSCREENINFO`/`FBIOGET_VSCREENINFO`; máscara de respostas é separada da presença dos nós. Fixture com `/dev/null` confirma rejeição dos ioctls. CI #601 aprovado; não comprova aceleração 3D, Vulkan ou funcionamento no R36S.
