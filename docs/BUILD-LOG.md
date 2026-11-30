@@ -1,4 +1,4 @@
-## Build 103/100 — Grafo recursivo de dependências ELF
+- Build 105 (em validação): o auditor ELF ARM32 agora verifica se cada `r_offset` de `DT_REL`/`DT_JMPREL` aponta para uma região coberta por `PT_LOAD`, considerando largura de 1, 2 ou 4 bytes para relocations estreitas/conservadoras. Teste negativo para alvo fora do mapeamento incluído; isso endurece a validação, mas ainda não substitui a aplicação real das relocations pelo backend `so_util`.\n## Build 103/100 — Grafo recursivo de dependências ELF
 
 - Integrado o parser `DT_NEEDED` ao caminho de inicialização do carregador nativo.
 - Antes de mapear qualquer biblioteca, o loader percorre recursivamente a closure dos módulos raiz, deduplica dependências compartilhadas e produz uma ordem topológica em pós-ordem (dependências antes dos módulos que as usam).
