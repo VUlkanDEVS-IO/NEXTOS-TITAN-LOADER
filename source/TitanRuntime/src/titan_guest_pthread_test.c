@@ -209,6 +209,7 @@ static atomic_int name_ready,name_release;
 static atomic_int detached_started,detached_release,detached_completed;
 static atomic_int rwlock_writer_acquired, spin_worker_acquired, barrier_worker_passed;
 static atomic_int cancel_worker_ready, sem_worker_ready, sem_worker_passed;
+static atomic_int sem_cancel_worker_ready;
 static atomic_int cxa_dtor_sequence, cxa_dtor_first_order;
 static atomic_int cxa_dtor_second_order, cxa_cancel_dtor_count;
 static int cxa_exit_order[8], cxa_exit_order_count, cxa_exit_reentrant_error;
@@ -311,6 +312,12 @@ static void *TITAN_GUEST_ABI semaphore_worker(void *unused) {
     if (sem_wait_fn(guest_semaphore) != 0) return (void *)1;
     atomic_store(&sem_worker_passed, 1);
     return (void *)(uintptr_t)0xCC;
+}
+static void *TITAN_GUEST_ABI semaphore_cancel_worker(void *unused) {
+    (void)unused;
+    atomic_store(&sem_cancel_worker_ready, 1);
+    if (sem_wait_fn(guest_semaphore) != 0) return (void *)1;
+    return (void *)(uintptr_t)0xCD;
 }
 static void *TITAN_GUEST_ABI cxa_guard_waiter_worker(void *unused) {
     (void)unused;
@@ -1269,6 +1276,25 @@ int main(void){
     if (join_fn(sem_tid, &sem_worker_result) != 0 ||
         sem_worker_result != (void *)(uintptr_t)0xCC ||
         !atomic_load(&sem_worker_passed)) return 191;
+
+    /* sem_wait is a cancellation point: canceling a blocked waiter must not
+     * consume a semaphore token or return normally from the guest wrapper. */
+    atomic_store(&sem_cancel_worker_ready, 0);
+    uint32_t sem_cancel_tid = 0;
+    if (create_fn(&sem_cancel_tid, NULL, semaphore_cancel_worker, NULL) != 0 ||
+        !sem_cancel_tid) return 282;
+    while (!atomic_load(&sem_cancel_worker_ready)) sched_yield();
+    struct timespec sem_cancel_pause = { .tv_sec = 0, .tv_nsec = 20000000L };
+    nanosleep(&sem_cancel_pause, NULL);
+    if (cancel_fn(sem_cancel_tid) != 0) return 283;
+    void *sem_cancel_result = NULL;
+    if (join_fn(sem_cancel_tid, &sem_cancel_result) != 0 ||
+        sem_cancel_result != PTHREAD_CANCELED) return 284;
+    if (sem_post_fn(guest_semaphore) != 0 ||
+        sem_trywait_fn(guest_semaphore) != 0 ||
+        sem_getvalue_fn(guest_semaphore, &sem_value) != 0 ||
+        sem_value != 0) return 285;
+
     if (sem_getvalue_fn(NULL, &sem_value) != -1 || errno != EINVAL ||
         sem_getvalue_fn(guest_semaphore, NULL) != -1 || errno != EFAULT)
         return 192;
