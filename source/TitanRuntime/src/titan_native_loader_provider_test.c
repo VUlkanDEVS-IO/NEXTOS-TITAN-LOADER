@@ -43,34 +43,32 @@ void so_execute_init_array(void) { ++g_constructor_calls; }
 void so_finalize(void) {}
 
 static int write_minimal_elf(const char *path, uint32_t flags) {
-    Elf32_Ehdr eh;
-    Elf32_Phdr ph[3];
-    FILE *fp = fopen(path, "wb");
-    if (!fp) return -1;
-    memset(&eh, 0, sizeof(eh));
-    memcpy(eh.e_ident, ELFMAG, SELFMAG);
-    eh.e_ident[EI_CLASS] = ELFCLASS32;
-    eh.e_ident[EI_DATA] = ELFDATA2LSB;
-    eh.e_ident[EI_VERSION] = EV_CURRENT;
-    eh.e_type = ET_DYN;
-    eh.e_machine = EM_ARM;
-    eh.e_version = EV_CURRENT;
-    eh.e_phoff = sizeof(eh);
-    eh.e_ehsize = sizeof(eh);
-    eh.e_phentsize = sizeof(Elf32_Phdr);
-    eh.e_phnum = 3;
-    eh.e_flags = flags;
-    memset(ph, 0, sizeof(ph));
-    ph[0].p_type = PT_LOAD; ph[0].p_flags = PF_R | PF_X;
-    ph[0].p_vaddr = 0x1000; ph[0].p_memsz = 0x1000; ph[0].p_align = 0x1000;
-    ph[1].p_type = PT_LOAD; ph[1].p_flags = PF_R | PF_W;
-    ph[1].p_vaddr = 0x2000; ph[1].p_memsz = 0x1000; ph[1].p_align = 0x1000;
-    ph[2].p_type = 0x70000001; ph[2].p_flags = PF_R;
-    ph[2].p_vaddr = 0x2100; ph[2].p_memsz = 16; ph[2].p_filesz = 16; ph[2].p_align = 4;
-    int ok = fwrite(&eh, sizeof(eh), 1, fp) == 1 &&
-             fwrite(ph, sizeof(ph), 1, fp) == 1;
-    fclose(fp);
-    return ok ? 0 : -1;
+    Elf32_Ehdr eh; Elf32_Phdr ph[4]; Elf32_Dyn dyn[3];
+    const char strings[] = "\\0";
+    FILE *fp=fopen(path,"wb"); if(!fp)return -1;
+    memset(&eh,0,sizeof(eh)); memcpy(eh.e_ident,ELFMAG,SELFMAG);
+    eh.e_ident[EI_CLASS]=ELFCLASS32; eh.e_ident[EI_DATA]=ELFDATA2LSB;
+    eh.e_ident[EI_VERSION]=EV_CURRENT; eh.e_type=ET_DYN; eh.e_machine=EM_ARM;
+    eh.e_version=EV_CURRENT; eh.e_phoff=sizeof(eh); eh.e_ehsize=sizeof(eh);
+    eh.e_phentsize=sizeof(Elf32_Phdr); eh.e_phnum=4; eh.e_flags=flags;
+    memset(ph,0,sizeof(ph)); memset(dyn,0,sizeof(dyn));
+    ph[0].p_type=PT_LOAD; ph[0].p_flags=PF_R|PF_X;
+    ph[0].p_vaddr=0x1000; ph[0].p_memsz=0x1000; ph[0].p_align=0x1000;
+    uint32_t dynoff=(uint32_t)(sizeof(eh)+sizeof(ph));
+    ph[1].p_type=PT_LOAD; ph[1].p_flags=PF_R|PF_W;
+    ph[1].p_offset=dynoff; ph[1].p_vaddr=0x2000;
+    ph[1].p_filesz=sizeof(dyn)+sizeof(strings); ph[1].p_memsz=0x1000;
+    ph[1].p_align=0x1000;
+    ph[2].p_type=0x70000001; ph[2].p_flags=PF_R;
+    ph[2].p_vaddr=0x2100; ph[2].p_memsz=16; ph[2].p_filesz=16; ph[2].p_align=4;
+    ph[3].p_type=PT_DYNAMIC; ph[3].p_offset=dynoff; ph[3].p_vaddr=0x2000;
+    ph[3].p_filesz=sizeof(dyn); ph[3].p_memsz=sizeof(dyn); ph[3].p_align=4;
+    dyn[0].d_tag=DT_STRTAB; dyn[0].d_un.d_ptr=0x2000+sizeof(dyn);
+    dyn[1].d_tag=DT_STRSZ; dyn[1].d_un.d_val=sizeof(strings);
+    dyn[2].d_tag=DT_NULL;
+    int ok=fwrite(&eh,sizeof(eh),1,fp)==1 && fwrite(ph,sizeof(ph),1,fp)==1 &&
+      fwrite(dyn,sizeof(dyn),1,fp)==1 && fwrite(strings,sizeof(strings),1,fp)==1;
+    fclose(fp); return ok?0:-1;
 }
 
 int main(void) {
