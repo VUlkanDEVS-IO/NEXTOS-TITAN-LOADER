@@ -4,6 +4,7 @@
 #include <stdint.h>
 #include "nextos_so_util_api.h"
 #include "titan_platform_imports.h"
+#include "titan_elf32_linker.h"
 #define TITAN_NATIVE_MAX_MODULES 64
 #ifdef __cplusplus
 extern "C" {
@@ -28,6 +29,7 @@ typedef struct TitanNativeLoader {
     TitanNativeModule modules[TITAN_NATIVE_MAX_MODULES];
     size_t module_count;
     int initialized;
+    TitanElf32Namespace *elf32_namespace;
 } TitanNativeLoader;
 /* Clash Royale modules are mapped and relocated in dependency order. This
  * API NEVER runs ELF constructors; the caller must not invoke JNI_OnLoad. */
@@ -43,6 +45,19 @@ int titan_native_loader_init_clash_royale_platform(TitanNativeLoader *loader,
 int titan_native_loader_init_clash_royale_with_backend(
     TitanNativeLoader *loader, const char *native_lib_dir,
     const DynLibFunction *backend_symbols, size_t backend_symbol_count);
+/* Opt-in ARM32 ELF linker. Provider entries are guest-PCS thunks with
+ * process-lifetime validity. The linker path never runs constructors/JNI_OnLoad. */
+int titan_native_loader_init_elf32(TitanNativeLoader *loader,
+                                   const char *native_lib_dir,
+                                   const char *const *roots,
+                                   size_t root_count,
+                                   const DynLibFunction *providers,
+                                   size_t provider_count,
+                                   int require_android_soft_abi);
+int titan_native_loader_init_clash_royale_elf32(
+    TitanNativeLoader *loader, const char *native_lib_dir,
+    const DynLibFunction *providers, size_t provider_count);
+
 int titan_native_loader_init(TitanNativeLoader *loader,
                              DynLibFunction *base_symbols,
                              size_t base_symbol_count,

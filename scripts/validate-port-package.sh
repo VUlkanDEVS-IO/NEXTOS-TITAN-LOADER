@@ -3,13 +3,14 @@
 set -eu
 ROOT="${1:-dist/darklauncher}"
 [ -d "$ROOT" ] || { echo "package directory missing: $ROOT" >&2; exit 1; }
-for f in darklauncher titan-android-host-probe DARKLAUNCHER.sh install-game.sh README.md LEIA-ME-ANTES.txt games.json runtime.json controls.json ARM32-LINKER-PLAN.md inventory-arm32-elf.py; do
+for f in darklauncher titan-android-host-probe DARKLAUNCHER.sh install-game.sh README.md LEIA-ME-ANTES.txt games.json runtime.json controls.json ARM32-LINKER-PLAN.md inventory-arm32-elf.py titan_elf32_linker.h titan_elf32_linker.c titan_elf32_linker_test.c; do
   [ -s "$ROOT/$f" ] || { echo "missing package file: $f" >&2; exit 1; }
 done
 for f in DARKLAUNCHER.sh install-game.sh; do
   sh -n "$ROOT/$f"
 done
 python3 "$ROOT/inventory-arm32-elf.py" --self-test
+[ -s "$ROOT/titan_elf32_linker.c" ] && [ -s "$ROOT/titan_elf32_linker.h" ]
 readelf -h "$ROOT/darklauncher" | grep -q 'Class:.*ELF32'
 readelf -h "$ROOT/darklauncher" | grep -q 'Machine:.*ARM'
 readelf -A "$ROOT/darklauncher" | grep -q 'Tag_ABI_VFP_args: VFP registers'
@@ -64,7 +65,7 @@ if [ -n "$ARCHIVE" ]; then
   [ -s "$ARCHIVE" ] || { echo "package ZIP missing: $ARCHIVE" >&2; exit 1; }
   unzip -tq "$ARCHIVE" >/dev/null
   listing="$(unzip -Z1 "$ARCHIVE")"
-  for f in darklauncher/darklauncher darklauncher/DARKLAUNCHER.sh darklauncher/install-game.sh darklauncher/ARM32-LINKER-PLAN.md darklauncher/LEIA-ME-ANTES.txt; do
+  for f in darklauncher/darklauncher darklauncher/DARKLAUNCHER.sh darklauncher/install-game.sh darklauncher/ARM32-LINKER-PLAN.md darklauncher/titan_elf32_linker.c darklauncher/titan_elf32_linker.h darklauncher/LEIA-ME-ANTES.txt; do
     printf '%s\n' "$listing" | grep -Fxq "$f" || { echo "ZIP entry missing: $f" >&2; exit 1; }
   done
   mkdir -p "$tmp/archive"

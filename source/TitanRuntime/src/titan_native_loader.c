@@ -31,6 +31,23 @@ static const char *const k_clash_royale_modules[7] = {
     "libscid_sdk.so",
     "libg.so"
 };
+static const char *const k_clash_royale_all_modules[] = {
+    "libQuagoTool.so",
+    "libandroidx.graphics.path.so",
+    "libapp.so",
+    "libc++_shared.so",
+    "libdatastore_shared_counter.so",
+    "libflutter.so",
+    "libfmod.so",
+    "libfmodstudio.so",
+    "libg.so",
+    "libimage_processing_util_jni.so",
+    "libscid_sdk.so",
+    "libsentry-android.so",
+    "libsentry.so",
+    "libsupercell_clashroyale.so"
+};
+
 /* so_util maps each PT_LOAD at base + p_vaddr and sizes through the final
  * non-executable segment. Calculate that span from the actual ELF. */
 static int titan_elf32_mapping_size(const char *path, size_t *out_size,
@@ -227,9 +244,14 @@ static const uint32_t *titan_dl_exidx_backend(void *opaque, const void *pc,
                                                      pc, count);
 }
 static int titan_dl_valid_handle(TitanNativeLoader *loader, void *handle) {
+    if (!loader) return 0;
     if (!handle || handle == (void *)loader || handle == RTLD_NEXT) return 1;
     for (size_t i = 0; i < loader->module_count; ++i)
         if (handle == (void *)&loader->modules[i]) return 1;
+    if (loader->elf32_namespace) {
+        for (size_t i = 0; i < loader->elf32_namespace->object_count; ++i)
+            if (handle == (void *)loader->elf32_namespace->objects[i]) return 1;
+    }
     return 0;
 }
 static void *titan_dl_open_backend(void *opaque, const char *name, int flags) {
@@ -237,6 +259,12 @@ static void *titan_dl_open_backend(void *opaque, const char *name, int flags) {
     (void)flags; /* All accepted modules are already mapped and relocated. */
     if (!loader || !loader->initialized) return NULL;
     if (!name || !name[0]) return loader;
+    if (loader->elf32_namespace) {
+        for (size_t i = 0; i < loader->elf32_namespace->object_count; ++i) {
+            TitanElf32Object *object = loader->elf32_namespace->objects[i];
+            if (object && strcmp(name, object->soname) == 0) return object;
+        }
+    }
     if (!strcmp(name, "libc.so") || !strcmp(name, "libm.so") ||
         !strcmp(name, "libdl.so") || !strcmp(name, "liblog.so") ||
         !strcmp(name, "libandroid.so") || !strcmp(name, "libEGL.so") ||
@@ -306,6 +334,48 @@ static int titan_native_loader_init_list(TitanNativeLoader *loader,
     return 0;
 }
 
+
+int titan_native_loader_init_elf32(TitanNativeLoader *loader,
+                                   const char *native_lib_dir,
+                                   const char *const *roots,
+                                   size_t root_count,
+                                   const DynLibFunction *providers,
+                                   size_t provider_count,
+                                   int require_android_soft_abi) {
+    TitanElf32Namespace *ns;
+    int rc;
+    if (!loader || !native_lib_dir || !roots || !root_count ||
+        (provider_count && !providers) || root_count > TITAN_NATIVE_MAX_MODULES)
+        return -1;
+    memset(loader, 0, sizeof(*loader));
+    ns = (TitanElf32Namespace *)calloc(1, sizeof(*ns));
+    if (!ns) return -1;
+    rc = titan_elf32_namespace_link(ns, native_lib_dir, roots, root_count,
+                                    providers, provider_count,
+                                    require_android_soft_abi);
+    if (rc != 0) {
+        free(ns);
+        fprintf(stderr, "[TitanLoader] ARM32 ELF linker rejected namespace (code %d)\\n", rc);
+        return rc;
+    }
+    loader->elf32_namespace = ns;
+    loader->initialized = 1;
+    titan_platform_set_dl_backend(loader, titan_dl_open_backend,
+                                  titan_dl_sym_backend, titan_dl_close_backend);
+    titan_platform_set_dl_addr_backend(titan_dl_addr_backend,
+                                       titan_dl_exidx_backend);
+    return 0;
+}
+
+int titan_native_loader_init_clash_royale_elf32(
+    TitanNativeLoader *loader, const char *native_lib_dir,
+    const DynLibFunction *providers, size_t provider_count) {
+    return titan_native_loader_init_elf32(
+        loader, native_lib_dir, k_clash_royale_all_modules,
+        sizeof(k_clash_royale_all_modules) / sizeof(k_clash_royale_all_modules[0]),
+        providers, provider_count, 1);
+}
+
 int titan_native_loader_init(TitanNativeLoader *loader,
                              DynLibFunction *base_symbols,
                              size_t base_symbol_count,
@@ -357,6 +427,8 @@ int titan_native_loader_init_clash_royale_with_backend(
 uintptr_t titan_native_loader_find(TitanNativeLoader *loader,
                                    const char *symbol_name) {
     if (!loader || !symbol_name) return 0;
+    if (loader->elf32_namespace)
+        return titan_elf32_namespace_find(loader->elf32_namespace, symbol_name);
     for (int i = loader->symbol_count - 1; i >= 0; --i)
         if (loader->symbols[i].symbol &&
             strcmp(loader->symbols[i].symbol, symbol_name) == 0)
@@ -367,6 +439,52 @@ int titan_native_loader_dladdr(TitanNativeLoader *loader, const void *address,
                                TitanGuestDlInfo *info) {
     if (!loader || !address || !info) return 0;
     memset(info, 0, sizeof(*info));
+    if (loader->elf32_namespace) {
+        TitanElf32Namespace *ns = loader->elf32_namespace;
+        uintptr_t pc_guest = (uintptr_t)address & ~(uintptr_t)1u;
+        for (size_t i = 0; i < ns->object_count; ++i) {
+            TitanElf32Object *object = ns->objects[i];
+            if (!object || pc_guest < object->load_bias + object->min_vaddr ||
+                pc_guest >= object->load_bias + object->max_vaddr) continue;
+            uint32_t guest_pc = (uint32_t)(pc_guest - object->load_bias);
+            int executable = 0;
+            for (size_t seg = 0; seg < object->segment_count; ++seg) {
+                TitanElf32Segment *segment = &object->segments[seg];
+                uint64_t end = (uint64_t)segment->vaddr + segment->memsz;
+                if ((segment->flags & PF_X) && guest_pc >= segment->vaddr &&
+                    (uint64_t)guest_pc < end) { executable = 1; break; }
+            }
+            if (!executable) continue;
+            info->dli_fname = object->soname;
+            info->dli_fbase = object->mapping;
+            uintptr_t best = 0;
+            for (size_t j = 1; j < object->dynsym_count; ++j) {
+                const Elf32_Sym *symbol = &object->dynsym[j];
+                unsigned bind = ELF32_ST_BIND(symbol->st_info);
+                unsigned type = ELF32_ST_TYPE(symbol->st_info);
+                unsigned visibility = ELF32_ST_VISIBILITY(symbol->st_other);
+                uintptr_t value;
+                if (symbol->st_shndx == SHN_UNDEF ||
+                    (bind != STB_GLOBAL && bind != STB_WEAK && bind != STB_GNU_UNIQUE) ||
+                    (type != STT_FUNC && type != STT_NOTYPE) ||
+                    visibility == STV_HIDDEN || visibility == STV_INTERNAL ||
+                    symbol->st_name >= object->dynstr_size ||
+                    !memchr(object->dynstr + symbol->st_name, 0,
+                            object->dynstr_size - symbol->st_name)) continue;
+                value = symbol->st_shndx == SHN_ABS
+                    ? symbol->st_value
+                    : object->load_bias + symbol->st_value;
+                if ((value & ~(uintptr_t)1u) <= pc_guest &&
+                    (value & ~(uintptr_t)1u) >= best) {
+                    best = value & ~(uintptr_t)1u;
+                    info->dli_sname = object->dynstr + symbol->st_name;
+                    info->dli_saddr = (void *)value;
+                }
+            }
+            return 1;
+        }
+        return 0;
+    }
     uintptr_t pc = (uintptr_t)address & ~(uintptr_t)1u;
     for (size_t i = 0; i < loader->module_count; ++i) {
         TitanNativeModule *module = &loader->modules[i];
@@ -393,6 +511,8 @@ const uint32_t *titan_native_loader_dl_unwind_find_exidx(
     TitanNativeLoader *loader, const void *pc, int *count) {
     if (count) *count = 0;
     if (!loader || !pc || !count) return NULL;
+    if (loader->elf32_namespace)
+        return titan_elf32_namespace_find_exidx(loader->elf32_namespace, pc, count);
     uintptr_t address = (uintptr_t)pc & ~(uintptr_t)1u;
     for (size_t i = 0; i < loader->module_count; ++i) {
         TitanNativeModule *module = &loader->modules[i];
@@ -407,6 +527,14 @@ const uint32_t *titan_native_loader_dl_unwind_find_exidx(
 void titan_native_loader_dispose(TitanNativeLoader *loader) {
     if (!loader) return;
     titan_platform_set_dl_backend(NULL, NULL, NULL, NULL);
+    if (loader->elf32_namespace) {
+        titan_platform_set_dl_addr_backend(NULL, NULL);
+        titan_elf32_namespace_unload(loader->elf32_namespace);
+        free(loader->elf32_namespace);
+        free(loader->symbols);
+        memset(loader, 0, sizeof(*loader));
+        return;
+    }
     titan_platform_set_dl_addr_backend(NULL, NULL);
     /* The current so_util implementation has single-module global state.
      * Mappings stay resident until teardown to keep snapshot strings valid. */

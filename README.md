@@ -25,7 +25,7 @@ Launcher nativo experimental para o R36S (RK3326), com perfis separados para os 
 - Adaptador de runtime que bloqueia a inicialização com uma mensagem clara.
 - Perfis iniciais de controles, ainda sem injeção de toque.
 - Script de diagnóstico read-only para o R36S.
-- ZIP de SD-card validado na Build 684: launcher ARMHF, probe, scripts, perfis e documentação; integridade do arquivo e staging verificados em CI.
+- ZIP de SD-card validado na Build 686: launcher ARMHF, probe, scripts, perfis, documentação e ferramenta de inventário ELF ARM32. Build 687 adiciona o núcleo experimental do linker como fonte de desenvolvimento.
 
 ## Inventário para o linker ARM32
 
@@ -47,4 +47,4 @@ O projeto não modifica APKs, não contorna autenticação, não burla anti-chea
 ## Build
 O pacote darklauncher-r36s-armhf.zip é montado e validado pelo GitHub Actions. Ele contém o launcher SDL2 ARMHF, probe de diagnóstico, scripts, perfis e documentação. Não inclui APKs de jogos, ART, Bionic ou Android Framework. Requer as bibliotecas SDL2/ARMHF disponíveis no firmware do aparelho. O arquivo ZIP pode ser baixado na aba Actions do repositório.
 
-Consulte `docs/STATUS.md`, `docs/OFFICIAL-APK-COMPATIBILITY.md` e `docs/ARM32-LINKER-PLAN.md` antes de instalar ou avançar no runtime.
+Consulte `docs/STATUS.md`, `docs/OFFICIAL-APK-COMPATIBILITY.md` e `docs/ARM32-LINKER-PLAN.md` antes de instalar ou avançar no runtime. O linker ELF32 ARM novo é experimental e opt-in; não torna o APK executável por si só.

@@ -22,7 +22,7 @@ static int valid_soname(const char *name) {
 static int is_platform_provider(const char *name) {
     static const char *const providers[] = {
         "libc.so", "libm.so", "libdl.so", "liblog.so", "libandroid.so",
-        "libEGL.so", "libGLESv1_CM.so", "libGLESv2.so", "libOpenSLES.so",
+        "libEGL.so", "libGLESv1_CM.so", "libGLESv2.so", "libOpenSLES.so", "libstdc++.so",
         "libz.so", "libjnigraphics.so"
     };
     for(size_t i=0;i<sizeof(providers)/sizeof(providers[0]);++i)

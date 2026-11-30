@@ -11,6 +11,15 @@ Atualizado em 2026-11-30. A Build 684 do GitHub Actions foi concluída com suces
 - Limite funcional: o launcher não executa o Clash Royale. O adaptador de runtime continua bloqueando o launch porque ART, Bionic e Android Framework não estão implementados como um guest Android funcional.
 - O estado exibido pela interface é PREPARADO: significa somente que o arquivo foi extraído/preparado no cartão SD; não significa instalação Android.
 
+## Build 687 — linker ARM32 experimental integrado
+
+- Criado o núcleo ELF32 ARM separado: mapeamento PT_LOAD/BSS, staging RW com proteção final W^X, dynamic tags, SysV/GNU hash, dynsym, resolução guest/provedores explícitos e aplicação transacional de relocations REL selecionadas.
+- Relocations iniciais: R_ARM_RELATIVE, ABS32, REL32, GLOB_DAT, JUMP_SLOT, TLS_DTPMOD32, TLS_DTPOFF32; TLS por blocos independentes por thread, preservação do bit Thumb e consulta PT_ARM_EXIDX.
+- Criada API opt-in no TitanNativeLoader com os 14 nomes de bibliotecas do Clash Royale; o caminho legado so_util permanece intacto. A rota nova não executa constructors nem JNI_OnLoad.
+- Self-test host e build/teste ARMHF-QEMU adicionados ao Actions. A aprovação da CI será registrada após a execução.
+- Limites: sem RELA/RELR, Android packed relocations, symbol versions, IFUNC/COPY/TLSDESC, branch relocations de instrução, unwinder completo ou TCB real do Bionic. Imports fortes ainda exigem provedores guest-PCS.
+- Inventário das relocation types reais e execução no R36S continuam pendentes; os 14 .so binários originais ainda não foram fornecidos ao ambiente.
+
 ## Linker ARM32 — primeira ferramenta
 
 - Adicionada a ferramenta `scripts/inventory-arm32-elf.py`: gera inventário reproduzível de cada `.so`, hash, ELF header, PT_LOAD/TLS/EXIDX, tags dinâmicas, DT_NEEDED, relocations, símbolos indefinidos/exports e resumo de versões.

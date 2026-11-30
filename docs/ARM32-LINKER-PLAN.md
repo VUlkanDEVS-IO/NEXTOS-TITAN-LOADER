@@ -6,6 +6,26 @@ Implementar um linker/carregador dinâmico ARM32 próprio para os módulos ELF c
 
 O escopo é o linker de bibliotecas nativas. Ele não substitui ART, Bionic, Binder, Android Framework, EGL/GLES, áudio ou os serviços Android. A conclusão do linker é um requisito importante do runtime, mas não torna um APK Android executável por si só.
 
+## Entrega incremental — linker ARM32 integrado (Build 687)
+
+A implementação experimental está em `source/TitanRuntime/src/titan_elf32_linker.c` e `source/TitanRuntime/include/titan_elf32_linker.h`. A API opt-in `titan_native_loader_init_clash_royale_elf32()` integra o namespace novo ao TitanNativeLoader. O caminho antigo baseado em `so_util` continua preservado e não é substituído automaticamente.
+
+**O que este núcleo implementa:**
+- Mapeamento ELF32 LE EM_ARM ET_DYN por segmentos PT_LOAD, alinhamento, BSS anônimo zerado, validação dos limites e staging RW sem RWX. Após o link, mprotect define permissões finais por página e páginas W+X são rejeitadas.
+- Parsing de PT_DYNAMIC, DT_STRTAB/STRSZ, DT_SYMTAB/SYMENT, SysV DT_HASH e GNU DT_GNU_HASH, DT_REL/DT_JMPREL e imports/exports de .dynsym.
+- Resolução em escopo guest por ordem de dependências, depois provedores explícitos; símbolos globais precedem weak, local/hidden/internal não vazam. Não há fallback para dlopen/dlsym do host.
+- Aplicação transacional de relocations REL: R_ARM_NONE, RELATIVE, ABS32, REL32, GLOB_DAT, JUMP_SLOT, TLS_DTPMOD32 e TLS_DTPOFF32. R_ARM_TLS_TPOFF32 só é aceito quando o chamador configura um offset TP estático ABI-correto. Destinos e duplicatas são validados antes de gravar.
+- PT_TLS recebe IDs de módulo e blocos de dados independentes por thread, com cópia do template e zero-fill; ponteiros de função mantêm o bit Thumb.
+- PT_ARM_EXIDX é validado, associado ao módulo e consultável por PC.
+- O loader oferece uma API opt-in que monta os 14 roots conhecidos do Clash Royale através do grafo DT_NEEDED, publica find/dladdr/exidx e não executa constructors nem JNI_OnLoad.
+
+**Limites que continuam abertos:**
+- A matriz real de relocation types das 14 bibliotecas ainda depende dos arquivos .so originais do split oficial. A auditoria estática no repositório não contém os binários completos.
+- RELA/RELR, Android packed relocations, symbol version resolution, IFUNC/IRELATIVE, COPY, TLSDESC, R_ARM_CALL/THM_CALL e outros branch relocations de instrução são rejeitados. Não há unwinder completo: PT_ARM_EXIDX é disponibilizado ao runtime, mas não realiza unwinding sozinho.
+- O TLS implementado fornece blocos e DTPMOD/DTPOFF; não conecta ainda o thread pointer/TCB real do Bionic. TPOFF requer offset estático fornecido pelo chamador.
+- A rota nova exige provedores Android reais em guest-PCS. Até ter uma tabela completa de provedores, imports fortes desconhecidos abortam o link.
+- A rota não é ativada automaticamente para o APK oficial e não representa ART, Android Framework ou jogo funcionando no R36S.
+
 ## Ponto de partida verificado no repositório
 
 - O parser atual valida ELF32 little-endian ARM ET_DYN e a metadata DT_REL / DT_JMPREL em formato REL, incluindo limites de arquivo, destinos dentro de PT_LOAD e rejeição de tabelas sobrepostas.
