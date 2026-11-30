@@ -59,6 +59,8 @@ int main(void) {
     write_file(root, "dev/mali0", "fixture\n");
     write_file(root, "sys/fs/cgroup/cgroup.controllers",
                "cpuset cpu io memory pids\n");
+    write_file(root, "sys/fs/cgroup/memory.max", "268435456\n");
+    write_file(root, "sys/fs/cgroup/memory.current", "1048576\n");
     snprintf(config, sizeof(config), "%s/kernel.config", root);
     write_file(root, "kernel.config",
                "CONFIG_ANDROID_BINDER_IPC=y\n"
