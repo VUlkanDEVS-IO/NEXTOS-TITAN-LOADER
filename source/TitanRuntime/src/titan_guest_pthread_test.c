@@ -206,6 +206,7 @@ static atomic_int cxa_dtor_second_order, cxa_cancel_dtor_count;
 static atomic_int cxa_guard_waiter_ready, cxa_guard_waiter_result;
 static atomic_int cxa_reentrant_outer_order, cxa_reentrant_inner_order;
 static atomic_int cxa_main_dtor_count;
+static atomic_int cxa_worker7_dtor_count, cxa_worker8_dtor_count;
 static uint32_t tls_key, tls_delete_key;
 static void TITAN_GUEST_ABI tls_destructor(void *p){if(p==(void *)(uintptr_t)0x1234)atomic_fetch_add(&destructor_count,1);}
 static void TITAN_GUEST_ABI once_callback(void){atomic_fetch_add(&once_count,1);}
@@ -269,6 +270,10 @@ static void TITAN_GUEST_ABI cxa_tls_test_destructor(void *opaque) {
         atomic_store(&cxa_reentrant_inner_order, sequence);
     } else if (value == 6) {
         atomic_fetch_add(&cxa_main_dtor_count, 1);
+    } else if (value == 7) {
+        atomic_fetch_add(&cxa_worker7_dtor_count, 1);
+    } else if (value == 8) {
+        atomic_fetch_add(&cxa_worker8_dtor_count, 1);
     }
 }
 static void *TITAN_GUEST_ABI cxa_tls_worker(void *unused) {
@@ -278,6 +283,12 @@ static void *TITAN_GUEST_ABI cxa_tls_worker(void *unused) {
     if (cxa_thread_atexit_fn(cxa_tls_test_destructor,
             (void *)(uintptr_t)2, (void *)0xC001) != 0) return (void *)2;
     return (void *)(uintptr_t)0xDE;
+}
+static void *TITAN_GUEST_ABI cxa_isolation_worker(void *opaque) {
+    uintptr_t value = (uintptr_t)opaque;
+    if (cxa_thread_atexit_fn(cxa_tls_test_destructor,
+            (void *)value, (void *)0xC005) != 0) return (void *)1;
+    return (void *)(value + 0x100);
 }
 static void *TITAN_GUEST_ABI cxa_reentrant_worker(void *unused) {
     (void)unused;
@@ -684,6 +695,22 @@ int main(void){
     if (atomic_load(&cxa_dtor_sequence) != 2 ||
         atomic_load(&cxa_reentrant_outer_order) != 1 ||
         atomic_load(&cxa_reentrant_inner_order) != 2) return 249;
+    /* Two live workers own independent TLS destructor lists, even when they
+     * register the same callback concurrently with distinct object values. */
+    atomic_store(&cxa_worker7_dtor_count, 0);
+    atomic_store(&cxa_worker8_dtor_count, 0);
+    uint32_t cxa_worker7_tid = 0, cxa_worker8_tid = 0;
+    if (create_fn(&cxa_worker7_tid, NULL, cxa_isolation_worker,
+            (void *)(uintptr_t)7) != 0 || !cxa_worker7_tid) return 252;
+    if (create_fn(&cxa_worker8_tid, NULL, cxa_isolation_worker,
+            (void *)(uintptr_t)8) != 0 || !cxa_worker8_tid) return 253;
+    void *cxa_worker7_result = NULL, *cxa_worker8_result = NULL;
+    if (join_fn(cxa_worker7_tid, &cxa_worker7_result) != 0 ||
+        cxa_worker7_result != (void *)(uintptr_t)0x107) return 254;
+    if (join_fn(cxa_worker8_tid, &cxa_worker8_result) != 0 ||
+        cxa_worker8_result != (void *)(uintptr_t)0x108) return 255;
+    if (atomic_load(&cxa_worker7_dtor_count) != 1 ||
+        atomic_load(&cxa_worker8_dtor_count) != 1) return 256;
     /* Worker cleanup must not drain the main thread's TLS destructor list. */
     if (atomic_load(&cxa_main_dtor_count) != 0) return 251;
     if (setname_fn(main_guest_tid, "thread-name-is-too-long") != ERANGE) return 29;
