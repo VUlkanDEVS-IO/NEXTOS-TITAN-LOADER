@@ -4,11 +4,6 @@ Atualizado em 2026-11-29. Progresso incremental: Builds 1–87/100 aprovadas em 
 
 ## Em validação
 - Build 88/100: iniciado o caminho de runtime Android convidado no NEXTOS. Adicionado o diagnóstico ARMHF titan-android-host-probe para inventariar Binder, Ashmem/memfd, namespaces, cgroups, RAM/swap e nós gráficos no kernel Linux real; teste de host e QEMU ARMHF integrado ao CI. Ainda não inicializa ART ou Framework; CI em validação.
-- Build 87/100: teste de cancelamento de `sem_timedwait`: cancela um waiter com prazo futuro, exige `PTHREAD_CANCELED` e confirma que o token publicado depois continua consumível; CI em validação.
-- Build 77/100: teste de isolamento entre duas listas de destrutores C++ TLS de workers distintos; ambos registram o mesmo callback com objetos diferentes, são executados/encerrados independentemente e cada destrutor deve disparar exatamente uma vez. CI pendente.
-- Build 75/100: ampliados os testes de `__cxa_thread_atexit_impl` para cobrir registro reentrante de outro destrutor durante a execução do primeiro, verificando a ordem LIFO; CI pendente.
-- Build 76/100: adicionados `__cxa_guard_acquire`, `__cxa_guard_release` e `__cxa_guard_abort`, com tabela de guard objects e espera de threads concorrentes; grava o byte de inicialização do ABI e acorda os waiters após release/abort. Testes de inicializador único, waiter concorrente, abort/retry e argumentos nulos. CI pendente.
-- Build 74/100: adicionados `__cxa_thread_atexit_impl` e alias `__cxa_thread_atexit`; destructors C++ são registrados por thread e executados em ordem LIFO no encerramento normal ou cancelamento. Os handles DSO são retidos no registro; descarregamento dinâmico de DSO com destructors pendentes continua fora do escopo. Testes de LIFO, thread normal, cancelamento e callback nulo. CI pendente.
 
 
 
@@ -30,6 +25,7 @@ Atualizado em 2026-11-29. Progresso incremental: Builds 1–87/100 aprovadas em 
 - Build 24/100: ampliado `fcntl` para aceitar stdin/stdout/stderr diretamente, preservando duplicação para o espaço de FDs virtuais; testes de `F_GETFL`, `F_GETFD` e `F_DUPFD` no stdout. CI #46318867932, #46318887664 e #46318896756 aprovados.
 
 ## Concluído nesta etapa
+- Build 87/100: teste de cancelamento de `sem_timedwait`: cancela um waiter com prazo futuro, exige `PTHREAD_CANCELED` e confirma que um token publicado depois continua consumível; CI #46332161624 aprovado.
 - Build 86/100: teste de cancelamento de `sem_wait`: waiter bloqueado termina como `PTHREAD_CANCELED`, e o token publicado depois permanece disponível para `sem_trywait`; CI #46331983716 aprovado.
 - Build 85/100: `pthread_once` restaura o estado não inicializado quando a thread do inicializador é cancelada, acordando waiters para permitir retry; teste confirma `PTHREAD_CANCELED` e inicialização posterior. CI #46331666004 aprovado.
 - Build 84/100: `tls_lookup` rejeita handles TLS com bits superiores fora do formato de 8 bits de slot + 16 bits de geração; testes impedem leitura/escrita com identificadores malformados. CI #46330815194, #46330804420 e #46330792947 aprovados.
