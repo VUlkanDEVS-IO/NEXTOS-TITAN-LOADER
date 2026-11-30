@@ -2,6 +2,7 @@
 #define _FILE_OFFSET_BITS 64
 #include "titan_native_loader.h"
 #include "titan_platform_imports.h"
+#include "titan_elf_dependency_graph.h"
 #include <elf.h>
 #include <dlfcn.h>
 #include <errno.h>
@@ -192,7 +193,8 @@ static int load_one(TitanNativeLoader *loader, const char *directory,
     }
     so_free_temp();
     module = &loader->modules[loader->module_count++];
-    module->soname = soname;
+    memcpy(module->soname_storage, soname, strlen(soname) + 1);
+    module->soname = module->soname_storage;
     module->mapping = mapping;
     module->mapping_size = map_size;
     module->loaded = 1;
@@ -258,11 +260,22 @@ static int titan_native_loader_init_list(TitanNativeLoader *loader,
                                            size_t module_count,
                                            int run_elf_constructors,
                                            int require_android_soft_abi) {
+    TitanElfLoadPlan plan;
+    int plan_result;
     if (!loader || !base_symbols || base_symbol_count == 0 ||
         !native_lib_dir || !native_lib_dir[0] || base_symbol_count > INT32_MAX ||
         !modules || module_count == 0 ||
-        module_count > sizeof(loader->modules) / sizeof(loader->modules[0]))
+        module_count > TITAN_NATIVE_MAX_MODULES)
         return -1;
+    /* Resolve and validate the complete closure before mapping any guest ELF.
+     * DFS postorder guarantees each dependency is available before its user. */
+    plan_result = titan_elf_build_load_plan(native_lib_dir, modules,
+                                             module_count, &plan);
+    if (plan_result != 0) {
+        fprintf(stderr, "[TitanLoader] dependency graph rejected (code %d)\\n",
+                plan_result);
+        return -1;
+    }
     memset(loader, 0, sizeof(*loader));
     loader->symbols = (DynLibFunction *)malloc(
         sizeof(DynLibFunction) * base_symbol_count);
@@ -270,8 +283,8 @@ static int titan_native_loader_init_list(TitanNativeLoader *loader,
     memcpy(loader->symbols, base_symbols,
            sizeof(DynLibFunction) * base_symbol_count);
     loader->symbol_count = (int)base_symbol_count;
-    for (size_t i = 0; i < module_count; ++i) {
-        if (load_one(loader, native_lib_dir, modules[i],
+    for (size_t i = 0; i < plan.count; ++i) {
+        if (load_one(loader, native_lib_dir, plan.order[i],
                      run_elf_constructors, require_android_soft_abi) != 0) {
             titan_native_loader_dispose(loader);
             return -1;
