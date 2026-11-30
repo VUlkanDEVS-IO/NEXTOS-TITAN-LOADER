@@ -64,7 +64,16 @@ int main(void) {
         assert(symlink("../hwbinder", path) == 0);
     }
     write_file(root, "dev/ashmem", "fixture\n");
-    write_file(root, "dev/mali0", "fixture\n");
+    /* Look-alike regular files must not be reported as graphics devices. */
+    write_file(root, "dev/mali0", "regular-file fixture\n");
+    write_file(root, "dev/dri/renderD128", "regular-file fixture\n");
+    write_file(root, "dev/fb0", "regular-file fixture\n");
+    {
+        char path[1024];
+        /* Character-device type is required, but this is not a real GPU. */
+        snprintf(path, sizeof(path), "%s/dev/dri/card0", root);
+        assert(symlink("/dev/null", path) == 0);
+    }
     write_file(root, "sys/fs/cgroup/cgroup.controllers",
                "cpuset cpu io memory pids\n");
     write_file(root, "sys/fs/cgroup/memory.max", "268435456\n");
@@ -91,7 +100,11 @@ int main(void) {
     assert(report.binder_protocol_version == -1);
     assert(report.kernel_host_candidate == 0);
     assert((report.memory_devices & TITAN_ANDROID_ASHMEM) != 0u);
-    assert((report.gpu_devices & TITAN_ANDROID_GPU_MALI) != 0u);
+    /* Regular files with GPU node names are rejected. */
+    assert((report.gpu_devices & TITAN_ANDROID_GPU_MALI) == 0u);
+    assert((report.gpu_devices & TITAN_ANDROID_GPU_DRM_CARD) != 0u);
+    assert((report.gpu_devices & TITAN_ANDROID_GPU_DRM_RENDER) == 0u);
+    assert((report.gpu_devices & TITAN_ANDROID_GPU_FBDEV) == 0u);
     assert((report.namespaces & TITAN_ANDROID_NS_MOUNT) != 0u);
     assert((report.namespaces & TITAN_ANDROID_NS_PID) != 0u);
     assert(report.binder_ipc_config == 1);

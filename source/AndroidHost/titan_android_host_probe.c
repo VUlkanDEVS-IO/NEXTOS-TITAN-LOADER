@@ -190,10 +190,11 @@ static void probe_devices(const char *root, TitanAndroidHostReport *out) {
     }
     if (path_exists(root, "dev/ashmem"))
         out->memory_devices |= TITAN_ANDROID_ASHMEM;
-    if (path_exists(root, "dev/mali0") || path_exists(root, "dev/mali"))
+    if (path_is_character_device(root, "dev/mali0") ||
+        path_is_character_device(root, "dev/mali"))
         out->gpu_devices |= TITAN_ANDROID_GPU_MALI;
     for (i = 0; i < sizeof(gpu) / sizeof(gpu[0]); ++i)
-        if (path_exists(root, gpu[i].path))
+        if (path_is_character_device(root, gpu[i].path))
             out->gpu_devices |= gpu[i].bit;
 }
 

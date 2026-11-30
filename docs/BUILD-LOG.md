@@ -1,3 +1,10 @@
+## Build 94/100 — GPU: rejeitar arquivos comuns com nomes de dispositivos gráficos
+
+- A enumeração de nós gráficos agora só registra os caminhos quando o objeto resolvido é um dispositivo de caractere (S_ISCHR).
+- Arquivos regulares nomeados mali0, renderD128 ou fb0 deixam de produzir falso positivo; o alias mali também recebe a mesma verificação.
+- Fixtures cobrem arquivos regulares rejeitados e /dev/null como dispositivo de caractere genérico. O teste não declara /dev/null como GPU funcional: tipo de nó não prova driver, ioctl, OpenGL ES, Vulkan ou aceleração.
+- CI pendente; sem teste físico no R36S.
+
 ## Build 93/100 — Binder: confirmar tipo real do nó de dispositivo
 
 - O probe só contabiliza /dev/binder, /dev/hwbinder e /dev/vndbinder quando o caminho resolvido é um dispositivo de caractere (S_ISCHR).
