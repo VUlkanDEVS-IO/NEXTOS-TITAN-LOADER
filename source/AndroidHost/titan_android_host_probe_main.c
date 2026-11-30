@@ -4,17 +4,11 @@
 #include <stdlib.h>
 #include <string.h>
 
-static void print_bool(const char *name, int value, int *first) {
-    printf("%s\"%s\":%s", *first ? "" : ",", name,
-           value ? "true" : "false");
-    *first = 0;
-}
-
 int main(int argc, char **argv) {
     const char *root = "/";
     const char *config = NULL;
     TitanAndroidHostReport r;
-    int first = 1, i;
+    int i;
 
     for (i = 1; i < argc; ++i) {
         if (strcmp(argv[i], "--root") == 0 && i + 1 < argc) {
@@ -57,6 +51,5 @@ int main(int argc, char **argv) {
            r.kernel_host_candidate ? "true" : "false");
     printf("}\n");
 
-    (void)first;
     return 0;
 }
