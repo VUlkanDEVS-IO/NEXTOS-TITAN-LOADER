@@ -63,7 +63,6 @@ int main(void) {
     if(!has(&p,"liba.so",&a)||!has(&p,"libb.so",&b)||
        !has(&p,"libc.so",&c)||!has(&p,"libroot.so",&root)||
        !(c<a&&c<b&&a<root&&b<root))return 4;
-    unlink((char[512]){0});
     {
       const char *cycle_a[]={"libcycle-b.so"},*cycle_b[]={"libcycle-a.so"};
       const char *cycle_roots[]={"libcycle-a.so"};
