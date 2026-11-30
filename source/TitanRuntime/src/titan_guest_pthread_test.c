@@ -207,6 +207,7 @@ static atomic_int cxa_guard_waiter_ready, cxa_guard_waiter_result;
 static atomic_int cxa_reentrant_outer_order, cxa_reentrant_inner_order;
 static atomic_int cxa_main_dtor_count;
 static atomic_int cxa_worker7_dtor_count, cxa_worker8_dtor_count;
+static atomic_int cxa_cancel_reentrant_outer_order, cxa_cancel_reentrant_inner_order;
 static uint32_t tls_key, tls_delete_key;
 static void TITAN_GUEST_ABI tls_destructor(void *p){if(p==(void *)(uintptr_t)0x1234)atomic_fetch_add(&destructor_count,1);}
 static void TITAN_GUEST_ABI once_callback(void){atomic_fetch_add(&once_count,1);}
@@ -274,6 +275,15 @@ static void TITAN_GUEST_ABI cxa_tls_test_destructor(void *opaque) {
         atomic_fetch_add(&cxa_worker7_dtor_count, 1);
     } else if (value == 8) {
         atomic_fetch_add(&cxa_worker8_dtor_count, 1);
+    } else if (value == 9) {
+        int order = atomic_fetch_add(&cxa_dtor_sequence, 1) + 1;
+        atomic_store(&cxa_cancel_reentrant_outer_order, order);
+        if (cxa_thread_atexit_fn(cxa_tls_test_destructor,
+                (void *)(uintptr_t)10, (void *)0xC006) != 0)
+            atomic_store(&cxa_cancel_reentrant_inner_order, -1);
+    } else if (value == 10) {
+        int order = atomic_fetch_add(&cxa_dtor_sequence, 1) + 1;
+        atomic_store(&cxa_cancel_reentrant_inner_order, order);
     }
 }
 static void *TITAN_GUEST_ABI cxa_tls_worker(void *unused) {
@@ -295,6 +305,17 @@ static void *TITAN_GUEST_ABI cxa_reentrant_worker(void *unused) {
     if (cxa_thread_atexit_fn(cxa_tls_test_destructor,
             (void *)(uintptr_t)4, (void *)0xC003) != 0) return (void *)1;
     return (void *)(uintptr_t)0xD5;
+}
+static void *TITAN_GUEST_ABI cxa_cancel_reentrant_worker(void *unused) {
+    (void)unused;
+    if (cxa_thread_atexit_fn(cxa_tls_test_destructor,
+            (void *)(uintptr_t)9, (void *)0xC006) != 0) return (void *)1;
+    atomic_store(&cancel_worker_ready, 1);
+    for (;;) {
+        sched_yield();
+        testcancel_fn();
+    }
+    return NULL;
 }
 static void *TITAN_GUEST_ABI cxa_cancel_worker(void *unused) {
     (void)unused;
@@ -711,6 +732,24 @@ int main(void){
         cxa_worker8_result != (void *)(uintptr_t)0x108) return 255;
     if (atomic_load(&cxa_worker7_dtor_count) != 1 ||
         atomic_load(&cxa_worker8_dtor_count) != 1) return 256;
+    /* Cancellation cleanup must also drain destructors registered
+     * reentrantly by another destructor, preserving LIFO order. */
+    atomic_store(&cancel_worker_ready, 0);
+    atomic_store(&cxa_dtor_sequence, 0);
+    atomic_store(&cxa_cancel_reentrant_outer_order, 0);
+    atomic_store(&cxa_cancel_reentrant_inner_order, 0);
+    uint32_t cxa_cancel_reentrant_tid = 0;
+    if (create_fn(&cxa_cancel_reentrant_tid, NULL,
+            cxa_cancel_reentrant_worker, NULL) != 0 ||
+        !cxa_cancel_reentrant_tid) return 257;
+    while (!atomic_load(&cancel_worker_ready)) sched_yield();
+    if (cancel_fn(cxa_cancel_reentrant_tid) != 0) return 258;
+    void *cxa_cancel_reentrant_result = NULL;
+    if (join_fn(cxa_cancel_reentrant_tid, &cxa_cancel_reentrant_result) != 0 ||
+        cxa_cancel_reentrant_result != PTHREAD_CANCELED) return 259;
+    if (atomic_load(&cxa_dtor_sequence) != 2 ||
+        atomic_load(&cxa_cancel_reentrant_outer_order) != 1 ||
+        atomic_load(&cxa_cancel_reentrant_inner_order) != 2) return 260;
     /* Worker cleanup must not drain the main thread's TLS destructor list. */
     if (atomic_load(&cxa_main_dtor_count) != 0) return 251;
     if (setname_fn(main_guest_tid, "thread-name-is-too-long") != ERANGE) return 29;
