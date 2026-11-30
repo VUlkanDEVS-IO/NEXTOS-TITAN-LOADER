@@ -1,8 +1,9 @@
 # Estado do projeto
 
-Atualizado em 2026-11-29. Progresso incremental: Builds 1–86/100 aprovadas em CI; Build 87/100 em validação. A execução no R36S físico continua pendente. As Builds 49–51 passaram na suíte host/JNI, cross-compile ARMHF, testes ARMHF/QEMU e empacotamento DarkLauncher. A execução no R36S físico continua pendente.
+Atualizado em 2026-11-29. Progresso incremental: Builds 1–87/100 aprovadas em CI; Build 88/100 em validação. A execução no R36S físico continua pendente. As Builds 49–51 passaram na suíte host/JNI, cross-compile ARMHF, testes ARMHF/QEMU e empacotamento DarkLauncher. A execução no R36S físico continua pendente.
 
 ## Em validação
+- Build 88/100: iniciado o caminho de runtime Android convidado no NEXTOS. Adicionado o diagnóstico ARMHF titan-android-host-probe para inventariar Binder, Ashmem/memfd, namespaces, cgroups, RAM/swap e nós gráficos no kernel Linux real; teste de host e QEMU ARMHF integrado ao CI. Ainda não inicializa ART ou Framework; CI em validação.
 - Build 87/100: teste de cancelamento de `sem_timedwait`: cancela um waiter com prazo futuro, exige `PTHREAD_CANCELED` e confirma que o token publicado depois continua consumível; CI em validação.
 - Build 77/100: teste de isolamento entre duas listas de destrutores C++ TLS de workers distintos; ambos registram o mesmo callback com objetos diferentes, são executados/encerrados independentemente e cada destrutor deve disparar exatamente uma vez. CI pendente.
 - Build 75/100: ampliados os testes de `__cxa_thread_atexit_impl` para cobrir registro reentrante de outro destrutor durante a execução do primeiro, verificando a ordem LIFO; CI pendente.
