@@ -4,11 +4,13 @@
 #include <stdint.h>
 #include "nextos_so_util_api.h"
 #include "titan_platform_imports.h"
+#define TITAN_NATIVE_MAX_MODULES 64
 #ifdef __cplusplus
 extern "C" {
 #endif
 typedef struct TitanNativeModule {
     const char *soname;
+    char soname_storage[128];
     void *mapping;
     size_t mapping_size;
     int loaded;
@@ -23,7 +25,7 @@ typedef struct TitanNativeModule {
 typedef struct TitanNativeLoader {
     DynLibFunction *symbols;
     int symbol_count;
-    TitanNativeModule modules[14];
+    TitanNativeModule modules[TITAN_NATIVE_MAX_MODULES];
     size_t module_count;
     int initialized;
 } TitanNativeLoader;
