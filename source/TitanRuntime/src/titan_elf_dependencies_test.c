@@ -6,7 +6,7 @@
 #include <string.h>
 #include <unistd.h>
 static int fixture(const char *path, int malformed) {
-    Elf32_Ehdr eh; Elf32_Phdr ph[2]; Elf32_Dyn dyn[4];
+    Elf32_Ehdr eh; Elf32_Phdr ph[2]; Elf32_Dyn dyn[5];
     const char strings[] = "\0libc.so\0liblog.so\0";
     FILE *f = fopen(path, "wb"); if (!f) return -1;
     memset(&eh,0,sizeof(eh)); memcpy(eh.e_ident,ELFMAG,SELFMAG);
@@ -22,8 +22,9 @@ static int fixture(const char *path, int malformed) {
     dyn[0].d_tag=DT_STRTAB; dyn[0].d_un.d_ptr=sizeof(eh)+sizeof(ph)+sizeof(dyn);
     dyn[1].d_tag=DT_STRSZ; dyn[1].d_un.d_val=sizeof(strings);
     dyn[2].d_tag=DT_NEEDED; dyn[2].d_un.d_val=1;
-    if (!malformed) { dyn[3].d_tag=DT_NEEDED; dyn[3].d_un.d_val=9; }
-    else { dyn[3].d_tag=DT_NEEDED; dyn[3].d_un.d_val=0xfffffff0u; }
+    dyn[3].d_tag=DT_NEEDED; dyn[3].d_un.d_val=9;
+    if (!malformed) dyn[4].d_tag=DT_NULL;
+    else { dyn[4].d_tag=DT_NEEDED; dyn[4].d_un.d_val=0xfffffff0u; }
     int ok=fwrite(&eh,sizeof(eh),1,f)==1 && fwrite(ph,sizeof(ph),1,f)==1 &&
       fwrite(dyn,sizeof(dyn),1,f)==1 && fwrite(strings,sizeof(strings),1,f)==1;
     fclose(f); return ok?0:-1;
