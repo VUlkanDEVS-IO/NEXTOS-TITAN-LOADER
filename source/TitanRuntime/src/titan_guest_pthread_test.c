@@ -196,6 +196,8 @@ static atomic_int name_ready,name_release;
 static atomic_int detached_started,detached_release,detached_completed;
 static atomic_int rwlock_writer_acquired, spin_worker_acquired, barrier_worker_passed;
 static atomic_int cancel_worker_ready, sem_worker_ready, sem_worker_passed;
+static atomic_int cxa_dtor_sequence, cxa_dtor_first_order;
+static atomic_int cxa_dtor_second_order, cxa_cancel_dtor_count;
 static uint32_t tls_key, tls_delete_key;
 static void TITAN_GUEST_ABI tls_destructor(void *p){if(p==(void *)(uintptr_t)0x1234)atomic_fetch_add(&destructor_count,1);}
 static void TITAN_GUEST_ABI once_callback(void){atomic_fetch_add(&once_count,1);}
