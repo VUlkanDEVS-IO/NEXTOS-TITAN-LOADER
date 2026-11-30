@@ -33,6 +33,27 @@ printf 'fixture-only manifest placeholder\n' > "$tmp/apk-fixture/AndroidManifest
 grep -q 'PREPARADO_NO_CARTAO' "$tmp/install.log"
 [ -s "$tmp/installed/clash-royale/.darklauncher-ready" ]
 grep -qi 'not Android installation' "$tmp/installed/clash-royale/STATUS.txt"
+# Exercise XAPK: the installer must validate and stage nested APK splits.
+mkdir -p "$tmp/xapk-fixture"
+printf 'fixture-only manifest placeholder\n' > "$tmp/xapk-fixture/AndroidManifest.xml"
+(cd "$tmp/xapk-fixture" && zip -q "$tmp/xapk-fixture/base.apk" AndroidManifest.xml)
+(cd "$tmp/xapk-fixture" && zip -q "$tmp/imports/brawl-stars-fixture.xapk" base.apk)
+(cd "$tmp" && sh ./install-game.sh brawl-stars > brawl-xapk.log)
+grep -q 'PREPARADO_NO_CARTAO' "$tmp/brawl-xapk.log"
+[ -s "$tmp/installed/brawl-stars/.darklauncher-ready" ]
+[ -s "$tmp/installed/brawl-stars/base.apk" ]
+grep -qi 'not Android installation' "$tmp/installed/brawl-stars/STATUS.txt"
+# Exercise APKM independently using the same split-package shape.
+mkdir -p "$tmp/apkm-case/imports" "$tmp/apkm-case/installed" "$tmp/apkm-case/payload"
+cp "$ROOT/install-game.sh" "$tmp/apkm-case/install-game.sh"
+printf 'fixture-only manifest placeholder\n' > "$tmp/apkm-case/payload/AndroidManifest.xml"
+(cd "$tmp/apkm-case/payload" && zip -q "$tmp/apkm-case/payload/base.apk" AndroidManifest.xml)
+(cd "$tmp/apkm-case/payload" && zip -q "$tmp/apkm-case/imports/clash-royale-fixture.apkm" base.apk)
+(cd "$tmp/apkm-case" && sh ./install-game.sh clash-royale > apkm.log)
+grep -q 'PREPARADO_NO_CARTAO' "$tmp/apkm-case/apkm.log"
+[ -s "$tmp/apkm-case/installed/clash-royale/.darklauncher-ready" ]
+[ -s "$tmp/apkm-case/installed/clash-royale/base.apk" ]
+grep -qi 'not Android installation' "$tmp/apkm-case/installed/clash-royale/STATUS.txt"
 if (cd "$tmp" && sh ./install-game.sh unknown-game >/dev/null 2>&1); then
   echo "installer accepted an unknown game id" >&2
   exit 1
