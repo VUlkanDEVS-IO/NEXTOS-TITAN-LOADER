@@ -130,6 +130,13 @@ int titan_elf_inspect_relocations(const char *path,TitanElfRelocationSummary *ou
        !(d.have_jmprel&&d.have_pltrelsz&&d.have_pltrel))goto done;
     if(d.have_pltrel&&d.pltrel!=DT_REL)goto done;
     if(d.have_relcount&&(!d.have_rel||d.relcount>d.relsz/sizeof(Elf32_Rel)))goto done;
+    /* DT_REL and DT_JMPREL are separate relocation tables. Overlap would
+     * apply the same records twice (or interpret one table as two formats). */
+    if(d.have_rel&&d.have_jmprel&&d.relsz&&d.pltrelsz){
+        uint64_t rel_end=(uint64_t)d.rel+d.relsz;
+        uint64_t plt_end=(uint64_t)d.jmprel+d.pltrelsz;
+        if((uint64_t)d.rel<plt_end&&(uint64_t)d.jmprel<rel_end)goto done;
+    }
     if(d.have_rel&&add_table(f,file_size,ph,eh.e_phnum,d.rel,d.relsz,d.relent,out,0))goto done;
     if(d.have_jmprel&&add_table(f,file_size,ph,eh.e_phnum,d.jmprel,d.pltrelsz,sizeof(Elf32_Rel),out,1))goto done;
     result=0;
