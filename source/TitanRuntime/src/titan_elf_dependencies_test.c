@@ -1,3 +1,4 @@
+#define _GNU_SOURCE
 #include "titan_elf_dependencies.h"
 #include <elf.h>
 #include <stdio.h>
