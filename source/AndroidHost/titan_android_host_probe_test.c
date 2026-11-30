@@ -111,6 +111,11 @@ int main(void) {
     /* /dev/null is a character device, but it must fail DRM/FB ioctls. */
     assert(report.gpu_ioctl_devices == 0u);
     assert(report.gpu_drm_capabilities == 0u);
+    assert(report.framebuffer_width == 0u);
+    assert(report.framebuffer_height == 0u);
+    assert(report.framebuffer_bits_per_pixel == 0u);
+    assert(report.framebuffer_line_length == 0u);
+    assert(report.framebuffer_memory_bytes == 0u);
     assert(report.drm_driver_name[0] == '\0');
     assert(report.drm_driver_version_major == 0);
     assert(report.drm_driver_version_minor == 0);
