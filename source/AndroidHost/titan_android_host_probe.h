@@ -41,6 +41,10 @@ typedef struct TitanAndroidHostReport {
     uint32_t memory_devices;
     uint32_t gpu_devices; /* Character-device nodes present, not proof of acceleration. */
     uint32_t gpu_ioctl_devices; /* DRM version or valid framebuffer ioctl response. */
+    char drm_driver_name[64]; /* Sanitized name returned by DRM_IOCTL_VERSION. */
+    int drm_driver_version_major;
+    int drm_driver_version_minor;
+    int drm_driver_version_patchlevel;
     uint32_t namespaces;
     int binder_ipc_config;
     int binderfs_config;

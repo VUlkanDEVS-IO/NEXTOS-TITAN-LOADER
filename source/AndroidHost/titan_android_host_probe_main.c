@@ -40,6 +40,10 @@ int main(int argc, char **argv) {
     printf("  \"memory_devices_mask\":%u,\n", r.memory_devices);
     printf("  \"gpu_devices_mask\":%u,\n", r.gpu_devices);
     printf("  \"gpu_ioctl_devices_mask\":%u,\n", r.gpu_ioctl_devices);
+    printf("  \"drm_driver_name\":\"%s\",\n", r.drm_driver_name);
+    printf("  \"drm_driver_version\":\"%d.%d.%d\",\n",
+           r.drm_driver_version_major, r.drm_driver_version_minor,
+           r.drm_driver_version_patchlevel);
     printf("  \"namespaces_mask\":%u,\n", r.namespaces);
     printf("  \"config\":{\n");
     printf("    \"binder_ipc\":%d,\n", r.binder_ipc_config);

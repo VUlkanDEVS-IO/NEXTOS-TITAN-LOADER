@@ -107,6 +107,10 @@ int main(void) {
     assert((report.gpu_devices & TITAN_ANDROID_GPU_FBDEV) == 0u);
     /* /dev/null is a character device, but it must fail DRM/FB ioctls. */
     assert(report.gpu_ioctl_devices == 0u);
+    assert(report.drm_driver_name[0] == '\0');
+    assert(report.drm_driver_version_major == 0);
+    assert(report.drm_driver_version_minor == 0);
+    assert(report.drm_driver_version_patchlevel == 0);
     /* A regular renderD128 file above must not be listed as a device node. */
     {
         char path[1024];

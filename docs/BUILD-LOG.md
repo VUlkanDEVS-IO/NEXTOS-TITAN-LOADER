@@ -1,3 +1,11 @@
+## Build 96/100 — GPU: identificar driver DRM por nome e versão
+
+- O relatório acrescenta nome do driver DRM e versão major.minor.patch retornados por DRM_IOCTL_VERSION.
+- Só aceita nomes curtos com caracteres alfanuméricos, underscore ou hífen, evitando inserir texto arbitrário do driver no JSON do diagnóstico.
+- O primeiro nó DRM válido preenche a identificação; a máscara de nós que responderam continua separada para card/render.
+- Testes garantem que ausência de resposta não invente driver nem versão.
+- Não identifica drivers proprietários fora da interface DRM e não prova aceleração GLES/Vulkan; CI pendente e sem teste físico no R36S.
+
 ## Build 95/100 — GPU: handshake de interface DRM e framebuffer
 
 - Novo campo gpu_ioctl_devices separa presença de nós de caractere de resposta a interfaces gráficas reconhecíveis.

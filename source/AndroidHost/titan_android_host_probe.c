@@ -176,7 +176,8 @@ static void probe_drm_version(const char *root, const char *relative,
                               uint32_t bit, TitanAndroidHostReport *out) {
     char path[1024], driver_name[64];
     struct TitanDrmVersion version;
-    int fd;
+    size_t i;
+    int fd, valid_name = 1;
     if (!path_is_character_device(root, relative) ||
         make_path(path, sizeof(path), root, relative) != 0)
         return;
@@ -187,8 +188,32 @@ static void probe_drm_version(const char *root, const char *relative,
     version.name = driver_name;
     version.name_len = sizeof(driver_name) - 1u;
     if (ioctl(fd, TITAN_DRM_IOCTL_VERSION, &version) == 0 &&
-        version.name_len > 0u && driver_name[0] != '\0')
-        out->gpu_ioctl_devices |= bit;
+        version.name_len > 0u &&
+        version.name_len < sizeof(driver_name) &&
+        version.version_major >= 0 && version.version_minor >= 0 &&
+        version.version_patchlevel >= 0) {
+        driver_name[version.name_len] = '\0';
+        for (i = 0; i < version.name_len; ++i) {
+            unsigned char c = (unsigned char)driver_name[i];
+            if (!((c >= 'a' && c <= 'z') ||
+                  (c >= 'A' && c <= 'Z') ||
+                  (c >= '0' && c <= '9') || c == '_' || c == '-')) {
+                valid_name = 0;
+                break;
+            }
+        }
+        if (valid_name && driver_name[0] != '\0') {
+            out->gpu_ioctl_devices |= bit;
+            if (out->drm_driver_name[0] == '\0') {
+                memcpy(out->drm_driver_name, driver_name,
+                       version.name_len + 1u);
+                out->drm_driver_version_major = version.version_major;
+                out->drm_driver_version_minor = version.version_minor;
+                out->drm_driver_version_patchlevel =
+                    version.version_patchlevel;
+            }
+        }
+    }
     close(fd);
 }
 
