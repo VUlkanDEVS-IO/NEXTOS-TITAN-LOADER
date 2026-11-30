@@ -133,7 +133,7 @@ Atualizado em 2026-11-30. Builds 1–102/102 aprovadas em CI. Build 103 em valid
 5. Manter Launch desabilitado até validação real.
 6. Implementar touch bridge somente se houver mecanismo suportado e testável.
 
-## Estado atualizado — Build 104 em validação
+## Estado atualizado — Build 105 em validação\n\n- Build 104: auditor estrutural de relocations ARM32 aprovado no GitHub Actions #663.\n- Build 105: auditor rejeita relocations cujo destino não está coberto por segmento `PT_LOAD`; testes de alvo inválido adicionados. CI em andamento.\n- Aplicação efetiva das relocations continua no backend `so_util`; ainda não há comprovação de carregamento das bibliotecas oficiais do Clash Royale.\n\n## Histórico — Build 104\n
 
 - Build 103: grafo recursivo e integração ao loader aprovados no GitHub Actions #653.
 - Build 104: auditor estrutural de relocations ARM32 `DT_REL`/`DT_JMPREL` integrado antes do mapeamento ELF.
