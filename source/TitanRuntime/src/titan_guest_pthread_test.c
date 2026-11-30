@@ -209,7 +209,7 @@ static atomic_int name_ready,name_release;
 static atomic_int detached_started,detached_release,detached_completed;
 static atomic_int rwlock_writer_acquired, spin_worker_acquired, barrier_worker_passed;
 static atomic_int cancel_worker_ready, sem_worker_ready, sem_worker_passed;
-static atomic_int sem_cancel_worker_ready;
+static atomic_int sem_cancel_worker_ready, sem_timed_cancel_worker_ready;
 static atomic_int cxa_dtor_sequence, cxa_dtor_first_order;
 static atomic_int cxa_dtor_second_order, cxa_cancel_dtor_count;
 static int cxa_exit_order[8], cxa_exit_order_count, cxa_exit_reentrant_error;
@@ -318,6 +318,15 @@ static void *TITAN_GUEST_ABI semaphore_cancel_worker(void *unused) {
     atomic_store(&sem_cancel_worker_ready, 1);
     if (sem_wait_fn(guest_semaphore) != 0) return (void *)1;
     return (void *)(uintptr_t)0xCD;
+}
+static void *TITAN_GUEST_ABI semaphore_timed_cancel_worker(void *unused) {
+    (void)unused;
+    struct timespec deadline;
+    if (clock_gettime(CLOCK_REALTIME, &deadline) != 0) return (void *)1;
+    deadline.tv_sec += 30;
+    atomic_store(&sem_timed_cancel_worker_ready, 1);
+    if (sem_timedwait_fn(guest_semaphore, &deadline) != 0) return (void *)2;
+    return (void *)(uintptr_t)0xCE;
 }
 static void *TITAN_GUEST_ABI cxa_guard_waiter_worker(void *unused) {
     (void)unused;
@@ -1294,6 +1303,24 @@ int main(void){
         sem_trywait_fn(guest_semaphore) != 0 ||
         sem_getvalue_fn(guest_semaphore, &sem_value) != 0 ||
         sem_value != 0) return 285;
+
+    /* sem_timedwait is also a cancellation point. A canceled timed waiter
+     * must not consume a token posted after it has been joined. */
+    atomic_store(&sem_timed_cancel_worker_ready, 0);
+    uint32_t sem_timed_cancel_tid = 0;
+    if (create_fn(&sem_timed_cancel_tid, NULL,
+            semaphore_timed_cancel_worker, NULL) != 0 ||
+        !sem_timed_cancel_tid) return 286;
+    while (!atomic_load(&sem_timed_cancel_worker_ready)) sched_yield();
+    nanosleep(&sem_cancel_pause, NULL);
+    if (cancel_fn(sem_timed_cancel_tid) != 0) return 287;
+    void *sem_timed_cancel_result = NULL;
+    if (join_fn(sem_timed_cancel_tid, &sem_timed_cancel_result) != 0 ||
+        sem_timed_cancel_result != PTHREAD_CANCELED) return 288;
+    if (sem_post_fn(guest_semaphore) != 0 ||
+        sem_trywait_fn(guest_semaphore) != 0 ||
+        sem_getvalue_fn(guest_semaphore, &sem_value) != 0 ||
+        sem_value != 0) return 289;
 
     if (sem_getvalue_fn(NULL, &sem_value) != -1 || errno != EINVAL ||
         sem_getvalue_fn(guest_semaphore, NULL) != -1 || errno != EFAULT)
