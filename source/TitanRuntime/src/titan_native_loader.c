@@ -3,6 +3,7 @@
 #include "titan_native_loader.h"
 #include "titan_platform_imports.h"
 #include "titan_elf_dependency_graph.h"
+#include "titan_elf_relocations.h"
 #include <elf.h>
 #include <dlfcn.h>
 #include <errno.h>
@@ -148,6 +149,7 @@ static int load_one(TitanNativeLoader *loader, const char *directory,
     void *mapping;
     TitanNativeModule *module;
     int written;
+    TitanElfRelocationSummary relocation_summary;
     if (loader->module_count >= sizeof(loader->modules) / sizeof(loader->modules[0])) return -1;
     written = snprintf(path, sizeof(path), "%s/%s", directory, soname);
     if (written < 0 || (size_t)written >= sizeof(path)) return -1;
@@ -155,6 +157,12 @@ static int load_one(TitanNativeLoader *loader, const char *directory,
                                 &exidx_vaddr, &exidx_count,
                                 require_android_soft_abi) != 0) {
         fprintf(stderr, "[TitanLoader] invalid/unsupported ELF: %s\n", path);
+        return -1;
+    }
+    /* Validate ARM relocation tables before so_util maps or mutates the ELF.
+     * Actual relocation application remains in the patched so_util backend. */
+    if (titan_elf_inspect_relocations(path, &relocation_summary) != 0) {
+        fprintf(stderr, "[TitanLoader] malformed ARM relocation tables: %s\\n", path);
         return -1;
     }
     mapping = mmap(NULL, map_size, PROT_READ | PROT_WRITE | PROT_EXEC,
