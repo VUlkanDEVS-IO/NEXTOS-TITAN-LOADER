@@ -162,6 +162,40 @@ static int probe_memfd(void) {
     return 0;
 }
 
+static uint64_t read_cgroup_value(const char *root, const char *relative) {
+    char path[1024], line[128], *end;
+    unsigned long long value;
+    FILE *fp;
+    if (make_path(path, sizeof(path), root, relative) != 0) return 0;
+    fp = fopen(path, "r");
+    if (!fp) return 0;
+    if (!fgets(line, sizeof(line), fp)) {
+        fclose(fp);
+        return 0;
+    }
+    fclose(fp);
+    if (strncmp(line, "max", 3) == 0) return 0;
+    errno = 0;
+    value = strtoull(line, &end, 10);
+    if (errno != 0 || end == line) return 0;
+    /* cgroup v1 uses a very large sentinel for an unlimited memory limit. */
+    if (value >= (1ULL << 60)) return 0;
+    return (uint64_t)value;
+}
+
+static void read_cgroup_memory(const char *root, TitanAndroidHostReport *out) {
+    out->cgroup_memory_limit_bytes =
+        read_cgroup_value(root, "sys/fs/cgroup/memory.max");
+    out->cgroup_memory_current_bytes =
+        read_cgroup_value(root, "sys/fs/cgroup/memory.current");
+    if (out->cgroup_memory_limit_bytes == 0) {
+        out->cgroup_memory_limit_bytes =
+            read_cgroup_value(root, "sys/fs/cgroup/memory/memory.limit_in_bytes");
+        out->cgroup_memory_current_bytes =
+            read_cgroup_value(root, "sys/fs/cgroup/memory/memory.usage_in_bytes");
+    }
+}
+
 static int probe_cgroup_memory(const char *root) {
     char path[1024], line[256];
     FILE *fp;
@@ -207,6 +241,7 @@ int titan_android_host_probe(const char *root, const char *kernel_config,
     probe_namespaces(root, out);
     out->memory_devices |= probe_memfd() ? TITAN_ANDROID_MEMFD : 0u;
     out->cgroup_memory = probe_cgroup_memory(root);
+    read_cgroup_memory(root, out);
     out->binder_ipc_config =
         config_value(kernel_config, "CONFIG_ANDROID_BINDER_IPC");
     out->binderfs_config =

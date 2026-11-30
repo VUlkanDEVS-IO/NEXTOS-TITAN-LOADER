@@ -32,6 +32,8 @@ typedef struct TitanAndroidHostReport {
     uint64_t mem_total_kib;
     uint64_t mem_available_kib;
     uint64_t swap_total_kib;
+    uint64_t cgroup_memory_limit_bytes;
+    uint64_t cgroup_memory_current_bytes;
     uint32_t binder_devices;
     uint32_t binder_rw_devices;
     uint32_t memory_devices;

@@ -85,6 +85,8 @@ int main(void) {
     assert(report.binderfs_config == 0);
     assert(report.ashmem_config == 1);
     assert(report.cgroup_memory == 1);
+    assert(report.cgroup_memory_limit_bytes == 268435456u);
+    assert(report.cgroup_memory_current_bytes == 1048576u);
     assert(report.kernel_host_candidate == 1);
 
     /* Missing Binder must never be reported as a candidate Android host. */
