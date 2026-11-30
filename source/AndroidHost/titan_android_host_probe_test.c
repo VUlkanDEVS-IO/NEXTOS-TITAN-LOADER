@@ -110,6 +110,7 @@ int main(void) {
     assert((report.gpu_rw_devices & TITAN_ANDROID_GPU_FBDEV) == 0u);
     /* /dev/null is a character device, but it must fail DRM/FB ioctls. */
     assert(report.gpu_ioctl_devices == 0u);
+    assert(report.gpu_drm_capabilities == 0u);
     assert(report.drm_driver_name[0] == '\0');
     assert(report.drm_driver_version_major == 0);
     assert(report.drm_driver_version_minor == 0);
