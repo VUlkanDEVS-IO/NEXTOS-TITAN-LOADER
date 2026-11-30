@@ -276,14 +276,12 @@ static void TITAN_GUEST_ABI cxa_tls_test_destructor(void *opaque) {
     } else if (value == 8) {
         atomic_fetch_add(&cxa_worker8_dtor_count, 1);
     } else if (value == 9) {
-        int order = atomic_fetch_add(&cxa_dtor_sequence, 1) + 1;
-        atomic_store(&cxa_cancel_reentrant_outer_order, order);
+        atomic_store(&cxa_cancel_reentrant_outer_order, sequence);
         if (cxa_thread_atexit_fn(cxa_tls_test_destructor,
                 (void *)(uintptr_t)10, (void *)0xC006) != 0)
             atomic_store(&cxa_cancel_reentrant_inner_order, -1);
     } else if (value == 10) {
-        int order = atomic_fetch_add(&cxa_dtor_sequence, 1) + 1;
-        atomic_store(&cxa_cancel_reentrant_inner_order, order);
+        atomic_store(&cxa_cancel_reentrant_inner_order, sequence);
     }
 }
 static void *TITAN_GUEST_ABI cxa_tls_worker(void *unused) {
