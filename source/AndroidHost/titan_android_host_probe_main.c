@@ -39,6 +39,7 @@ int main(int argc, char **argv) {
     printf("  \"binder_rw_devices_mask\":%u,\n", r.binder_rw_devices);
     printf("  \"memory_devices_mask\":%u,\n", r.memory_devices);
     printf("  \"gpu_devices_mask\":%u,\n", r.gpu_devices);
+    printf("  \"gpu_ioctl_devices_mask\":%u,\n", r.gpu_ioctl_devices);
     printf("  \"namespaces_mask\":%u,\n", r.namespaces);
     printf("  \"config\":{\n");
     printf("    \"binder_ipc\":%d,\n", r.binder_ipc_config);

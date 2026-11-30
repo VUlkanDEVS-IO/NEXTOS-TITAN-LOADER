@@ -39,7 +39,8 @@ typedef struct TitanAndroidHostReport {
     uint32_t binder_ioctl_devices;
     int binder_protocol_version; /* -1 = no successful BINDER_VERSION ioctl */
     uint32_t memory_devices;
-    uint32_t gpu_devices;
+    uint32_t gpu_devices; /* Character-device nodes present, not proof of acceleration. */
+    uint32_t gpu_ioctl_devices; /* DRM version or valid framebuffer ioctl response. */
     uint32_t namespaces;
     int binder_ipc_config;
     int binderfs_config;

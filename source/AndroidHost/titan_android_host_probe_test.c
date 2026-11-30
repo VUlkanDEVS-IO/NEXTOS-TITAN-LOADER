@@ -73,6 +73,9 @@ int main(void) {
         /* Character-device type is required, but this is not a real GPU. */
         snprintf(path, sizeof(path), "%s/dev/dri/card0", root);
         assert(symlink("/dev/null", path) == 0);
+        snprintf(path, sizeof(path), "%s/dev/dri/renderD128", root);
+        assert(unlink(path) == 0);
+        assert(symlink("/dev/null", path) == 0);
     }
     write_file(root, "sys/fs/cgroup/cgroup.controllers",
                "cpuset cpu io memory pids\n");
@@ -105,6 +108,8 @@ int main(void) {
     assert((report.gpu_devices & TITAN_ANDROID_GPU_DRM_CARD) != 0u);
     assert((report.gpu_devices & TITAN_ANDROID_GPU_DRM_RENDER) == 0u);
     assert((report.gpu_devices & TITAN_ANDROID_GPU_FBDEV) == 0u);
+    /* /dev/null is a character device, but it must fail DRM/FB ioctls. */
+    assert(report.gpu_ioctl_devices == 0u);
     assert((report.namespaces & TITAN_ANDROID_NS_MOUNT) != 0u);
     assert((report.namespaces & TITAN_ANDROID_NS_PID) != 0u);
     assert(report.binder_ipc_config == 1);

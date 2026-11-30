@@ -1,8 +1,7 @@
 # Estado do projeto
 
-Atualizado em 2026-11-30. Builds 1–93/100 aprovadas em CI. Build 94 em implementação; execução do guest Android e validação no R36S físico continuam pendentes.
+Atualizado em 2026-11-30. Builds 1–94/100 aprovadas em CI. Build 95 em implementação; execução do guest Android e validação no R36S físico continuam pendentes.
 
-## Em validação
 
 
 
@@ -27,6 +26,7 @@ Atualizado em 2026-11-30. Builds 1–93/100 aprovadas em CI. Build 94 em impleme
 - Build 94/100: a enumeração de nós gráficos agora exige que o caminho resolva para um dispositivo de caractere. Fixtures de arquivos regulares para mali0, renderD128 e fb0 são rejeitadas; um dispositivo de caractere genérico só valida o tipo do nó, não aceleração gráfica funcional. CI pendente.
 
 ## Concluído nesta etapa
+- Build 94/100: a enumeração de nós gráficos agora exige dispositivo de caractere. Arquivos comuns nomeados mali0, renderD128 e fb0 são rejeitados; tipo de nó não prova aceleração. CI #599 aprovado; sem validação de OpenGL ES/Vulkan ou teste físico.
 - Build 93/100: o diagnóstico Binder agora só marca um endpoint como dispositivo quando o caminho resolve para um dispositivo de caractere; o ioctl também só é tentado nesses nós. Testes cobrem /dev/null via symlink (dispositivo de caractere, mas não Binder), arquivos regulares e symlink para arquivo comum. CI #598 aprovado; não prova boot Android nem execução no R36S.
 - Build 92/100: o gate `kernel_host_candidate` agora exige resposta positiva ao `BINDER_VERSION` nos três contextos (`/dev/binder`, `/dev/hwbinder` e `/dev/vndbinder`), não apenas no Binder principal. Fixtures com arquivos regulares continuam reprovando o gate; isso reduz falsos positivos, mas não comprova inicialização de ART/Framework nem teste físico.
 - Build 89/100: diagnóstico agora lê limites e uso efetivo de memória dos cgroups v2 (`memory.max/current`) e v1 (`memory.limit_in_bytes/usage_in_bytes`), tratando `max` e sentinelas ilimitadas como ausência de limite; teste com fixture confirma limite de 256 MiB e uso de 1 MiB. CI #46424189680 aprovado; ainda não equivale a medir o R36S físico.\n- Build 90/100: adicionada consulta real `BINDER_VERSION` por ioctl nos nós Binder visíveis. O relatório distingue nós existentes/com permissão de um driver que responde ao handshake UAPI. CI #46424831636 aprovado; exige execução no R36S para comprovar o driver do aparelho.\n- Build 91/100: o indicador `kernel_host_candidate` agora exige resposta positiva ao `BINDER_VERSION` no nó `/dev/binder`, além de permissões, namespaces, memória e dispositivos. Fixtures com arquivos comuns não podem mais ser classificados como host Android candidato apenas por imitar nomes de dispositivos. Em validação CI; não comprova boot do Android.\n- Build 88/100: criado titan-android-host-probe, diagnóstico somente leitura que verifica os três contextos Binder e permissões R/W, Ashmem/memfd, namespaces, cgroups, RAM/swap e nós gráficos; integrado ao pacote SD e ao script de diagnóstico. Suíte host, cross-compile ARMHF e teste QEMU aprovados; workflows #46333043146, #46333054916, #46333112208 e #46333134021 aprovados. Não representa boot de ART/Framework nem teste físico no R36S.

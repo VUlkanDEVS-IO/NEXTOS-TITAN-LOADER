@@ -11,6 +11,7 @@
 #include <sys/utsname.h>
 #include <sys/syscall.h>
 #include <unistd.h>
+#include <linux/fb.h>
 #if defined(__linux__)
 #include <linux/memfd.h>
 #endif
@@ -158,6 +159,69 @@ static void probe_binder_protocol(const char *root,
     }
 }
 
+struct TitanDrmVersion {
+    int version_major;
+    int version_minor;
+    int version_patchlevel;
+    size_t name_len;
+    char *name;
+    size_t date_len;
+    char *date;
+    size_t desc_len;
+    char *desc;
+};
+#define TITAN_DRM_IOCTL_VERSION _IOWR('d', 0x00, struct TitanDrmVersion)
+
+static void probe_drm_version(const char *root, const char *relative,
+                              uint32_t bit, TitanAndroidHostReport *out) {
+    char path[1024], driver_name[64];
+    struct TitanDrmVersion version;
+    int fd;
+    if (!path_is_character_device(root, relative) ||
+        make_path(path, sizeof(path), root, relative) != 0)
+        return;
+    fd = open(path, O_RDWR | O_CLOEXEC);
+    if (fd < 0) return;
+    memset(&version, 0, sizeof(version));
+    memset(driver_name, 0, sizeof(driver_name));
+    version.name = driver_name;
+    version.name_len = sizeof(driver_name) - 1u;
+    if (ioctl(fd, TITAN_DRM_IOCTL_VERSION, &version) == 0 &&
+        version.name_len > 0u && driver_name[0] != '\0')
+        out->gpu_ioctl_devices |= bit;
+    close(fd);
+}
+
+static void probe_framebuffer_info(const char *root,
+                                   TitanAndroidHostReport *out) {
+    char path[1024];
+    struct fb_fix_screeninfo fixed;
+    struct fb_var_screeninfo variable;
+    int fd;
+    if (!path_is_character_device(root, "dev/fb0") ||
+        make_path(path, sizeof(path), root, "dev/fb0") != 0)
+        return;
+    fd = open(path, O_RDONLY | O_CLOEXEC);
+    if (fd < 0) return;
+    memset(&fixed, 0, sizeof(fixed));
+    memset(&variable, 0, sizeof(variable));
+    if (ioctl(fd, FBIOGET_FSCREENINFO, &fixed) == 0 &&
+        ioctl(fd, FBIOGET_VSCREENINFO, &variable) == 0 &&
+        variable.xres > 0u && variable.yres > 0u &&
+        variable.bits_per_pixel > 0u && fixed.smem_len > 0u)
+        out->gpu_ioctl_devices |= TITAN_ANDROID_GPU_FBDEV;
+    close(fd);
+}
+
+static void probe_gpu_interfaces(const char *root,
+                                 TitanAndroidHostReport *out) {
+    probe_drm_version(root, "dev/dri/card0", TITAN_ANDROID_GPU_DRM_CARD,
+                      out);
+    probe_drm_version(root, "dev/dri/renderD128",
+                      TITAN_ANDROID_GPU_DRM_RENDER, out);
+    probe_framebuffer_info(root, out);
+}
+
 static void probe_devices(const char *root, TitanAndroidHostReport *out) {
     static const struct {
         const char *path;
@@ -287,6 +351,7 @@ int titan_android_host_probe(const char *root, const char *kernel_config,
     read_meminfo(root, out);
     probe_devices(root, out);
     probe_binder_protocol(root, out);
+    probe_gpu_interfaces(root, out);
     probe_namespaces(root, out);
     out->memory_devices |= probe_memfd() ? TITAN_ANDROID_MEMFD : 0u;
     out->cgroup_memory = probe_cgroup_memory(root);

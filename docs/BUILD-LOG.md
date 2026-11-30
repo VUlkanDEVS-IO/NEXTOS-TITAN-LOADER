@@ -1,3 +1,11 @@
+## Build 95/100 — GPU: handshake de interface DRM e framebuffer
+
+- Novo campo gpu_ioctl_devices separa presença de nós de caractere de resposta a interfaces gráficas reconhecíveis.
+- DRM card/render só são marcados quando DRM_IOCTL_VERSION retorna sucesso e um nome de driver não vazio.
+- Framebuffer só é marcado após FBIOGET_FSCREENINFO e FBIOGET_VSCREENINFO retornarem dados coerentes (resolução, bpp e memória).
+- Fixtures usam /dev/null como nó de caractere para assegurar que a mera classe do arquivo não seja tratada como driver DRM/framebuffer.
+- Isso ainda não prova aceleração 3D, OpenGL ES, Vulkan, EGL ou compatibilidade Android; CI pendente e R36S físico não testado.
+
 ## Build 94/100 — GPU: rejeitar arquivos comuns com nomes de dispositivos gráficos
 
 - A enumeração de nós gráficos agora só registra os caminhos quando o objeto resolvido é um dispositivo de caractere (S_ISCHR).
