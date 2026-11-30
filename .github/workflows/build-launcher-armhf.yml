@@ -38,6 +38,8 @@ jobs:
           ./titan-jni-runtime-selftest
           cc -std=c11 -Wall -Wextra -Werror -O2 -Isource/TitanRuntime/include source/TitanRuntime/src/titan_art_runtime.c source/TitanRuntime/src/titan_art_runtime_test.c -o /tmp/titan-art-runtime-test
           /tmp/titan-art-runtime-test
+          cc -std=c11 -Wall -Wextra -Werror -O2 -Isource/TitanRuntime/include source/TitanRuntime/src/titan_art_runtime.c source/TitanRuntime/src/titan_art_runtime_test.c -o /tmp/titan-bionic-preflight-test
+          /tmp/titan-bionic-preflight-test
           cc -std=c11 -Wall -Wextra -Werror -O2 -Isource/TitanRuntime/include -c source/TitanRuntime/src/titan_jni_abi_probe.c -o /tmp/titan-jni-abi-probe-host.o
           cc -std=c11 -Wall -Wextra -Werror -O2 source/src/titan_abi_probe.c -o /tmp/titan-abi-probe-host
           /tmp/titan-abi-probe-host
@@ -81,6 +83,8 @@ jobs:
             qemu-arm -L /usr/arm-linux-gnueabihf /tmp/titan_jni_runtime_armhf_test
             arm-linux-gnueabihf-gcc $CFLAGS -Isource/TitanRuntime/include source/TitanRuntime/src/titan_art_runtime.c source/TitanRuntime/src/titan_art_runtime_test.c -o /tmp/titan_art_runtime_armhf_test
             qemu-arm -L /usr/arm-linux-gnueabihf /tmp/titan_art_runtime_armhf_test
+            arm-linux-gnueabihf-gcc $CFLAGS -Isource/TitanRuntime/include source/TitanRuntime/src/titan_art_runtime.c source/TitanRuntime/src/titan_art_runtime_test.c -o /tmp/titan_bionic_preflight_armhf_test
+            qemu-arm -L /usr/arm-linux-gnueabihf /tmp/titan_bionic_preflight_armhf_test
             arm-linux-gnueabihf-gcc $CFLAGS -Isource/TitanRuntime/include -c source/TitanRuntime/src/titan_jni_abi_probe.c -o /tmp/titan_jni_abi_probe.o
             arm-linux-gnueabihf-gcc $CFLAGS -Isource/TitanRuntime/include -c source/TitanRuntime/src/titan_native_loader.c -o /tmp/titan_native_loader.o
             arm-linux-gnueabihf-gcc $CFLAGS -Isource/TitanRuntime/include -c source/TitanRuntime/src/titan_platform_imports.c -o /tmp/titan_platform_imports.o
