@@ -44,7 +44,7 @@ void so_finalize(void) {}
 
 static int write_minimal_elf(const char *path, uint32_t flags) {
     Elf32_Ehdr eh; Elf32_Phdr ph[4]; Elf32_Dyn dyn[3];
-    const char strings[] = "\\0";
+    const char strings[] = "\0";
     FILE *fp=fopen(path,"wb"); if(!fp)return -1;
     memset(&eh,0,sizeof(eh)); memcpy(eh.e_ident,ELFMAG,SELFMAG);
     eh.e_ident[EI_CLASS]=ELFCLASS32; eh.e_ident[EI_DATA]=ELFDATA2LSB;
