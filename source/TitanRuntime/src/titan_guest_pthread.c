@@ -1626,6 +1626,8 @@ static int TITAN_GUEST_ABI guest_tls_key_create(uint32_t *out,GuestTlsDestructor
     registry_unlock();return EAGAIN;
 }
 static TlsEntry *tls_lookup(uint32_t key) {
+    /* Guest handles encode an 8-bit slot and a 16-bit generation only. */
+    if (key & 0xff000000u) return NULL;
     uint32_t index=(key&0xffu);if(index==0||index>GUEST_TLS_MAX)return NULL;
     TlsEntry *e=&g_tls[index-1];
     return e->used&&e->generation==(uint16_t)(key>>8)?e:NULL;
