@@ -1,6 +1,7 @@
 #define _FILE_OFFSET_BITS 64
 #include "titan_elf_dependencies.h"
 #include <elf.h>
+#include <limits.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
