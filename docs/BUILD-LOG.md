@@ -1,3 +1,10 @@
+## Build 93/100 — Binder: confirmar tipo real do nó de dispositivo
+
+- O probe só contabiliza /dev/binder, /dev/hwbinder e /dev/vndbinder quando o caminho resolvido é um dispositivo de caractere (S_ISCHR).
+- O BINDER_VERSION deixa de ser enviado a arquivos comuns ou caminhos que resolvem para arquivos regulares.
+- O teste usa /dev/null por symlink para validar a distinção entre “char device” e “Binder funcional”; arquivos comuns e symlinks para arquivos comuns são rejeitados. /dev/null não passa no handshake Binder.
+- Continua sendo diagnóstico somente leitura. CI ainda precisa passar; nenhuma afirmação de boot do ART/Framework ou execução física no R36S.
+
 ## Build 92/100 — Gate Binder exige os três contextos ativos
 
 - O indicador `kernel_host_candidate` agora exige que `BINDER_VERSION` responda com versão positiva em `/dev/binder`, `/dev/hwbinder` e `/dev/vndbinder`.

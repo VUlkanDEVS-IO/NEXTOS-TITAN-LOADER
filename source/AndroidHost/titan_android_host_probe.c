@@ -38,6 +38,14 @@ static int path_exists(const char *root, const char *relative) {
            stat(path, &st) == 0;
 }
 
+/* Binder endpoints must resolve to character devices, not look-alike files. */
+static int path_is_character_device(const char *root, const char *relative) {
+    char path[1024];
+    struct stat st;
+    return make_path(path, sizeof(path), root, relative) == 0 &&
+           stat(path, &st) == 0 && S_ISCHR(st.st_mode);
+}
+
 static int path_rw(const char *root, const char *relative) {
     char path[1024];
     return make_path(path, sizeof(path), root, relative) == 0 &&
@@ -134,7 +142,8 @@ static void probe_binder_protocol(const char *root,
         char path[1024];
         struct TitanBinderVersion version;
         int fd;
-        if (make_path(path, sizeof(path), root, nodes[i].path) != 0)
+        if (!path_is_character_device(root, nodes[i].path) ||
+            make_path(path, sizeof(path), root, nodes[i].path) != 0)
             continue;
         fd = open(path, O_RDONLY | O_CLOEXEC);
         if (fd < 0) continue;
@@ -173,7 +182,7 @@ static void probe_devices(const char *root, TitanAndroidHostReport *out) {
     };
     size_t i;
     for (i = 0; i < sizeof(binder) / sizeof(binder[0]); ++i) {
-        if (path_exists(root, binder[i].path)) {
+        if (path_is_character_device(root, binder[i].path)) {
             out->binder_devices |= binder[i].bit;
             if (path_rw(root, binder[i].path))
                 out->binder_rw_devices |= binder[i].bit;

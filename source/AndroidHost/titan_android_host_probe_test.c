@@ -52,9 +52,17 @@ int main(void) {
     write_file(root, "proc/self/ns/mnt", "fixture\n");
     write_file(root, "proc/self/ns/pid", "fixture\n");
     write_file(root, "proc/self/ns/net", "fixture\n");
-    write_file(root, "dev/binder", "fixture\n");
-    write_file(root, "dev/hwbinder", "fixture\n");
-    write_file(root, "dev/vndbinder", "fixture\n");
+    {
+        char path[1024];
+        /* /dev/null is a real character device but not a Binder endpoint. */
+        snprintf(path, sizeof(path), "%s/dev/binder", root);
+        assert(symlink("/dev/null", path) == 0);
+        write_file(root, "dev/hwbinder", "regular-file fixture\n");
+        write_file(root, "dev/vndbinder", "regular-file fixture\n");
+        /* A symlink to an ordinary file must not count as a device either. */
+        snprintf(path, sizeof(path), "%s/dev/binderfs/binder", root);
+        assert(symlink("../hwbinder", path) == 0);
+    }
     write_file(root, "dev/ashmem", "fixture\n");
     write_file(root, "dev/mali0", "fixture\n");
     write_file(root, "sys/fs/cgroup/cgroup.controllers",
@@ -71,21 +79,17 @@ int main(void) {
     assert(report.mem_total_kib == 1048576u);
     assert(report.mem_available_kib == 524288u);
     assert(report.swap_total_kib == 262144u);
+    /* Only the /dev/null symlink is a character device; it is not Binder. */
     assert((report.binder_devices & TITAN_ANDROID_BINDER) != 0u);
-    assert((report.binder_devices & TITAN_ANDROID_HWBINDER) != 0u);
-    assert((report.binder_devices & TITAN_ANDROID_VNDBINDER) != 0u);
-    /* Regular fixture files must not be mistaken for a live Binder driver. */
+    assert((report.binder_devices & TITAN_ANDROID_HWBINDER) == 0u);
+    assert((report.binder_devices & TITAN_ANDROID_VNDBINDER) == 0u);
+    assert((report.binder_rw_devices & TITAN_ANDROID_BINDER) != 0u);
+    assert((report.binder_rw_devices &
+            (TITAN_ANDROID_HWBINDER | TITAN_ANDROID_VNDBINDER)) == 0u);
+    /* A character device still must answer the Binder UAPI handshake. */
     assert(report.binder_ioctl_devices == 0u);
     assert(report.binder_protocol_version == -1);
-    /* All three Android Binder contexts must answer BINDER_VERSION. */
-    assert((report.binder_ioctl_devices &
-            (TITAN_ANDROID_BINDER | TITAN_ANDROID_HWBINDER |
-             TITAN_ANDROID_VNDBINDER)) == 0u);
-    assert((report.binder_rw_devices &
-            (TITAN_ANDROID_BINDER | TITAN_ANDROID_HWBINDER |
-             TITAN_ANDROID_VNDBINDER)) ==
-           (TITAN_ANDROID_BINDER | TITAN_ANDROID_HWBINDER |
-            TITAN_ANDROID_VNDBINDER));
+    assert(report.kernel_host_candidate == 0);
     assert((report.memory_devices & TITAN_ANDROID_ASHMEM) != 0u);
     assert((report.gpu_devices & TITAN_ANDROID_GPU_MALI) != 0u);
     assert((report.namespaces & TITAN_ANDROID_NS_MOUNT) != 0u);
