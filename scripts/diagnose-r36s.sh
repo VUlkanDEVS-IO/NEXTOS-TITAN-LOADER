@@ -32,6 +32,15 @@ OUT="${1:-nextos-r36s-diagnostic.txt}"
  echo "== KERNEL MODULES =="
  if command -v lsmod >/dev/null 2>&1; then lsmod 2>&1 | grep -Ei 'mali|pvr|drm|gpu|uinput' || true; else echo "lsmod unavailable"; fi
  echo
+ echo "== ANDROID GUEST HOST PRIMITIVES =="
+ PROBE="$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)/titan-android-host-probe"
+ KCFG="/boot/config-$(uname -r 2>/dev/null)"
+ if [ -x "$PROBE" ]; then
+  if [ -r "$KCFG" ]; then "$PROBE" --config "$KCFG"; else "$PROBE"; fi
+ else
+  echo "titan-android-host-probe: not found beside this script"
+ fi
+ echo
  echo "This report is read-only. No firmware, settings, or game files were changed."
 } > "$OUT" 2>&1
 echo "Diagnostic saved to: $OUT"
