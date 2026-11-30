@@ -47,6 +47,12 @@ typedef struct { pthread_key_t host; GuestTlsDestructor destructor; uint16_t gen
 typedef struct TlsValue { GuestTlsDestructor fn; void *value; uint32_t key; struct TlsValue *next; } TlsValue;
 typedef void (TITAN_GUEST_ABI *CxaTlsDestructor)(void *);
 typedef struct { const void *guest; pthread_mutex_t lock; pthread_cond_t changed; pthread_t owner; int state; int used; } CxaGuardEntry;
+typedef struct CxaExitNode {
+    CxaTlsDestructor destructor;
+    void *object;
+    void *dso_handle;
+    struct CxaExitNode *next;
+} CxaExitNode;
 typedef struct CxaTlsDtorNode {
     CxaTlsDestructor destructor;
     void *object;
@@ -76,6 +82,7 @@ static TlsValue *g_tls_values;
 static _Thread_local uint32_t g_current_guest_id;
 static _Thread_local CxaTlsDtorNode *g_cxa_tls_dtors;
 static _Thread_local size_t g_cxa_tls_dtor_count;
+static CxaExitNode *g_cxa_exit_dtors;
 
 /* Forward declarations for wrappers whose helpers are defined below. */
 static AttrEntry *attr_entry(const void *guest, int create);
@@ -1096,6 +1103,53 @@ static void TITAN_GUEST_ABI guest_cxa_guard_abort(uint64_t *guard) {
     pthread_mutex_unlock(&entry->lock);
 }
 
+static int TITAN_GUEST_ABI guest_cxa_atexit(CxaTlsDestructor destructor,
+        void *object, void *dso_handle) {
+    if (!destructor) {
+        errno = EINVAL;
+        return -1;
+    }
+    CxaExitNode *node = (CxaExitNode *)malloc(sizeof(*node));
+    if (!node) {
+        errno = ENOMEM;
+        return -1;
+    }
+    node->destructor = destructor;
+    node->object = object;
+    node->dso_handle = dso_handle;
+    registry_lock();
+    node->next = g_cxa_exit_dtors;
+    g_cxa_exit_dtors = node;
+    registry_unlock();
+    return 0;
+}
+
+static void TITAN_GUEST_ABI guest_cxa_finalize(void *dso_handle) {
+    for (;;) {
+        CxaExitNode *node = NULL;
+        registry_lock();
+        CxaExitNode **cursor = &g_cxa_exit_dtors;
+        while (*cursor) {
+            if (!dso_handle || (*cursor)->dso_handle == dso_handle) {
+                node = *cursor;
+                *cursor = node->next;
+                node->next = NULL;
+                break;
+            }
+            cursor = &(*cursor)->next;
+        }
+        registry_unlock();
+        if (!node) break;
+
+        CxaTlsDestructor destructor = node->destructor;
+        void *object = node->object;
+        free(node);
+        /* Invoke outside the registry lock. Reentrant registrations are
+         * pushed at the head and consumed on the next pass. */
+        if (destructor) destructor(object);
+    }
+}
+
 static void run_cxa_thread_dtors(void) {
     /* New registrations made by a destructor are pushed to the head and
      * therefore run before older registrations, preserving LIFO semantics. */
@@ -1626,6 +1680,8 @@ static DynLibFunction g_symbols[] = {
     PENTRY("__cxa_guard_acquire",guest_cxa_guard_acquire),
     PENTRY("__cxa_guard_release",guest_cxa_guard_release),
     PENTRY("__cxa_guard_abort",guest_cxa_guard_abort),
+    PENTRY("__cxa_atexit",guest_cxa_atexit),
+    PENTRY("__cxa_finalize",guest_cxa_finalize),
     PENTRY("__cxa_thread_atexit_impl",guest_cxa_thread_atexit_impl),
     PENTRY("__cxa_thread_atexit",guest_cxa_thread_atexit),
     PENTRY("pthread_getcpuclockid",guest_pthread_getcpuclockid),
@@ -1739,6 +1795,7 @@ size_t titan_guest_pthread_append_symbols(DynLibFunction *out,size_t capacity,si
 }
 void titan_guest_pthread_reset(void) {
     run_cxa_thread_dtors();
+    guest_cxa_finalize(NULL);
     registry_lock();
     for(size_t i=0;i<GUEST_CXA_GUARD_MAX;i++)if(g_cxa_guards[i].used){pthread_cond_destroy(&g_cxa_guards[i].changed);pthread_mutex_destroy(&g_cxa_guards[i].lock);memset(&g_cxa_guards[i],0,sizeof(g_cxa_guards[i]));}
     for(size_t i=0;i<GUEST_ATTR_MAX;i++)if(g_attrs[i].used){pthread_attr_destroy(&g_attrs[i].host);memset(&g_attrs[i],0,sizeof(g_attrs[i]));}

@@ -1,9 +1,9 @@
 # Estado do projeto
 
-Atualizado em 2026-11-29. Progresso incremental: Builds 1–78/100 aprovadas em CI; Build 79/100 em validação. A execução no R36S físico continua pendente. As Builds 49–51 passaram na suíte host/JNI, cross-compile ARMHF, testes ARMHF/QEMU e empacotamento DarkLauncher. A execução no R36S físico continua pendente.
+Atualizado em 2026-11-29. Progresso incremental: Builds 1–79/100 aprovadas em CI; Build 80/100 em validação. A execução no R36S físico continua pendente. As Builds 49–51 passaram na suíte host/JNI, cross-compile ARMHF, testes ARMHF/QEMU e empacotamento DarkLauncher. A execução no R36S físico continua pendente.
 
 ## Em validação
-- Build 79/100: teste de iteração de destrutor `pthread_key`: o callback repovoa a mesma chave uma vez durante o encerramento da thread e deve ser invocado novamente antes do `join` concluir. CI pendente.
+- Build 80/100: adicionados `__cxa_atexit` e `__cxa_finalize` com registro global de destructors, filtragem por DSO e execução LIFO fora do lock; destructors podem registrar novos handlers de forma reentrante. Testes de filtro por DSO, LIFO, reentrada e prevenção de dupla execução. CI pendente.
 - Build 77/100: teste de isolamento entre duas listas de destrutores C++ TLS de workers distintos; ambos registram o mesmo callback com objetos diferentes, são executados/encerrados independentemente e cada destrutor deve disparar exatamente uma vez. CI pendente.
 - Build 75/100: ampliados os testes de `__cxa_thread_atexit_impl` para cobrir registro reentrante de outro destrutor durante a execução do primeiro, verificando a ordem LIFO; CI pendente.
 - Build 76/100: adicionados `__cxa_guard_acquire`, `__cxa_guard_release` e `__cxa_guard_abort`, com tabela de guard objects e espera de threads concorrentes; grava o byte de inicialização do ABI e acorda os waiters após release/abort. Testes de inicializador único, waiter concorrente, abort/retry e argumentos nulos. CI pendente.
@@ -29,6 +29,11 @@ Atualizado em 2026-11-29. Progresso incremental: Builds 1–78/100 aprovadas em 
 - Build 24/100: ampliado `fcntl` para aceitar stdin/stdout/stderr diretamente, preservando duplicação para o espaço de FDs virtuais; testes de `F_GETFL`, `F_GETFD` e `F_DUPFD` no stdout. CI #46318867932, #46318887664 e #46318896756 aprovados.
 
 ## Concluído nesta etapa
+- Build 75/100: ampliados testes de `__cxa_thread_atexit_impl` para destructor reentrante durante execução de outro; LIFO verificado; CI #46326762695 e docs #46326775168 aprovados.
+- Build 76/100: adicionados `__cxa_guard_acquire/release/abort` com tabela de guard objects; teste de inicializador único concorrente, release, abort/retry e argumentos nulos; CI #46327067726 aprovado.
+- Build 77/100: testes de isolamento entre listas TLS de workers distintos; callbacks idênticos com objetos diferentes executam uma vez por thread; CI #46327168902 e docs #46327178698 aprovados.
+- Build 78/100: teste de cancelamento com destructor TLS reentrante; cleanup drena ambos em ordem LIFO; CI #46327346082 e docs #46327355345 aprovados.
+- Build 79/100: teste de iteração de destrutor `pthread_key` com callback que repovoa a mesma chave e é chamado novamente antes de `join`; CI #46327534769 e docs #46327547506 aprovados.
 - Build 78/100: teste de cancelamento de worker durante execução contínua, em que um destrutor TLS registra outro destrutor reentrante; confirma que o cleanup de cancelamento drena ambos em ordem LIFO. CI #46327346082 aprovado após correção da asserção de ordem.
 - Build 72/100: adicionados `pthread_attr_setscope/getscope`; `PTHREAD_SCOPE_SYSTEM` aceito e `PTHREAD_SCOPE_PROCESS` rejeitado com `ENOTSUP`; testes de default, set/get e argumentos inválidos; CI #46326300606 aprovado.
 - Build 73/100: adicionados `pthread_attr_setaffinity_np/getaffinity_np`; round-trip da máscara de CPUs permitidas pelo runner e validação de argumentos; CI #46326402251 aprovado.
