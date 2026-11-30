@@ -242,6 +242,23 @@ static void probe_drm_version(const char *root, const char *relative,
     close(fd);
 }
 
+int titan_android_framebuffer_metadata_valid(uint32_t width, uint32_t height,
+                                              uint32_t bits_per_pixel,
+                                              uint64_t line_length,
+                                              uint64_t memory_bytes) {
+    uint64_t row_bits, minimum_line, required_memory;
+    if (width == 0u || height == 0u || bits_per_pixel == 0u ||
+        bits_per_pixel > 64u || line_length == 0u || memory_bytes == 0u)
+        return 0;
+    row_bits = (uint64_t)width * (uint64_t)bits_per_pixel;
+    minimum_line = (row_bits + 7u) / 8u;
+    if (line_length < minimum_line ||
+        line_length > UINT64_MAX / (uint64_t)height)
+        return 0;
+    required_memory = line_length * (uint64_t)height;
+    return memory_bytes >= required_memory;
+}
+
 static void probe_framebuffer_info(const char *root,
                                    TitanAndroidHostReport *out) {
     char path[1024];
@@ -257,8 +274,9 @@ static void probe_framebuffer_info(const char *root,
     memset(&variable, 0, sizeof(variable));
     if (ioctl(fd, FBIOGET_FSCREENINFO, &fixed) == 0 &&
         ioctl(fd, FBIOGET_VSCREENINFO, &variable) == 0 &&
-        variable.xres > 0u && variable.yres > 0u &&
-        variable.bits_per_pixel > 0u && fixed.smem_len > 0u) {
+        titan_android_framebuffer_metadata_valid(
+            variable.xres, variable.yres, variable.bits_per_pixel,
+            fixed.line_length, fixed.smem_len)) {
         out->gpu_ioctl_devices |= TITAN_ANDROID_GPU_FBDEV;
         out->framebuffer_width = variable.xres;
         out->framebuffer_height = variable.yres;
