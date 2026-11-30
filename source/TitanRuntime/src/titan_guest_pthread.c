@@ -45,6 +45,7 @@ typedef void (TITAN_GUEST_ABI *GuestTlsDestructor)(void *);
 typedef struct { pthread_key_t host; GuestTlsDestructor destructor; uint16_t generation; int used; } TlsEntry;
 typedef struct TlsValue { GuestTlsDestructor fn; void *value; uint32_t key; struct TlsValue *next; } TlsValue;
 typedef void (TITAN_GUEST_ABI *CxaTlsDestructor)(void *);
+typedef struct { const void *guest; pthread_mutex_t lock; pthread_cond_t changed; pthread_t owner; int state; int used; } CxaGuardEntry;
 typedef struct CxaTlsDtorNode {
     CxaTlsDestructor destructor;
     void *object;
@@ -66,6 +67,7 @@ static SpinlockEntry g_spinlocks[GUEST_SPINLOCK_MAX];
 static BarrierEntry g_barriers[GUEST_BARRIER_MAX];
 static BarrierAttrEntry g_barrier_attrs[GUEST_BARRIER_ATTR_MAX];
 static SemEntry g_semaphores[GUEST_SEM_MAX];
+static CxaGuardEntry g_cxa_guards[GUEST_CXA_GUARD_MAX];
 static TlsEntry g_tls[GUEST_TLS_MAX];
 static atomic_flag g_registry_lock = ATOMIC_FLAG_INIT;
 static uint32_t g_next_thread_id = 1;
@@ -978,6 +980,121 @@ static int TITAN_GUEST_ABI guest_pthread_attr_getaffinity_np(const void *object,
     return result;
 }
 
+static CxaGuardEntry *cxa_guard_entry(const void *guest, int create) {
+    CxaGuardEntry *free_entry = NULL;
+    for (size_t i = 0; i < GUEST_CXA_GUARD_MAX; ++i) {
+        if (g_cxa_guards[i].used && g_cxa_guards[i].guest == guest)
+            return &g_cxa_guards[i];
+        if (!g_cxa_guards[i].used && !free_entry)
+            free_entry = &g_cxa_guards[i];
+    }
+    if (!create || !free_entry) return NULL;
+    if (pthread_mutex_init(&free_entry->lock, NULL) != 0) return NULL;
+    if (pthread_cond_init(&free_entry->changed, NULL) != 0) {
+        pthread_mutex_destroy(&free_entry->lock);
+        return NULL;
+    }
+    free_entry->guest = guest;
+    free_entry->state = 0;
+    free_entry->owner = (pthread_t)0;
+    free_entry->used = 1;
+    return free_entry;
+}
+
+static int TITAN_GUEST_ABI guest_cxa_guard_acquire(uint64_t *guard) {
+    if (!guard) {
+        errno = EINVAL;
+        return 0;
+    }
+    volatile unsigned char *initialized = (volatile unsigned char *)guard;
+    if (__atomic_load_n(initialized, __ATOMIC_ACQUIRE) != 0) return 0;
+
+    registry_lock();
+    CxaGuardEntry *entry = cxa_guard_entry(guard, 1);
+    registry_unlock();
+    if (!entry) {
+        errno = EAGAIN;
+        return 0;
+    }
+
+    int rc = pthread_mutex_lock(&entry->lock);
+    if (rc != 0) {
+        errno = rc;
+        return 0;
+    }
+    while (entry->state == 1) {
+        /* Recursive initialization of the same local static is undefined by
+         * the C++ ABI. Return without deadlocking if that path is encountered. */
+        if (pthread_equal(entry->owner, pthread_self())) {
+            pthread_mutex_unlock(&entry->lock);
+            return 0;
+        }
+        rc = pthread_cond_wait(&entry->changed, &entry->lock);
+        if (rc != 0) {
+            pthread_mutex_unlock(&entry->lock);
+            errno = rc;
+            return 0;
+        }
+    }
+    if (entry->state == 2) {
+        __atomic_store_n(initialized, 1, __ATOMIC_RELEASE);
+        pthread_mutex_unlock(&entry->lock);
+        return 0;
+    }
+    entry->state = 1;
+    entry->owner = pthread_self();
+    pthread_mutex_unlock(&entry->lock);
+    return 1;
+}
+
+static void TITAN_GUEST_ABI guest_cxa_guard_release(uint64_t *guard) {
+    if (!guard) {
+        errno = EINVAL;
+        return;
+    }
+    registry_lock();
+    CxaGuardEntry *entry = cxa_guard_entry(guard, 0);
+    registry_unlock();
+    if (!entry) {
+        errno = EINVAL;
+        return;
+    }
+    pthread_mutex_lock(&entry->lock);
+    if (entry->state == 1 && pthread_equal(entry->owner, pthread_self())) {
+        entry->state = 2;
+        entry->owner = (pthread_t)0;
+        __atomic_store_n((volatile unsigned char *)guard, 1, __ATOMIC_RELEASE);
+        pthread_cond_broadcast(&entry->changed);
+    } else {
+        errno = EINVAL;
+    }
+    pthread_mutex_unlock(&entry->lock);
+}
+
+static void TITAN_GUEST_ABI guest_cxa_guard_abort(uint64_t *guard) {
+    if (!guard) {
+        errno = EINVAL;
+        return;
+    }
+    registry_lock();
+    CxaGuardEntry *entry = cxa_guard_entry(guard, 0);
+    registry_unlock();
+    if (!entry) {
+        errno = EINVAL;
+        return;
+    }
+    pthread_mutex_lock(&entry->lock);
+    if (entry->state == 1 && pthread_equal(entry->owner, pthread_self())) {
+        entry->state = 0;
+        entry->owner = (pthread_t)0;
+        __atomic_store_n((volatile unsigned char *)guard, 0, __ATOMIC_RELEASE);
+        pthread_cond_broadcast(&entry->changed);
+    } else {
+        errno = EINVAL;
+    }
+    pthread_mutex_unlock(&entry->lock);
+}
+
 static void run_cxa_thread_dtors(void) {
     /* New registrations made by a destructor are pushed to the head and
      * therefore run before older registrations, preserving LIFO semantics. */
@@ -1505,6 +1622,9 @@ static DynLibFunction g_symbols[] = {
     PENTRY("pthread_detach",guest_pthread_detach),
     PENTRY("pthread_self",guest_pthread_self),
     PENTRY("pthread_equal",guest_pthread_equal),
+    PENTRY("__cxa_guard_acquire",guest_cxa_guard_acquire),
+    PENTRY("__cxa_guard_release",guest_cxa_guard_release),
+    PENTRY("__cxa_guard_abort",guest_cxa_guard_abort),
     PENTRY("__cxa_thread_atexit_impl",guest_cxa_thread_atexit_impl),
     PENTRY("__cxa_thread_atexit",guest_cxa_thread_atexit),
     PENTRY("pthread_getcpuclockid",guest_pthread_getcpuclockid),
@@ -1619,6 +1739,7 @@ size_t titan_guest_pthread_append_symbols(DynLibFunction *out,size_t capacity,si
 void titan_guest_pthread_reset(void) {
     run_cxa_thread_dtors();
     registry_lock();
+    for(size_t i=0;i<GUEST_CXA_GUARD_MAX;i++)if(g_cxa_guards[i].used){pthread_cond_destroy(&g_cxa_guards[i].changed);pthread_mutex_destroy(&g_cxa_guards[i].lock);memset(&g_cxa_guards[i],0,sizeof(g_cxa_guards[i]));}
     for(size_t i=0;i<GUEST_ATTR_MAX;i++)if(g_attrs[i].used){pthread_attr_destroy(&g_attrs[i].host);memset(&g_attrs[i],0,sizeof(g_attrs[i]));}
     for(size_t i=0;i<GUEST_SEM_MAX;i++)if(g_semaphores[i].used){sem_destroy(&g_semaphores[i].host);memset(&g_semaphores[i],0,sizeof(g_semaphores[i]));}
     for(size_t i=0;i<GUEST_BARRIER_ATTR_MAX;i++)if(g_barrier_attrs[i].used){pthread_barrierattr_destroy(&g_barrier_attrs[i].host);memset(&g_barrier_attrs[i],0,sizeof(g_barrier_attrs[i]));}

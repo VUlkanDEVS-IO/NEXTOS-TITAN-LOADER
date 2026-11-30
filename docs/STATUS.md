@@ -1,10 +1,10 @@
 # Estado do projeto
 
-Atualizado em 2026-11-29. Progresso incremental: Builds 1–71/100 aprovadas; Builds 72–76/100 em validação. As Builds 49–51 passaram na suíte host/JNI, cross-compile ARMHF, testes ARMHF/QEMU e empacotamento DarkLauncher. A execução no R36S físico continua pendente.
+Atualizado em 2026-11-29. Progresso incremental: Builds 1–74/100 aprovadas; Builds 75–76/100 em validação. As Builds 49–51 passaram na suíte host/JNI, cross-compile ARMHF, testes ARMHF/QEMU e empacotamento DarkLauncher. A execução no R36S físico continua pendente.
 
 ## Em validação
-- Build 76/100: teste de isolamento dos destrutores C++ TLS por thread; registra um destrutor na thread principal, verifica que a limpeza de workers não o executa e confirma execução única no reset da thread principal. CI pendente.
 - Build 75/100: ampliados os testes de `__cxa_thread_atexit_impl` para cobrir registro reentrante de outro destrutor durante a execução do primeiro, verificando a ordem LIFO; CI pendente.
+- Build 76/100: adicionados `__cxa_guard_acquire`, `__cxa_guard_release` e `__cxa_guard_abort`, com tabela de guard objects e espera de threads concorrentes; grava o byte de inicialização do ABI e acorda os waiters após release/abort. Testes de inicializador único, waiter concorrente, abort/retry e argumentos nulos. CI pendente.
 - Build 74/100: adicionados `__cxa_thread_atexit_impl` e alias `__cxa_thread_atexit`; destructors C++ são registrados por thread e executados em ordem LIFO no encerramento normal ou cancelamento. Os handles DSO são retidos no registro; descarregamento dinâmico de DSO com destructors pendentes continua fora do escopo. Testes de LIFO, thread normal, cancelamento e callback nulo. CI pendente.
 
 
@@ -27,6 +27,9 @@ Atualizado em 2026-11-29. Progresso incremental: Builds 1–71/100 aprovadas; Bu
 - Build 24/100: ampliado `fcntl` para aceitar stdin/stdout/stderr diretamente, preservando duplicação para o espaço de FDs virtuais; testes de `F_GETFL`, `F_GETFD` e `F_DUPFD` no stdout. CI #46318867932, #46318887664 e #46318896756 aprovados.
 
 ## Concluído nesta etapa
+- Build 72/100: adicionados `pthread_attr_setscope/getscope`; `PTHREAD_SCOPE_SYSTEM` aceito e `PTHREAD_SCOPE_PROCESS` rejeitado com `ENOTSUP`; testes de default, set/get e argumentos inválidos; CI #46326300606 aprovado.
+- Build 73/100: adicionados `pthread_attr_setaffinity_np/getaffinity_np`; round-trip da máscara de CPUs permitidas pelo runner e validação de argumentos; CI #46326402251 aprovado.
+- Build 74/100: adicionados `__cxa_thread_atexit_impl` e alias `__cxa_thread_atexit`; destructors C++ registrados por thread e executados em LIFO no retorno normal/cancelamento; DSO unload com destructors pendentes explicitamente fora do escopo; CI #46326658010 aprovado.
 - Build 71/100: adicionado `pthread_kill` com tradução do ID guest para a thread host; testes de `sig=0` para thread atual, ID inexistente e sinal inválido; correção de declaração com `<signal.h>`; CI #46326112046 aprovado.
 - Build 70/100: adicionados `pthread_rwlockattr_init/destroy`, `pthread_rwlockattr_getpshared/setpshared`; `pthread_rwlock_init` aceita atributos guest traduzidos e rejeita `PTHREAD_PROCESS_SHARED`; testes de defaults, atributos inválidos e ciclo de vida; CI #46325886478 aprovado.
 - Build 69/100: adicionado `pthread_getcpuclockid`; IDs guest traduzidos para threads host e clock ID consumido com `clock_gettime`; testes de thread atual, clock válido, ID inexistente e ponteiro nulo; CI #46325721750 aprovado.
