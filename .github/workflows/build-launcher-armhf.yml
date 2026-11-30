@@ -156,6 +156,10 @@ jobs:
           touch dist/darklauncher/imports/.keep dist/darklauncher/installed/.keep
           cd dist
           zip -qr ../darklauncher-r36s-armhf.zip darklauncher
+      - name: Validate assembled R36S package and installer staging
+        run: |
+          set -euo pipefail
+          sh scripts/validate-port-package.sh dist/darklauncher
       - uses: actions/upload-artifact@v4
         with:
           name: darklauncher-r36s-armhf
