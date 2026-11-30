@@ -28,6 +28,37 @@ static int vaddr_to_offset(const Elf32_Phdr *ph, unsigned count,
     }
     return -1;
 }
+static uint32_t relocation_width(uint32_t type) {
+    switch (type) {
+#ifdef R_ARM_NONE
+    case R_ARM_NONE: return 0;
+#endif
+#ifdef R_ARM_ABS8
+    case R_ARM_ABS8:
+#endif
+#ifdef R_ARM_REL8
+    case R_ARM_REL8: return 1;
+#endif
+#ifdef R_ARM_ABS16
+    case R_ARM_ABS16:
+#endif
+#ifdef R_ARM_REL16
+    case R_ARM_REL16: return 2;
+#endif
+    default: return 4;
+    }
+}
+static int target_is_mapped(const Elf32_Phdr *ph, unsigned count,
+                            uint32_t address, uint32_t width) {
+    if (width == 0) return 1;
+    for (unsigned i = 0; i < count; ++i) {
+        uint64_t start = ph[i].p_vaddr;
+        uint64_t end = start + ph[i].p_memsz;
+        if (ph[i].p_type == PT_LOAD && address >= start &&
+            (uint64_t)address + width <= end) return 1;
+    }
+    return 0;
+}
 static int add_table(FILE *f,long file_size,const Elf32_Phdr *ph,unsigned phnum,
                      uint32_t address,uint32_t bytes,uint32_t entry_size,
                      TitanElfRelocationSummary *out,int is_plt) {
