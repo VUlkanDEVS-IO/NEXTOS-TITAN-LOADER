@@ -49,6 +49,10 @@ TitanArtProbeResult titan_art_runtime_probe(const char *root){
  CHECK_ELF(TITAN_ART_NEED_LINKER,"system/bin/linker",0);
  CHECK_ELF(TITAN_ART_NEED_LIBART,"system/lib/libart.so",1);
  CHECK_ELF(TITAN_ART_NEED_LIBC,"system/lib/libc.so",1);
+ CHECK_ELF(TITAN_ART_NEED_LIBM,"system/lib/libm.so",1);
+ CHECK_ELF(TITAN_ART_NEED_LIBDL,"system/lib/libdl.so",1);
+ CHECK_ELF(TITAN_ART_NEED_LIBLOG,"system/lib/liblog.so",1);
+ CHECK_ELF(TITAN_ART_NEED_LIBANDROID,"system/lib/libandroid.so",1);
  CHECK_ELF(TITAN_ART_NEED_ANDROID_RUNTIME,"system/lib/libandroid_runtime.so",1);
  CHECK_ZIP(TITAN_ART_NEED_CORE_OJ,"system/framework/core-oj.jar");
  CHECK_ZIP(TITAN_ART_NEED_FRAMEWORK,"system/framework/framework.jar");
