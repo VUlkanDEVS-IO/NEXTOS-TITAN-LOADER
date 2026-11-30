@@ -1,9 +1,8 @@
 # Estado do projeto
 
-Atualizado em 2026-11-29. Progresso incremental: Builds 1–87/100 aprovadas em CI; Build 88/100 em validação. A execução no R36S físico continua pendente. As Builds 49–51 passaram na suíte host/JNI, cross-compile ARMHF, testes ARMHF/QEMU e empacotamento DarkLauncher. A execução no R36S físico continua pendente.
+Atualizado em 2026-11-29. Progresso incremental: Builds 1–88/100 aprovadas em CI; a execução do guest Android no R36S está em desenvolvimento. A execução no R36S físico continua pendente. As Builds 49–51 passaram na suíte host/JNI, cross-compile ARMHF, testes ARMHF/QEMU e empacotamento DarkLauncher. A execução no R36S físico continua pendente.
 
 ## Em validação
-- Build 88/100: iniciado o caminho de runtime Android convidado no NEXTOS. Adicionado o diagnóstico ARMHF titan-android-host-probe para inventariar Binder, Ashmem/memfd, namespaces, cgroups, RAM/swap e nós gráficos no kernel Linux real; teste de host e QEMU ARMHF integrado ao CI. Ainda não inicializa ART ou Framework; CI em validação.
 
 
 
@@ -25,6 +24,7 @@ Atualizado em 2026-11-29. Progresso incremental: Builds 1–87/100 aprovadas em 
 - Build 24/100: ampliado `fcntl` para aceitar stdin/stdout/stderr diretamente, preservando duplicação para o espaço de FDs virtuais; testes de `F_GETFL`, `F_GETFD` e `F_DUPFD` no stdout. CI #46318867932, #46318887664 e #46318896756 aprovados.
 
 ## Concluído nesta etapa
+- Build 88/100: criado titan-android-host-probe, diagnóstico somente leitura que verifica os três contextos Binder e permissões R/W, Ashmem/memfd, namespaces, cgroups, RAM/swap e nós gráficos; integrado ao pacote SD e ao script de diagnóstico. Suíte host, cross-compile ARMHF e teste QEMU aprovados; workflows #46333043146, #46333054916, #46333112208 e #46333134021 aprovados. Não representa boot de ART/Framework nem teste físico no R36S.
 - Build 87/100: teste de cancelamento de `sem_timedwait`: cancela um waiter com prazo futuro, exige `PTHREAD_CANCELED` e confirma que um token publicado depois continua consumível; CI #46332161624 aprovado.
 - Build 86/100: teste de cancelamento de `sem_wait`: waiter bloqueado termina como `PTHREAD_CANCELED`, e o token publicado depois permanece disponível para `sem_trywait`; CI #46331983716 aprovado.
 - Build 85/100: `pthread_once` restaura o estado não inicializado quando a thread do inicializador é cancelada, acordando waiters para permitir retry; teste confirma `PTHREAD_CANCELED` e inicialização posterior. CI #46331666004 aprovado.
