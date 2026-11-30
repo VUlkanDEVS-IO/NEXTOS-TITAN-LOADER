@@ -22,7 +22,7 @@ static int fixture(const char *path, int malformed) {
     dyn[1].d_tag=DT_STRSZ; dyn[1].d_un.d_val=sizeof(strings);
     dyn[2].d_tag=DT_NEEDED; dyn[2].d_un.d_val=1;
     if (!malformed) { dyn[3].d_tag=DT_NEEDED; dyn[3].d_un.d_val=9; }
-    else { dyn[3].d_tag=DT_NULL; }
+    else { dyn[3].d_tag=DT_NEEDED; dyn[3].d_un.d_val=0xfffffff0u; }
     int ok=fwrite(&eh,sizeof(eh),1,f)==1 && fwrite(ph,sizeof(ph),1,f)==1 &&
       fwrite(dyn,sizeof(dyn),1,f)==1 && fwrite(strings,sizeof(strings),1,f)==1;
     fclose(f); return ok?0:-1;
