@@ -927,6 +927,13 @@ int main(void){
         return 275;
     if (key_delete_fn(reused_tls_key) != 0) return 276;
 
+    /* The encoded guest handle has no bits above the 16-bit generation. */
+    if (setspecific_fn(reused_tls_key | 0x01000000u,
+            (void *)(uintptr_t)0xABCD) != EINVAL)
+        return 277;
+    if (getspecific_fn(reused_tls_key | 0x01000000u) != NULL)
+        return 278;
+
     unsigned char guest_attr_storage[64] = {0};
     if (attr_init_fn(guest_attr_storage) != 0) return 38;
     if (attr_init_fn(guest_attr_storage) != EBUSY) return 39;
