@@ -77,6 +77,10 @@ int main(void) {
     /* Regular fixture files must not be mistaken for a live Binder driver. */
     assert(report.binder_ioctl_devices == 0u);
     assert(report.binder_protocol_version == -1);
+    /* All three Android Binder contexts must answer BINDER_VERSION. */
+    assert((report.binder_ioctl_devices &
+            (TITAN_ANDROID_BINDER | TITAN_ANDROID_HWBINDER |
+             TITAN_ANDROID_VNDBINDER)) == 0u);
     assert((report.binder_rw_devices &
             (TITAN_ANDROID_BINDER | TITAN_ANDROID_HWBINDER |
              TITAN_ANDROID_VNDBINDER)) ==

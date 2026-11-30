@@ -1,3 +1,10 @@
+## Build 92/100 — Gate Binder exige os três contextos ativos
+
+- O indicador `kernel_host_candidate` agora exige que `BINDER_VERSION` responda com versão positiva em `/dev/binder`, `/dev/hwbinder` e `/dev/vndbinder`.
+- A presença e as permissões R/W dos três caminhos não bastam: cada contexto precisa responder ao ioctl UAPI.
+- O teste de fixture reforça que arquivos regulares com nomes de dispositivos não contam como drivers Binder funcionais.
+- É um gate conservador de pré-requisitos; não prova Service Manager, ART, Zygote, Framework ou execução de APK no R36S.
+
 # NEXTOS Titan — build log (roadmap 1–100)
 
 ## Build 91/100 — Gate de host Android exige Binder funcional

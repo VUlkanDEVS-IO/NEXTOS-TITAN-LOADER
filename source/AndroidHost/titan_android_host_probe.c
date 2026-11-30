@@ -303,7 +303,7 @@ int titan_android_host_probe(const char *root, const char *kernel_config,
         ((out->namespaces &
           (TITAN_ANDROID_NS_MOUNT | TITAN_ANDROID_NS_PID)) ==
          (TITAN_ANDROID_NS_MOUNT | TITAN_ANDROID_NS_PID)) &&
-        (out->binder_ioctl_devices & TITAN_ANDROID_BINDER) != 0u &&
+        (out->binder_ioctl_devices & required_binder) == required_binder &&
         out->binder_protocol_version > 0 &&
         out->mem_total_kib != 0u;
     }
