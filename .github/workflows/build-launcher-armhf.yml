@@ -113,6 +113,7 @@ jobs:
           cp README.md dist/darklauncher/
           cp profiles/games.json profiles/runtime.json profiles/controls.json dist/darklauncher/
           cp docs/STATUS.md docs/OFFICIAL-APK-COMPATIBILITY.md docs/CLASH-ROYALE-ARM32-NATIVE-AUDIT.md dist/darklauncher/
+          cp docs/ANDROID-GUEST-RUNTIME-STRATEGY.md dist/darklauncher/
           cp scripts/audit-native-libs.py scripts/classify-native-imports.py scripts/resolve-native-imports.py dist/darklauncher/
           cp docs/ARM32-ABI-BRIDGE-AND-LIBG-IMPORTS.md docs/ANDROID-PLATFORM-IMPORT-PROVIDERS.md dist/darklauncher/
           cp source/TitanRuntime/docs/art-runtime-preflight.md dist/darklauncher/
