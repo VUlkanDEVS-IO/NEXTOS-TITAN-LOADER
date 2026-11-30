@@ -75,11 +75,18 @@ int main(void) {
       if(titan_elf_build_load_plan(dir,missing_roots,1,&p)!=-2||p.count)return 8;
     }
     {
+      const char *system_deps[]={"libc.so","libEGL.so","libGLESv2.so"};
+      const char *system_roots[]={"libsystem-user.so"};
+      if(put(dir,"libsystem-user.so",system_deps,3))return 10;
+      if(titan_elf_build_load_plan(dir,system_roots,1,&p)||p.count!=1||
+         strcmp(p.order[0],"libsystem-user.so"))return 11;
+    }
+    {
       const char *bad_roots[]={"../escape.so"};
       if(titan_elf_build_load_plan(dir,bad_roots,1,&p)!=-1)return 9;
     }
     const char *files[]={"libroot.so","liba.so","libb.so","libc.so",
-      "libcycle-a.so","libcycle-b.so","libmissing-root.so"};
+      "libcycle-a.so","libcycle-b.so","libmissing-root.so","libsystem-user.so"};
     for(size_t i=0;i<sizeof(files)/sizeof(files[0]);++i){char path[512];
       snprintf(path,sizeof(path),"%s/%s",dir,files[i]);unlink(path);}
     rmdir(dir); puts("ELF dependency graph tests: PASS"); return 0;
