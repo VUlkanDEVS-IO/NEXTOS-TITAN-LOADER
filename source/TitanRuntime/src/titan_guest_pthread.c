@@ -1584,6 +1584,14 @@ static int TITAN_GUEST_ABI guest_cond_broadcast(void *cond) {
     return e?pthread_cond_broadcast(&e->host):ENOMEM;
 }
 
+static void once_reset_after_cancel(void *opaque) {
+    OnceEntry *entry = (OnceEntry *)opaque;
+    pthread_mutex_lock(&entry->lock);
+    if (entry->state == 1) entry->state = 0;
+    pthread_cond_broadcast(&entry->changed);
+    pthread_mutex_unlock(&entry->lock);
+}
+
 static int TITAN_GUEST_ABI guest_pthread_once(void *obj,void (TITAN_GUEST_ABI *init_fn)(void)) {
     if(!obj||!init_fn)return EINVAL;
     registry_lock(); OnceEntry *e=once_entry(obj,1); registry_unlock(); if(!e)return ENOMEM;
@@ -1591,8 +1599,17 @@ static int TITAN_GUEST_ABI guest_pthread_once(void *obj,void (TITAN_GUEST_ABI *i
     while(e->state==1)pthread_cond_wait(&e->changed,&e->lock);
     if(e->state==2){pthread_mutex_unlock(&e->lock);return 0;}
     e->state=1; pthread_mutex_unlock(&e->lock);
+
+    /* POSIX requires a canceled initializer to leave the once control
+     * uninitialized so another thread can retry it. */
+    pthread_cleanup_push(once_reset_after_cancel, e);
     init_fn();
-    pthread_mutex_lock(&e->lock);e->state=2;pthread_cond_broadcast(&e->changed);pthread_mutex_unlock(&e->lock);
+    pthread_cleanup_pop(0);
+
+    pthread_mutex_lock(&e->lock);
+    e->state=2;
+    pthread_cond_broadcast(&e->changed);
+    pthread_mutex_unlock(&e->lock);
     return 0;
 }
 static void tls_value_unlink_locked(TlsValue *value) {
