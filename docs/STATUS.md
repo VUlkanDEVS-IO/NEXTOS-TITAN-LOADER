@@ -1,9 +1,9 @@
 # Estado do projeto
 
-Atualizado em 2026-11-29. Progresso incremental: Builds 1–71/100 aprovadas; Build 72/100 em validação. As Builds 49–51 passaram na suíte host/JNI, cross-compile ARMHF, testes ARMHF/QEMU e empacotamento DarkLauncher. A execução no R36S físico continua pendente.
+Atualizado em 2026-11-29. Progresso incremental: Builds 1–71/100 aprovadas; Builds 72–73/100 em validação. As Builds 49–51 passaram na suíte host/JNI, cross-compile ARMHF, testes ARMHF/QEMU e empacotamento DarkLauncher. A execução no R36S físico continua pendente.
 
 ## Em validação
-- Build 72/100: adicionados `pthread_attr_setscope` e `pthread_attr_getscope`; `PTHREAD_SCOPE_SYSTEM` é aceito e `PTHREAD_SCOPE_PROCESS` retorna `ENOTSUP`, pois o runtime não implementa escalonamento por processo guest. Testes de default, get/set, scope não suportado e parâmetros inválidos. CI pendente.
+- Build 73/100: adicionados `pthread_attr_setaffinity_np` e `pthread_attr_getaffinity_np`; wrappers passam a máscara de CPU ao host após validação de objeto, ponteiro e tamanho. Testes usam a máscara de CPUs permitidas pelo próprio runner, verificam round-trip e rejeitam argumentos inválidos. CI pendente.
 
 
 

@@ -947,6 +947,28 @@ static int TITAN_GUEST_ABI guest_pthread_attr_getscope(const void *object,
     return result;
 }
 
+static int TITAN_GUEST_ABI guest_pthread_attr_setaffinity_np(void *object,
+        size_t cpusetsize, const cpu_set_t *cpuset) {
+    if (!object || !cpuset || cpusetsize == 0) return EINVAL;
+    registry_lock();
+    AttrEntry *entry = attr_entry(object, 0);
+    int result = entry ? pthread_attr_setaffinity_np(&entry->host,
+                    cpusetsize, cpuset) : EINVAL;
+    registry_unlock();
+    return result;
+}
+
+static int TITAN_GUEST_ABI guest_pthread_attr_getaffinity_np(const void *object,
+        size_t cpusetsize, cpu_set_t *cpuset) {
+    if (!object || !cpuset || cpusetsize == 0) return EINVAL;
+    registry_lock();
+    AttrEntry *entry = attr_entry(object, 0);
+    int result = entry ? pthread_attr_getaffinity_np(&entry->host,
+                    cpusetsize, cpuset) : EINVAL;
+    registry_unlock();
+    return result;
+}
+
 static void host_thread_cleanup(void *opaque) {
     StartContext *ctx = (StartContext *)opaque;
     uint32_t id = ctx->id;
@@ -1491,6 +1513,8 @@ static DynLibFunction g_symbols[] = {
     PENTRY("pthread_attr_getinheritsched",guest_pthread_attr_getinheritsched),
     PENTRY("pthread_attr_setscope",guest_pthread_attr_setscope),
     PENTRY("pthread_attr_getscope",guest_pthread_attr_getscope),
+    PENTRY("pthread_attr_setaffinity_np",guest_pthread_attr_setaffinity_np),
+    PENTRY("pthread_attr_getaffinity_np",guest_pthread_attr_getaffinity_np),
     PENTRY("pthread_setname_np",guest_pthread_setname_np),
     PENTRY("pthread_getname_np",guest_pthread_getname_np),
     PENTRY("pthread_getschedparam",guest_pthread_getschedparam),
