@@ -180,4 +180,4 @@ jobs:
           name: darklauncher-r36s-armhf
           path: darklauncher-r36s-armhf.zip
           if-no-files-found: error
-          retention-days: 14
+          retention-days: 90

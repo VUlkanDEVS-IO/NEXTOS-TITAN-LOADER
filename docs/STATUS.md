@@ -1,15 +1,15 @@
 # Estado do projeto
 
-Atualizado em 2026-11-30. A Build 680 do GitHub Actions foi concluída com sucesso. O pacote SD-card passou pela compilação ARMHF, suíte de testes, geração das quatro capturas, montagem do ZIP e validação do instalador em fixture descartável.
+Atualizado em 2026-11-30. A Build 682 do GitHub Actions foi concluída com sucesso. O pacote SD-card passou pela compilação ARMHF, suíte de testes, geração das quatro capturas, montagem do ZIP, validação do instalador em fixture descartável e verificação da integridade/estrutura do ZIP final.
 
 ## Estado real do pacote
 
-- Artefato: darklauncher-r36s-armhf.zip (Actions run 46536449576).
+- Artefato: darklauncher-r36s-armhf.zip (Actions run 46537167528).
 - Conteúdo: launcher SDL2 ARMHF, probe Android-host, scripts de importação/diagnóstico, perfis e documentação.
-- Testado em CI: ELF ARMHF, compilação cruzada, testes host e ARMHF/QEMU selecionados, geração de screenshots e staging de APK fictício.
+- Testado em CI: ELF ARMHF, compilação cruzada, testes host e ARMHF/QEMU selecionados, geração de screenshots e staging de APK fictício, integridade do ZIP e presença dos arquivos obrigatórios no arquivo final.
 - Ainda não testado no R36S físico: boot pelo firmware, presença/versão de SDL2, controles reais, áudio, rede, EGL/GLES ou memória disponível.
 - Limite funcional: o launcher não executa o Clash Royale. O adaptador de runtime continua bloqueando o launch porque ART, Bionic e Android Framework não estão implementados como um guest Android funcional.
-- O marcador de importação significa somente que o arquivo foi extraído/preparado no cartão SD; não significa instalação Android.
+- O estado exibido pela interface é PREPARADO: significa somente que o arquivo foi extraído/preparado no cartão SD; não significa instalação Android.
 
 ## Próxima etapa de runtime
 

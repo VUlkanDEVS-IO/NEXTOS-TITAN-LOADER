@@ -25,7 +25,7 @@ Launcher nativo experimental para o R36S (RK3326), com perfis separados para os 
 - Adaptador de runtime que bloqueia a inicialização com uma mensagem clara.
 - Perfis iniciais de controles, ainda sem injeção de toque.
 - Script de diagnóstico read-only para o R36S.
-- ZIP de SD-card validado na Build 680: launcher ARMHF, probe, scripts, perfis e documentação.
+- ZIP de SD-card validado na Build 682: launcher ARMHF, probe, scripts, perfis e documentação; integridade do arquivo e staging verificados em CI.
 
 ## Limite técnico importante
 O R36S usa Linux ARMHF. APKs Android oficiais não iniciam diretamente no Linux. É necessário um runtime Android compatível e completo, incluindo ART, Bionic, serviços Android, rede e integração gráfica. O protótipo TitanRuntime existente é apenas um loader ELF/JNI parcial e NÃO executa os APKs oficiais.
@@ -33,6 +33,6 @@ O R36S usa Linux ARMHF. APKs Android oficiais não iniciam diretamente no Linux.
 O projeto não modifica APKs, não contorna autenticação, não burla anti-cheat e não interfere nos servidores da Supercell. O botão de iniciar fica bloqueado até existir um runtime comprovado.
 
 ## Build
-O build automatizado ARMHF será configurado em `.github/workflows/`. O artefato será apenas o launcher SDL2, não inclui os jogos nem um runtime Android.
+O pacote darklauncher-r36s-armhf.zip é montado e validado pelo GitHub Actions. Ele contém o launcher SDL2 ARMHF, probe de diagnóstico, scripts, perfis e documentação. Não inclui APKs de jogos, ART, Bionic ou Android Framework. Requer as bibliotecas SDL2/ARMHF disponíveis no firmware do aparelho. O arquivo ZIP pode ser baixado na aba Actions do repositório.
 
-Consulte `docs/STATUS.md` e `docs/OFFICIAL-APK-COMPATIBILITY.md` antes de tentar instalar.
+Consulte `docs/STATUS.md`, `docs/OFFICIAL-APK-COMPATIBILITY.md` e `docs/ARM32-LINKER-PLAN.md` antes de instalar ou avançar no runtime.

@@ -13,6 +13,42 @@ O escopo é o linker de bibliotecas nativas. Ele não substitui ART, Bionic, Bin
 - O TitanNativeLoader ainda usa as chamadas so_load, so_relocate e so_resolve do backend so_util. O auditor de relocations não aplica as relocations; a integração atual não deve ser tratada como um linker Bionic completo ou como validação de compatibilidade dos módulos reais do Clash Royale.
 - O processo host do R36S é ARMHF hard-float, enquanto os módulos Android ARM32 podem usar a convenção soft-float/softfp. O linker deve preservar os endereços e bits de estado ARM/Thumb; a fronteira de chamadas entre ABI host e guest continua sendo responsabilidade explícita do bridge ABI.
 
+## Inventário concreto do alvo Clash Royale 160402017
+
+A auditoria versionada em docs/CLASH-ROYALE-ARM32-NATIVE-AUDIT.md descreve o XAPK fornecido para análise:
+
+- Pacote: com.supercell.clashroyale; versionCode 160402017.
+- Android mínimo API 29; targetSdk 35; DEX 037.
+- Split nativo: config.armeabi_v7a.apk.
+- As 14 bibliotecas nativas são ELF32 little-endian, ET_DYN, EM_ARM, EABI5, com e_flags 0x05000200 e ABI float soft.
+- A soma das entradas de imports indefinidos inventariadas é 2.022; esse total conta ocorrências por biblioteca, não símbolos necessariamente únicos.
+
+| Biblioteca | Imports indefinidos |
+|---|---:|
+| libQuagoTool.so | 7 |
+| libandroidx.graphics.path.so | 8 |
+| libapp.so | 0 |
+| libc++_shared.so | 161 |
+| libdatastore_shared_counter.so | 8 |
+| libflutter.so | 492 |
+| libfmod.so | 115 |
+| libfmodstudio.so | 208 |
+| libg.so | 499 |
+| libimage_processing_util_jni.so | 23 |
+| libscid_sdk.so | 138 |
+| libsentry-android.so | 62 |
+| libsentry.so | 129 |
+| libsupercell_clashroyale.so | 172 |
+| **Total de ocorrências** | **2.022** |
+
+Pontos obrigatórios para o desenho:
+- libg.so tem 499 imports indefinidos; a análise estática encontra 225 nomes fornecidos por outras bibliotecas do pacote e 274 que não aparecem nesses provedores irmãos. Esses 274 não devem ser rotulados automaticamente como ausentes: cada um precisa ser classificado contra Bionic, bibliotecas de plataforma, exports do próprio processo e APIs Android.
+- libflutter.so tem 492 imports indefinidos e depende de libc, libdl, libm, libandroid, libEGL, libGLESv2, liblog e libjnigraphics.
+- Há dependências internas conhecidas: libfmodstudio.so → libfmod.so; libg.so → libscid_sdk.so, libfmod.so, libfmodstudio.so, libc++_shared.so, libsentry-android.so e libsentry.so; libsentry-android.so → libsentry.so.
+- A ordem real de carregamento por Java/System.loadLibrary ainda não foi verificada. O grafo DT_NEEDED é necessário, mas não prova sozinho a sequência de inicialização do app.
+- O relatório atual ainda não fornece uma matriz completa das relocation types por biblioteca. A Fase 0 deve produzi-la antes de escolher a matriz final de implementação.
+- O host hard-float não pode chamar diretamente funções guest soft-float/softfp como se fossem a mesma PCS. Antes de executar qualquer relocation que resulte em chamadas, é obrigatório escolher um guest Android com ABI coerente ou validar uma ponte PCS/AAPCS em assembly com testes de argumentos inteiros e floating-point, retorno, structs, callbacks e stack alignment.
+
 ## Regras de projeto
 
 1. Nenhum sucesso silencioso. Tipo de relocation, símbolo, versão, flag ou tag dinâmica sem suporte deve produzir erro explícito com nome do módulo, índice/offset e tipo.
