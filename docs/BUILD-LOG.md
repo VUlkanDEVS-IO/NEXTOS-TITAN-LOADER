@@ -1,3 +1,9 @@
+## Build 99/100 — framebuffer: reportar geometria e memória
+
+- Quando `FBIOGET_FSCREENINFO` e `FBIOGET_VSCREENINFO` retornam dados coerentes, o diagnóstico agora registra largura, altura, bits por pixel, stride (`line_length`) e memória de framebuffer (`smem_len`).
+- Os valores ficam zerados quando não há resposta válida; nós genéricos como `/dev/null` não são tratados como framebuffer funcional.
+- Isso ajuda a identificar o modo de vídeo e o layout de memória disponíveis, mas não comprova aceleração 3D, EGL/GLES, Vulkan ou compatibilidade Android. CI em validação; R36S físico ainda não testado.
+
 ## Build 98/100 — DRM: consultar capacidades reportadas pelo driver
 
 - Após o handshake `DRM_IOCTL_VERSION`, o probe consulta `DRM_IOCTL_GET_CAP` para dumb buffers, PRIME, syncobj e syncobj timeline.
