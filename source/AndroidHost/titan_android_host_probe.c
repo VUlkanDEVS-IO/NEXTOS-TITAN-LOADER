@@ -217,13 +217,19 @@ int titan_android_host_probe(const char *root, const char *kernel_config,
      * This is only a host-primitives gate. It deliberately does not mean
      * ART, Zygote, system_server, graphics, or an APK can boot.
      */
-    out->kernel_host_candidate =
-        ((out->binder_devices & TITAN_ANDROID_BINDER) != 0u) &&
+    {
+        const uint32_t required_binder =
+            TITAN_ANDROID_BINDER | TITAN_ANDROID_HWBINDER |
+            TITAN_ANDROID_VNDBINDER;
+        out->kernel_host_candidate =
+        ((out->binder_devices & required_binder) == required_binder) &&
+        ((out->binder_rw_devices & required_binder) == required_binder) &&
         ((out->memory_devices &
           (TITAN_ANDROID_ASHMEM | TITAN_ANDROID_MEMFD)) != 0u) &&
         ((out->namespaces &
           (TITAN_ANDROID_NS_MOUNT | TITAN_ANDROID_NS_PID)) ==
          (TITAN_ANDROID_NS_MOUNT | TITAN_ANDROID_NS_PID)) &&
         out->mem_total_kib != 0u;
+    }
     return 0;
 }
