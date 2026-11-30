@@ -208,8 +208,23 @@ static atomic_int cxa_reentrant_outer_order, cxa_reentrant_inner_order;
 static atomic_int cxa_main_dtor_count;
 static atomic_int cxa_worker7_dtor_count, cxa_worker8_dtor_count;
 static atomic_int cxa_cancel_reentrant_outer_order, cxa_cancel_reentrant_inner_order;
-static uint32_t tls_key, tls_delete_key;
+static uint32_t tls_key, tls_delete_key, tls_iteration_key;
+static atomic_int tls_iteration_dtor_count, tls_iteration_dtor_error;
 static void TITAN_GUEST_ABI tls_destructor(void *p){if(p==(void *)(uintptr_t)0x1234)atomic_fetch_add(&destructor_count,1);}
+static void TITAN_GUEST_ABI tls_iteration_destructor(void *p) {
+    int count;
+    if (p != (void *)(uintptr_t)0x1A7E) return;
+    count = atomic_fetch_add(&tls_iteration_dtor_count, 1) + 1;
+    if (count == 1 && setspecific_fn(tls_iteration_key,
+            (void *)(uintptr_t)0x1A7E) != 0)
+        atomic_store(&tls_iteration_dtor_error, 1);
+}
+static void *TITAN_GUEST_ABI tls_iteration_worker(void *unused) {
+    (void)unused;
+    if (setspecific_fn(tls_iteration_key, (void *)(uintptr_t)0x1A7E) != 0)
+        return (void *)(uintptr_t)1;
+    return (void *)(uintptr_t)0x1A7E;
+}
 static void TITAN_GUEST_ABI once_callback(void){atomic_fetch_add(&once_count,1);}
 static void *TITAN_GUEST_ABI timed_mutex_worker(void *opaque){
     int rc=mtimedlock_fn(guest_mutex,(const struct timespec *)opaque);
@@ -783,6 +798,22 @@ int main(void){
     if(setspecific_fn(tls_delete_key,(void *)(uintptr_t)0x1234))return 21;
     if(key_delete_fn(tls_delete_key))return 22;
     if(atomic_load(&destructor_count)!=1)return 23;
+
+    /* POSIX TLS destructors may repopulate their key; the host must invoke
+     * the destructor again during the same thread-exit sequence. */
+    atomic_store(&tls_iteration_dtor_count, 0);
+    atomic_store(&tls_iteration_dtor_error, 0);
+    if (key_create_fn(&tls_iteration_key, tls_iteration_destructor) != 0)
+        return 261;
+    uint32_t tls_iteration_tid = 0;
+    if (create_fn(&tls_iteration_tid, NULL, tls_iteration_worker, NULL) != 0 ||
+        !tls_iteration_tid) return 262;
+    void *tls_iteration_result = NULL;
+    if (join_fn(tls_iteration_tid, &tls_iteration_result) != 0 ||
+        tls_iteration_result != (void *)(uintptr_t)0x1A7E) return 263;
+    if (atomic_load(&tls_iteration_dtor_count) != 2 ||
+        atomic_load(&tls_iteration_dtor_error) != 0) return 264;
+    if (key_delete_fn(tls_iteration_key) != 0) return 265;
 
     unsigned char guest_attr_storage[64] = {0};
     if (attr_init_fn(guest_attr_storage) != 0) return 38;
