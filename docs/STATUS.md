@@ -1,9 +1,9 @@
 # Estado do projeto
 
-Atualizado em 2026-11-29. Progresso incremental: Builds 1–71/100 aprovadas; Builds 72–73/100 em validação. As Builds 49–51 passaram na suíte host/JNI, cross-compile ARMHF, testes ARMHF/QEMU e empacotamento DarkLauncher. A execução no R36S físico continua pendente.
+Atualizado em 2026-11-29. Progresso incremental: Builds 1–71/100 aprovadas; Builds 72–74/100 em validação. As Builds 49–51 passaram na suíte host/JNI, cross-compile ARMHF, testes ARMHF/QEMU e empacotamento DarkLauncher. A execução no R36S físico continua pendente.
 
 ## Em validação
-- Build 73/100: adicionados `pthread_attr_setaffinity_np` e `pthread_attr_getaffinity_np`; wrappers passam a máscara de CPU ao host após validação de objeto, ponteiro e tamanho. Testes usam a máscara de CPUs permitidas pelo próprio runner, verificam round-trip e rejeitam argumentos inválidos. CI pendente.
+- Build 74/100: adicionados `__cxa_thread_atexit_impl` e alias `__cxa_thread_atexit`; destructors C++ são registrados por thread e executados em ordem LIFO no encerramento normal ou cancelamento. Os handles DSO são retidos no registro; descarregamento dinâmico de DSO com destructors pendentes continua fora do escopo. Testes de LIFO, thread normal, cancelamento e callback nulo. CI pendente.
 
 
 

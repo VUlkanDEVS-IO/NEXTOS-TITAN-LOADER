@@ -21,6 +21,7 @@ typedef int (TITAN_GUEST_ABI *CondTimedWaitFn)(void *,void *,const struct timesp
 typedef int (TITAN_GUEST_ABI *CreateFn)(uint32_t *,const void *,void *(TITAN_GUEST_ABI *)(void *),void *);
 typedef int (TITAN_GUEST_ABI *JoinFn)(uint32_t,void **);
 typedef int (TITAN_GUEST_ABI *GetCpuClockIdFn)(uint32_t, clockid_t *);
+typedef int (TITAN_GUEST_ABI *CxaThreadAtExitFn)(void (TITAN_GUEST_ABI *)(void *), void *, void *);
 typedef int (TITAN_GUEST_ABI *KillFn)(uint32_t, int);
 typedef int (TITAN_GUEST_ABI *CancelFn)(uint32_t);
 typedef void (TITAN_GUEST_ABI *TestCancelFn)(void);
@@ -107,6 +108,7 @@ static CondTimedWaitFn ctimedwait_fn;
 static CreateFn create_fn;
 static JoinFn join_fn;
 static GetCpuClockIdFn getcpuclockid_fn;
+static CxaThreadAtExitFn cxa_thread_atexit_fn;
 static KillFn pthread_kill_fn;
 static CancelFn cancel_fn;
 static TestCancelFn testcancel_fn;
@@ -235,6 +237,32 @@ static void *TITAN_GUEST_ABI semaphore_worker(void *unused) {
     atomic_store(&sem_worker_passed, 1);
     return (void *)(uintptr_t)0xCC;
 }
+static void TITAN_GUEST_ABI cxa_tls_test_destructor(void *opaque) {
+    int value = (int)(uintptr_t)opaque;
+    int sequence = atomic_fetch_add(&cxa_dtor_sequence, 1) + 1;
+    if (value == 2) atomic_store(&cxa_dtor_first_order, sequence);
+    else if (value == 1) atomic_store(&cxa_dtor_second_order, sequence);
+    else if (value == 3) atomic_fetch_add(&cxa_cancel_dtor_count, 1);
+}
+static void *TITAN_GUEST_ABI cxa_tls_worker(void *unused) {
+    (void)unused;
+    if (cxa_thread_atexit_fn(cxa_tls_test_destructor,
+            (void *)(uintptr_t)1, (void *)0xC001) != 0) return (void *)1;
+    if (cxa_thread_atexit_fn(cxa_tls_test_destructor,
+            (void *)(uintptr_t)2, (void *)0xC001) != 0) return (void *)2;
+    return (void *)(uintptr_t)0xDE;
+}
+static void *TITAN_GUEST_ABI cxa_cancel_worker(void *unused) {
+    (void)unused;
+    if (cxa_thread_atexit_fn(cxa_tls_test_destructor,
+            (void *)(uintptr_t)3, (void *)0xC002) != 0) return (void *)1;
+    atomic_store(&cancel_worker_ready, 1);
+    for (;;) {
+        sched_yield();
+        testcancel_fn();
+    }
+    return NULL;
+}
 static void *TITAN_GUEST_ABI cancel_worker(void *unused) {
     (void)unused;
     atomic_store(&cancel_worker_ready, 1);
@@ -292,6 +320,7 @@ int main(void){
     FIND("pthread_cond_init",cinit_fn,InitFn); FIND("pthread_cond_signal",csignal_fn,CondFn);
     FIND("pthread_cond_destroy",cdestroy_fn,CondFn); FIND("pthread_cond_wait",cwait_fn,CondWaitFn); FIND("pthread_cond_timedwait",ctimedwait_fn,CondTimedWaitFn);
     FIND("pthread_create",create_fn,CreateFn); FIND("pthread_join",join_fn,JoinFn);
+    FIND("__cxa_thread_atexit_impl",cxa_thread_atexit_fn,CxaThreadAtExitFn);
     FIND("pthread_getcpuclockid",getcpuclockid_fn,GetCpuClockIdFn);
     FIND("pthread_kill",pthread_kill_fn,KillFn);
     FIND("pthread_cancel",cancel_fn,CancelFn);
@@ -380,7 +409,7 @@ int main(void){
     FIND("pthread_rwlock_timedrdlock",rwlock_timedrdlock_fn,RwlockTimedFn);
     FIND("pthread_rwlock_timedwrlock",rwlock_timedwrlock_fn,RwlockTimedFn);
     FIND("pthread_rwlock_unlock",rwlock_unlock_fn,RwlockOpFn);
-    if(!minit_fn||!mdestroy_fn||!mlock_fn||!munlock_fn||!mtimedlock_fn||!cinit_fn||!csignal_fn||!cdestroy_fn||!cwait_fn||!ctimedwait_fn||!create_fn||!join_fn||!getcpuclockid_fn||!pthread_kill_fn||!cancel_fn||!testcancel_fn||!setcancelstate_fn||!setcanceltype_fn||!once_fn||!key_create_fn||!setspecific_fn||!getspecific_fn||!key_delete_fn||!self_fn||!setname_fn||!getname_fn||!getschedparam_fn||!setschedparam_fn||!setschedprio_fn||!sched_yield_fn||!spin_init_fn||!spin_destroy_fn||!spin_lock_fn||!spin_trylock_fn||!spin_unlock_fn||!barrierattr_init_fn||!barrierattr_destroy_fn||!barrierattr_setpshared_fn||!barrierattr_getpshared_fn||!barrier_init_fn||!barrier_destroy_fn||!barrier_wait_fn||!sem_init_fn||!sem_destroy_fn||!sem_wait_fn||!sem_trywait_fn||!sem_timedwait_fn||!sem_post_fn||!sem_getvalue_fn||!getattr_np_fn||!attr_init_fn||!attr_destroy_fn||!attr_setdetachstate_fn||!attr_getdetachstate_fn||!attr_setstack_fn||!attr_getstack_fn||!attr_setstacksize_fn||!attr_getstacksize_fn||!attr_setguardsize_fn||!attr_getguardsize_fn||!attr_setschedpolicy_fn||!attr_getschedpolicy_fn||!attr_setschedparam_fn||!attr_getschedparam_fn||!attr_setinheritsched_fn||!attr_getinheritsched_fn||!attr_setscope_fn||!attr_getscope_fn||!attr_setaffinity_fn||!attr_getaffinity_fn||!mutexattr_init_fn||!mutexattr_destroy_fn||!mutexattr_settype_fn||!mutexattr_gettype_fn||!mutexattr_setrobust_fn||!mutexattr_getrobust_fn||!mutex_consistent_fn||!mutexattr_setprotocol_fn||!mutexattr_getprotocol_fn||!mutexattr_setprioceiling_fn||!mutexattr_getprioceiling_fn||!mutex_getprioceiling_fn||!mutex_setprioceiling_fn||!mutexattr_setpshared_fn||!mutexattr_getpshared_fn||!condattr_init_fn||!condattr_destroy_fn||!condattr_setclock_fn||!condattr_getclock_fn||!condattr_setpshared_fn||!condattr_getpshared_fn||!rwlockattr_init_fn||!rwlockattr_destroy_fn||!rwlockattr_setpshared_fn||!rwlockattr_getpshared_fn||!rwlock_init_fn||!rwlock_destroy_fn||!rwlock_rdlock_fn||!rwlock_wrlock_fn||!rwlock_tryrdlock_fn||!rwlock_trywrlock_fn||!rwlock_timedrdlock_fn||!rwlock_timedwrlock_fn||!rwlock_unlock_fn)return 1;
+    if(!minit_fn||!mdestroy_fn||!mlock_fn||!munlock_fn||!mtimedlock_fn||!cinit_fn||!csignal_fn||!cdestroy_fn||!cwait_fn||!ctimedwait_fn||!create_fn||!join_fn||!cxa_thread_atexit_fn||!getcpuclockid_fn||!pthread_kill_fn||!cancel_fn||!testcancel_fn||!setcancelstate_fn||!setcanceltype_fn||!once_fn||!key_create_fn||!setspecific_fn||!getspecific_fn||!key_delete_fn||!self_fn||!setname_fn||!getname_fn||!getschedparam_fn||!setschedparam_fn||!setschedprio_fn||!sched_yield_fn||!spin_init_fn||!spin_destroy_fn||!spin_lock_fn||!spin_trylock_fn||!spin_unlock_fn||!barrierattr_init_fn||!barrierattr_destroy_fn||!barrierattr_setpshared_fn||!barrierattr_getpshared_fn||!barrier_init_fn||!barrier_destroy_fn||!barrier_wait_fn||!sem_init_fn||!sem_destroy_fn||!sem_wait_fn||!sem_trywait_fn||!sem_timedwait_fn||!sem_post_fn||!sem_getvalue_fn||!getattr_np_fn||!attr_init_fn||!attr_destroy_fn||!attr_setdetachstate_fn||!attr_getdetachstate_fn||!attr_setstack_fn||!attr_getstack_fn||!attr_setstacksize_fn||!attr_getstacksize_fn||!attr_setguardsize_fn||!attr_getguardsize_fn||!attr_setschedpolicy_fn||!attr_getschedpolicy_fn||!attr_setschedparam_fn||!attr_getschedparam_fn||!attr_setinheritsched_fn||!attr_getinheritsched_fn||!attr_setscope_fn||!attr_getscope_fn||!attr_setaffinity_fn||!attr_getaffinity_fn||!mutexattr_init_fn||!mutexattr_destroy_fn||!mutexattr_settype_fn||!mutexattr_gettype_fn||!mutexattr_setrobust_fn||!mutexattr_getrobust_fn||!mutex_consistent_fn||!mutexattr_setprotocol_fn||!mutexattr_getprotocol_fn||!mutexattr_setprioceiling_fn||!mutexattr_getprioceiling_fn||!mutex_getprioceiling_fn||!mutex_setprioceiling_fn||!mutexattr_setpshared_fn||!mutexattr_getpshared_fn||!condattr_init_fn||!condattr_destroy_fn||!condattr_setclock_fn||!condattr_getclock_fn||!condattr_setpshared_fn||!condattr_getpshared_fn||!rwlockattr_init_fn||!rwlockattr_destroy_fn||!rwlockattr_setpshared_fn||!rwlockattr_getpshared_fn||!rwlock_init_fn||!rwlock_destroy_fn||!rwlock_rdlock_fn||!rwlock_wrlock_fn||!rwlock_tryrdlock_fn||!rwlock_trywrlock_fn||!rwlock_timedrdlock_fn||!rwlock_timedwrlock_fn||!rwlock_unlock_fn)return 1;
     if(minit_fn(guest_mutex,NULL)||cinit_fn(guest_cond,NULL))return 2;
     if(mlock_fn(guest_mutex))return 3;
     struct timespec deadline; if(clock_gettime(CLOCK_REALTIME,&deadline)!=0)return 14;
@@ -548,6 +577,33 @@ int main(void){
     if (join_fn(cancel_tid, &cancel_result) != 0 ||
         cancel_result != PTHREAD_CANCELED) return 178;
     if (cancel_fn(UINT32_MAX) != ESRCH) return 179;
+
+    if (cxa_thread_atexit_fn(NULL, NULL, NULL) != -1 || errno != EINVAL)
+        return 240;
+    atomic_store(&cxa_dtor_sequence, 0);
+    atomic_store(&cxa_dtor_first_order, 0);
+    atomic_store(&cxa_dtor_second_order, 0);
+    uint32_t cxa_tid = 0;
+    if (create_fn(&cxa_tid, NULL, cxa_tls_worker, NULL) != 0 || !cxa_tid)
+        return 241;
+    void *cxa_result = NULL;
+    if (join_fn(cxa_tid, &cxa_result) != 0 ||
+        cxa_result != (void *)(uintptr_t)0xDE) return 242;
+    if (atomic_load(&cxa_dtor_sequence) != 2 ||
+        atomic_load(&cxa_dtor_first_order) != 1 ||
+        atomic_load(&cxa_dtor_second_order) != 2) return 243;
+
+    atomic_store(&cancel_worker_ready, 0);
+    atomic_store(&cxa_cancel_dtor_count, 0);
+    uint32_t cxa_cancel_tid = 0;
+    if (create_fn(&cxa_cancel_tid, NULL, cxa_cancel_worker, NULL) != 0 ||
+        !cxa_cancel_tid) return 244;
+    while (!atomic_load(&cancel_worker_ready)) sched_yield();
+    if (cancel_fn(cxa_cancel_tid) != 0) return 245;
+    void *cxa_cancel_result = NULL;
+    if (join_fn(cxa_cancel_tid, &cxa_cancel_result) != 0 ||
+        cxa_cancel_result != PTHREAD_CANCELED ||
+        atomic_load(&cxa_cancel_dtor_count) != 1) return 246;
     if (setname_fn(main_guest_tid, "thread-name-is-too-long") != ERANGE) return 29;
     if (getname_fn(main_guest_tid, main_thread_name, 0) != EINVAL) return 30;
     if (setname_fn(UINT32_MAX, "missing") != ESRCH) return 31;
