@@ -172,6 +172,30 @@ struct TitanDrmVersion {
 };
 #define TITAN_DRM_IOCTL_VERSION _IOWR('d', 0x00, struct TitanDrmVersion)
 
+struct TitanDrmGetCap { uint64_t capability; uint64_t value; };
+#define TITAN_DRM_IOCTL_GET_CAP _IOWR('d', 0x0c, struct TitanDrmGetCap)
+#define TITAN_DRM_CAP_DUMB_BUFFER 0x1u
+#define TITAN_DRM_CAP_PRIME 0x5u
+#define TITAN_DRM_CAP_SYNCOBJ 0x13u
+#define TITAN_DRM_CAP_SYNCOBJ_TIMELINE 0x14u
+
+static void probe_drm_capabilities(int fd, TitanAndroidHostReport *out) {
+    static const struct { uint64_t id; uint32_t bit; } caps[] = {
+        {TITAN_DRM_CAP_DUMB_BUFFER, TITAN_ANDROID_DRM_CAP_DUMB_BUFFER},
+        {TITAN_DRM_CAP_PRIME, TITAN_ANDROID_DRM_CAP_PRIME},
+        {TITAN_DRM_CAP_SYNCOBJ, TITAN_ANDROID_DRM_CAP_SYNCOBJ},
+        {TITAN_DRM_CAP_SYNCOBJ_TIMELINE, TITAN_ANDROID_DRM_CAP_SYNCOBJ_TIMELINE}
+    };
+    size_t i;
+    for (i = 0; i < sizeof(caps) / sizeof(caps[0]); ++i) {
+        struct TitanDrmGetCap cap;
+        cap.capability = caps[i].id;
+        cap.value = 0;
+        if (ioctl(fd, TITAN_DRM_IOCTL_GET_CAP, &cap) == 0 && cap.value != 0u)
+            out->gpu_drm_capabilities |= caps[i].bit;
+    }
+}
+
 static void probe_drm_version(const char *root, const char *relative,
                               uint32_t bit, TitanAndroidHostReport *out) {
     char path[1024], driver_name[64];
@@ -204,6 +228,7 @@ static void probe_drm_version(const char *root, const char *relative,
         }
         if (valid_name && driver_name[0] != '\0') {
             out->gpu_ioctl_devices |= bit;
+            probe_drm_capabilities(fd, out);
             if (out->drm_driver_name[0] == '\0') {
                 memcpy(out->drm_driver_name, driver_name,
                        version.name_len + 1u);
