@@ -170,3 +170,12 @@ Esta contagem é a sequência de etapas de engenharia combinadas com o usuário;
 ## Próxima build
 
 Após CI da Build 7, revisar os testes e avançar para operações `*at` e gerenciamento de diretórios com descritores virtuais.
+
+## Build 104 — Auditor de metadados de relocação ELF ARM
+
+- Adicionado parser de `DT_REL` e `DT_JMPREL` para ELF32 ARM little-endian.
+- Valida metadados dinâmicos coerentes, formato PLT `DT_REL`, alinhamento e tamanho dos registros, terminação da tabela dinâmica, limites do arquivo e cobertura por segmentos `PT_LOAD`.
+- Produz resumo dos tipos e contagens de relocação sem aplicar relocations.
+- O carregador executa a validação antes de mapear cada biblioteca; a aplicação continua delegada ao `so_util` patchado.
+- Testes host e ARMHF/QEMU adicionados para tabelas válidas e metadados malformados.
+- Limitação: esta build não implementa relocations novas, symbol versioning nem TLS; impede apenas que tabelas REL malformadas cheguem ao backend.
