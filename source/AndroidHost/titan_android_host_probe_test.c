@@ -92,7 +92,8 @@ int main(void) {
     assert(report.cgroup_memory == 1);
     assert(report.cgroup_memory_limit_bytes == 268435456u);
     assert(report.cgroup_memory_current_bytes == 1048576u);
-    assert(report.kernel_host_candidate == 1);
+    /* Presence and R/W access alone are not a live Binder kernel driver. */
+    assert(report.kernel_host_candidate == 0);
 
     /* Missing Binder must never be reported as a candidate Android host. */
     {

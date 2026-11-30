@@ -1,5 +1,13 @@
 # NEXTOS Titan — build log (roadmap 1–100)
 
+## Build 91/100 — Gate de host Android exige Binder funcional
+
+- O campo `kernel_host_candidate` passa a exigir que `/dev/binder` responda com versão de protocolo positiva ao ioctl `BINDER_VERSION`.
+- A presença de arquivos com nomes Binder e permissões R/W deixa de ser suficiente para classificar o host como candidato.
+- O fixture de teste usa arquivos regulares e confirma que a classificação permanece negativa sem um driver Binder real.
+- A mudança evita falso positivo no diagnóstico; a comprovação do hardware continua dependendo da execução no R36S.
+
+
 ## Build 90/100 — Binder: handshake UAPI por ioctl
 
 - O diagnóstico ARMHF agora abre os nós Binder acessíveis e envia `BINDER_VERSION` (`_IOWR('b', 9, struct binder_version)`).
