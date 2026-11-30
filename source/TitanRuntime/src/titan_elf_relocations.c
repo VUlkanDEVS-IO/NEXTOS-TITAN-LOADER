@@ -72,7 +72,9 @@ static int add_table(FILE *f,long file_size,const Elf32_Phdr *ph,unsigned phnum,
         Elf32_Rel rel;
         if(read_at(f,offset+(uint64_t)i*entry_size,&rel,sizeof(rel),file_size))return -1;
         uint32_t type=ELF32_R_TYPE(rel.r_info);
+        uint32_t width=relocation_width(type);
         uint32_t slot=0;
+        if (!target_is_mapped(ph, phnum, rel.r_offset, width)) return -1;
         while(slot<out->type_count && out->types[slot]!=type)slot++;
         if(slot==TITAN_ELF_RELOC_MAX_TYPES)return -1;
         if(slot==out->type_count){out->types[slot]=type;out->type_count++;}
