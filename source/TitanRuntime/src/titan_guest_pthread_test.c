@@ -199,6 +199,7 @@ static atomic_int cancel_worker_ready, sem_worker_ready, sem_worker_passed;
 static atomic_int cxa_dtor_sequence, cxa_dtor_first_order;
 static atomic_int cxa_dtor_second_order, cxa_cancel_dtor_count;
 static atomic_int cxa_reentrant_outer_order, cxa_reentrant_inner_order;
+static atomic_int cxa_main_dtor_count;
 static uint32_t tls_key, tls_delete_key;
 static void TITAN_GUEST_ABI tls_destructor(void *p){if(p==(void *)(uintptr_t)0x1234)atomic_fetch_add(&destructor_count,1);}
 static void TITAN_GUEST_ABI once_callback(void){atomic_fetch_add(&once_count,1);}
@@ -253,6 +254,8 @@ static void TITAN_GUEST_ABI cxa_tls_test_destructor(void *opaque) {
             atomic_store(&cxa_reentrant_inner_order, -1);
     } else if (value == 5) {
         atomic_store(&cxa_reentrant_inner_order, sequence);
+    } else if (value == 6) {
+        atomic_fetch_add(&cxa_main_dtor_count, 1);
     }
 }
 static void *TITAN_GUEST_ABI cxa_tls_worker(void *unused) {
@@ -338,6 +341,8 @@ int main(void){
     FIND("pthread_cond_destroy",cdestroy_fn,CondFn); FIND("pthread_cond_wait",cwait_fn,CondWaitFn); FIND("pthread_cond_timedwait",ctimedwait_fn,CondTimedWaitFn);
     FIND("pthread_create",create_fn,CreateFn); FIND("pthread_join",join_fn,JoinFn);
     FIND("__cxa_thread_atexit_impl",cxa_thread_atexit_fn,CxaThreadAtExitFn);
+    if (cxa_thread_atexit_fn(cxa_tls_test_destructor,
+            (void *)(uintptr_t)6, (void *)0xC004) != 0) return 250;
     FIND("pthread_getcpuclockid",getcpuclockid_fn,GetCpuClockIdFn);
     FIND("pthread_kill",pthread_kill_fn,KillFn);
     FIND("pthread_cancel",cancel_fn,CancelFn);
@@ -636,6 +641,8 @@ int main(void){
     if (atomic_load(&cxa_dtor_sequence) != 2 ||
         atomic_load(&cxa_reentrant_outer_order) != 1 ||
         atomic_load(&cxa_reentrant_inner_order) != 2) return 249;
+    /* Worker cleanup must not drain the main thread's TLS destructor list. */
+    if (atomic_load(&cxa_main_dtor_count) != 0) return 251;
     if (setname_fn(main_guest_tid, "thread-name-is-too-long") != ERANGE) return 29;
     if (getname_fn(main_guest_tid, main_thread_name, 0) != EINVAL) return 30;
     if (setname_fn(UINT32_MAX, "missing") != ESRCH) return 31;
@@ -1036,6 +1043,7 @@ int main(void){
     if(mdestroy_fn(guest_mutex))return 17;
     if(cdestroy_fn(guest_cond))return 18;
     titan_guest_pthread_reset();
+    if (atomic_load(&cxa_main_dtor_count) != 1) return 252;
     puts("Titan Bionic pthread/TLS guest-PCS test: PASS");
     return 0;
 }
