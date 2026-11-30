@@ -3,8 +3,9 @@
 - Novo campo gpu_ioctl_devices separa presença de nós de caractere de resposta a interfaces gráficas reconhecíveis.
 - DRM card/render só são marcados quando DRM_IOCTL_VERSION retorna sucesso e um nome de driver não vazio.
 - Framebuffer só é marcado após FBIOGET_FSCREENINFO e FBIOGET_VSCREENINFO retornarem dados coerentes (resolução, bpp e memória).
-- Fixtures usam /dev/null como nó de caractere para assegurar que a mera classe do arquivo não seja tratada como driver DRM/framebuffer.
-- Isso ainda não prova aceleração 3D, OpenGL ES, Vulkan, EGL ou compatibilidade Android; CI pendente e R36S físico não testado.
+- Fixtures mantêm arquivos regulares para comprovar rejeição; em uma segunda rodada, trocam renderD128 por symlink a /dev/null para provar que um dispositivo de caractere genérico é reconhecido como nó, mas não como resposta DRM válida.
+- A primeira execução CI #600 encontrou uma expectativa incorreta no teste (renderD128 havia sido convertido em symlink antes da asserção de arquivo regular). O cenário foi separado em duas etapas; CI de correção pendente.
+- Isso ainda não prova aceleração 3D, OpenGL ES, Vulkan, EGL ou compatibilidade Android; R36S físico não testado.
 
 ## Build 94/100 — GPU: rejeitar arquivos comuns com nomes de dispositivos gráficos
 
