@@ -27,6 +27,7 @@
 #define GUEST_BARRIER_MAX 16
 #define GUEST_BARRIER_ATTR_MAX 16
 #define GUEST_SEM_MAX 32
+#define GUEST_CXA_GUARD_MAX 128
 
 typedef struct { const void *guest; pthread_mutex_t host; int used; } MutexEntry;
 typedef struct { const void *guest; pthread_mutexattr_t host; int used; } MutexAttrEntry;
