@@ -72,6 +72,11 @@ int main(void) {
     assert((report.binder_devices & TITAN_ANDROID_BINDER) != 0u);
     assert((report.binder_devices & TITAN_ANDROID_HWBINDER) != 0u);
     assert((report.binder_devices & TITAN_ANDROID_VNDBINDER) != 0u);
+    assert((report.binder_rw_devices &
+            (TITAN_ANDROID_BINDER | TITAN_ANDROID_HWBINDER |
+             TITAN_ANDROID_VNDBINDER)) ==
+           (TITAN_ANDROID_BINDER | TITAN_ANDROID_HWBINDER |
+            TITAN_ANDROID_VNDBINDER));
     assert((report.memory_devices & TITAN_ANDROID_ASHMEM) != 0u);
     assert((report.gpu_devices & TITAN_ANDROID_GPU_MALI) != 0u);
     assert((report.namespaces & TITAN_ANDROID_NS_MOUNT) != 0u);
