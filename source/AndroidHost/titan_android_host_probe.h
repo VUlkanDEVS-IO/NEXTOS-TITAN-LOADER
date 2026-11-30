@@ -17,6 +17,10 @@ enum {
     TITAN_ANDROID_GPU_DRM_CARD = 1u << 1,
     TITAN_ANDROID_GPU_DRM_RENDER = 1u << 2,
     TITAN_ANDROID_GPU_FBDEV = 1u << 3,
+    TITAN_ANDROID_DRM_CAP_DUMB_BUFFER = 1u << 0,
+    TITAN_ANDROID_DRM_CAP_PRIME = 1u << 1,
+    TITAN_ANDROID_DRM_CAP_SYNCOBJ = 1u << 2,
+    TITAN_ANDROID_DRM_CAP_SYNCOBJ_TIMELINE = 1u << 3,
     TITAN_ANDROID_NS_MOUNT = 1u << 0,
     TITAN_ANDROID_NS_PID = 1u << 1,
     TITAN_ANDROID_NS_NET = 1u << 2,
@@ -42,6 +46,7 @@ typedef struct TitanAndroidHostReport {
     uint32_t gpu_devices; /* Character-device nodes present, not proof of acceleration. */
     uint32_t gpu_rw_devices; /* Nodes for which this process has R/W access. */
     uint32_t gpu_ioctl_devices; /* DRM version or valid framebuffer ioctl response. */
+    uint32_t gpu_drm_capabilities; /* Nonzero DRM_GET_CAP responses; not GLES/Vulkan proof. */
     char drm_driver_name[64]; /* Sanitized name returned by DRM_IOCTL_VERSION. */
     int drm_driver_version_major;
     int drm_driver_version_minor;
