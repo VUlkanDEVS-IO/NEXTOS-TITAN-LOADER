@@ -258,8 +258,14 @@ static void probe_framebuffer_info(const char *root,
     if (ioctl(fd, FBIOGET_FSCREENINFO, &fixed) == 0 &&
         ioctl(fd, FBIOGET_VSCREENINFO, &variable) == 0 &&
         variable.xres > 0u && variable.yres > 0u &&
-        variable.bits_per_pixel > 0u && fixed.smem_len > 0u)
+        variable.bits_per_pixel > 0u && fixed.smem_len > 0u) {
         out->gpu_ioctl_devices |= TITAN_ANDROID_GPU_FBDEV;
+        out->framebuffer_width = variable.xres;
+        out->framebuffer_height = variable.yres;
+        out->framebuffer_bits_per_pixel = variable.bits_per_pixel;
+        out->framebuffer_line_length = fixed.line_length;
+        out->framebuffer_memory_bytes = fixed.smem_len;
+    }
     close(fd);
 }
 
