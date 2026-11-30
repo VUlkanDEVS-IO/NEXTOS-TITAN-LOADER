@@ -1,0 +1,62 @@
+#ifndef TITAN_ANDROID_HOST_PROBE_H
+#define TITAN_ANDROID_HOST_PROBE_H
+
+#include <stdint.h>
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+enum {
+    TITAN_ANDROID_BINDER = 1u << 0,
+    TITAN_ANDROID_HWBINDER = 1u << 1,
+    TITAN_ANDROID_VNDBINDER = 1u << 2,
+    TITAN_ANDROID_ASHMEM = 1u << 0,
+    TITAN_ANDROID_MEMFD = 1u << 1,
+    TITAN_ANDROID_GPU_MALI = 1u << 0,
+    TITAN_ANDROID_GPU_DRM_CARD = 1u << 1,
+    TITAN_ANDROID_GPU_DRM_RENDER = 1u << 2,
+    TITAN_ANDROID_GPU_FBDEV = 1u << 3,
+    TITAN_ANDROID_NS_MOUNT = 1u << 0,
+    TITAN_ANDROID_NS_PID = 1u << 1,
+    TITAN_ANDROID_NS_NET = 1u << 2,
+    TITAN_ANDROID_NS_IPC = 1u << 3,
+    TITAN_ANDROID_NS_UTS = 1u << 4,
+    TITAN_ANDROID_NS_USER = 1u << 5
+};
+
+/* -1 means the kernel configuration was not readable; 0 = disabled; 1 = enabled. */
+typedef struct TitanAndroidHostReport {
+    char machine[64];
+    char kernel_release[128];
+    uint64_t mem_total_kib;
+    uint64_t mem_available_kib;
+    uint64_t swap_total_kib;
+    uint32_t binder_devices;
+    uint32_t binder_rw_devices;
+    uint32_t memory_devices;
+    uint32_t gpu_devices;
+    uint32_t namespaces;
+    int binder_ipc_config;
+    int binderfs_config;
+    int ashmem_config;
+    int cgroup_memory;
+    int kernel_host_candidate;
+} TitanAndroidHostReport;
+
+/*
+ * Inspect a Linux host without changing it.
+ *
+ * root is a filesystem prefix used for /proc, /dev and /sys inspection.
+ * Pass "/" for the live system or a temporary directory for tests.
+ * kernel_config is an optional plain-text kernel .config path. It is not
+ * required; absent config values remain -1 (unknown), never guessed.
+ */
+int titan_android_host_probe(const char *root, const char *kernel_config,
+                             TitanAndroidHostReport *out);
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif
