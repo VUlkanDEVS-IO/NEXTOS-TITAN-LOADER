@@ -119,6 +119,21 @@ jobs:
             echo "Maximum GLIBC requirement: ${max_glibc:-none}"
             if [ -n "$max_glibc" ] && [ "$(printf "%s\n" "$max_glibc" GLIBC_2.30 | sort -V | tail -n 1)" != "GLIBC_2.30" ]; then echo "Binary exceeds GLIBC 2.30 baseline"; exit 1; fi
           '
+      - name: Render launcher screenshots with SDL software renderer
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libsdl2-dev
+          mkdir -p screenshots
+          cc -std=c11 -O2 -Wall -Wextra -Werror $(pkg-config --cflags sdl2) launcher/main.c launcher/runtime_adapter.c -o /tmp/nextos-launcher-preview $(pkg-config --libs sdl2)
+          SDL_VIDEODRIVER=dummy SDL_RENDER_DRIVER=software NEXTOS_CAPTURE=1 /tmp/nextos-launcher-preview
+      - uses: actions/upload-artifact@v4
+        with:
+          name: nextos-launcher-screenshots
+          path: screenshots/*.bmp
+          if-no-files-found: error
+          retention-days: 90
       - name: Assemble DarkLauncher SD-card package
         shell: bash
         run: |
