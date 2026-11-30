@@ -230,8 +230,12 @@ static void *titan_dl_open_backend(void *opaque, const char *name, int flags) {
     if (!loader || !loader->initialized) return NULL;
     if (!name || !name[0]) return loader;
     if (!strcmp(name, "libc.so") || !strcmp(name, "libm.so") ||
-        !strcmp(name, "libdl.so") || !strcmp(name, "liblog.so"))
-        return loader; /* built-in provider namespace */
+        !strcmp(name, "libdl.so") || !strcmp(name, "liblog.so") ||
+        !strcmp(name, "libandroid.so") || !strcmp(name, "libEGL.so") ||
+        !strcmp(name, "libGLESv1_CM.so") || !strcmp(name, "libGLESv2.so") ||
+        !strcmp(name, "libOpenSLES.so") || !strcmp(name, "libz.so") ||
+        !strcmp(name, "libjnigraphics.so"))
+        return loader; /* built-in Android platform provider namespace */
     for (size_t i = 0; i < loader->module_count; ++i)
         if (strcmp(name, loader->modules[i].soname) == 0)
             return (void *)&loader->modules[i];
