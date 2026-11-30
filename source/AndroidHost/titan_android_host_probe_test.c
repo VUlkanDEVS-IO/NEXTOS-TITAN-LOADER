@@ -1,0 +1,96 @@
+#define _GNU_SOURCE
+#include "titan_android_host_probe.h"
+
+#include <assert.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/stat.h>
+#include <unistd.h>
+
+static void make_dirs(const char *root, const char *relative) {
+    char path[1024];
+    size_t i, n;
+    snprintf(path, sizeof(path), "%s/%s", root, relative);
+    n = strlen(path);
+    for (i = 1; i < n; ++i) {
+        if (path[i] == '/') {
+            path[i] = '\0';
+            (void)mkdir(path, 0700);
+            path[i] = '/';
+        }
+    }
+    (void)mkdir(path, 0700);
+}
+
+static void write_file(const char *root, const char *relative,
+                       const char *content) {
+    char path[1024];
+    FILE *fp;
+    snprintf(path, sizeof(path), "%s/%s", root, relative);
+    fp = fopen(path, "w");
+    assert(fp != NULL);
+    assert(fputs(content, fp) >= 0);
+    assert(fclose(fp) == 0);
+}
+
+int main(void) {
+    char root_template[] = "/tmp/titan-android-host-XXXXXX";
+    char *root = mkdtemp(root_template);
+    char config[1024];
+    TitanAndroidHostReport report;
+    assert(root != NULL);
+
+    make_dirs(root, "proc/self/ns");
+    make_dirs(root, "dev/binderfs");
+    make_dirs(root, "dev/dri");
+    make_dirs(root, "sys/fs/cgroup");
+    write_file(root, "proc/meminfo",
+               "MemTotal:        1048576 kB\n"
+               "MemAvailable:     524288 kB\n"
+               "SwapTotal:        262144 kB\n");
+    write_file(root, "proc/self/ns/mnt", "fixture\n");
+    write_file(root, "proc/self/ns/pid", "fixture\n");
+    write_file(root, "proc/self/ns/net", "fixture\n");
+    write_file(root, "dev/binder", "fixture\n");
+    write_file(root, "dev/hwbinder", "fixture\n");
+    write_file(root, "dev/vndbinder", "fixture\n");
+    write_file(root, "dev/ashmem", "fixture\n");
+    write_file(root, "dev/mali0", "fixture\n");
+    write_file(root, "sys/fs/cgroup/cgroup.controllers",
+               "cpuset cpu io memory pids\n");
+    snprintf(config, sizeof(config), "%s/kernel.config", root);
+    write_file(root, "kernel.config",
+               "CONFIG_ANDROID_BINDER_IPC=y\n"
+               "CONFIG_ANDROID_BINDERFS is not set\n"
+               "CONFIG_ASHMEM=m\n");
+
+    assert(titan_android_host_probe(root, config, &report) == 0);
+    assert(report.mem_total_kib == 1048576u);
+    assert(report.mem_available_kib == 524288u);
+    assert(report.swap_total_kib == 262144u);
+    assert((report.binder_devices & TITAN_ANDROID_BINDER) != 0u);
+    assert((report.binder_devices & TITAN_ANDROID_HWBINDER) != 0u);
+    assert((report.binder_devices & TITAN_ANDROID_VNDBINDER) != 0u);
+    assert((report.memory_devices & TITAN_ANDROID_ASHMEM) != 0u);
+    assert((report.gpu_devices & TITAN_ANDROID_GPU_MALI) != 0u);
+    assert((report.namespaces & TITAN_ANDROID_NS_MOUNT) != 0u);
+    assert((report.namespaces & TITAN_ANDROID_NS_PID) != 0u);
+    assert(report.binder_ipc_config == 1);
+    assert(report.binderfs_config == 0);
+    assert(report.ashmem_config == 1);
+    assert(report.cgroup_memory == 1);
+    assert(report.kernel_host_candidate == 1);
+
+    /* Missing Binder must never be reported as a candidate Android host. */
+    {
+        char path[1024];
+        snprintf(path, sizeof(path), "%s/dev/binder", root);
+        assert(unlink(path) == 0);
+    }
+    assert(titan_android_host_probe(root, config, &report) == 0);
+    assert(report.kernel_host_candidate == 0);
+
+    printf("Titan Android host probe tests: PASS\n");
+    return 0;
+}
