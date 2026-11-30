@@ -62,7 +62,7 @@ int main(void) {
     snprintf(config, sizeof(config), "%s/kernel.config", root);
     write_file(root, "kernel.config",
                "CONFIG_ANDROID_BINDER_IPC=y\n"
-               "CONFIG_ANDROID_BINDERFS is not set\n"
+               "# CONFIG_ANDROID_BINDERFS is not set\n"
                "CONFIG_ASHMEM=m\n");
 
     assert(titan_android_host_probe(root, config, &report) == 0);
