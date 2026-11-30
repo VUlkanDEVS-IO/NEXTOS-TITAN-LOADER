@@ -192,9 +192,15 @@ int titan_android_host_probe(const char *root, const char *kernel_config,
     out->binderfs_config = -1;
     out->ashmem_config = -1;
     if (uname(&u) == 0) {
-        snprintf(out->machine, sizeof(out->machine), "%s", u.machine);
-        snprintf(out->kernel_release, sizeof(out->kernel_release), "%s",
-                 u.release);
+        {
+            size_t machine_len = strnlen(u.machine, sizeof(out->machine) - 1u);
+            size_t release_len = strnlen(u.release,
+                                         sizeof(out->kernel_release) - 1u);
+            memcpy(out->machine, u.machine, machine_len);
+            out->machine[machine_len] = '\0';
+            memcpy(out->kernel_release, u.release, release_len);
+            out->kernel_release[release_len] = '\0';
+        }
     }
     read_meminfo(root, out);
     probe_devices(root, out);
