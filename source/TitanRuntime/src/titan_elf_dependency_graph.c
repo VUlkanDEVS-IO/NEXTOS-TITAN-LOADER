@@ -19,6 +19,16 @@ static int valid_soname(const char *name) {
         strchr(name,'/') || !strcmp(name,".") || !strcmp(name,"..")) return 0;
     return 1;
 }
+static int is_platform_provider(const char *name) {
+    static const char *const providers[] = {
+        "libc.so", "libm.so", "libdl.so", "liblog.so", "libandroid.so",
+        "libEGL.so", "libGLESv1_CM.so", "libGLESv2.so", "libOpenSLES.so",
+        "libz.so", "libjnigraphics.so"
+    };
+    for(size_t i=0;i<sizeof(providers)/sizeof(providers[0]);++i)
+        if(!strcmp(name,providers[i])) return 1;
+    return 0;
+}
 static int visit(GraphContext *ctx, const char *name) {
     size_t index;
     char path[1024];
@@ -45,6 +55,7 @@ static int visit(GraphContext *ctx, const char *name) {
     if(rc==-2) return -2;
     if(rc!=0) return -1;
     for(size_t i=0;i<deps.count;++i) {
+        if(is_platform_provider(deps.names[i])) continue;
         rc=visit(ctx,deps.names[i]);
         if(rc!=0) return rc;
     }
