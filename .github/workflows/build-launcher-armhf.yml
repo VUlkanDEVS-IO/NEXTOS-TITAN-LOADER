@@ -18,6 +18,10 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
+      - name: Install host zlib development library
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends zlib1g-dev
       - name: Rebuild and verify experimental ARM32 ELF linker sources
         run: |
           set -euo pipefail
@@ -62,7 +66,7 @@ jobs:
           cc -std=c11 -Wall -Wextra -Werror -O2 -Isource/TitanRuntime/include -c source/TitanRuntime/src/titan_jni_abi_probe.c -o /tmp/titan-jni-abi-probe-host.o
           cc -std=c11 -Wall -Wextra -Werror -O2 source/src/titan_abi_probe.c -o /tmp/titan-abi-probe-host
           /tmp/titan-abi-probe-host
-          cc -std=c11 -Wall -Wextra -Werror -O2 -Isource/TitanRuntime/include source/TitanRuntime/src/titan_native_loader.c source/TitanRuntime/src/titan_elf32_linker.c source/TitanRuntime/src/titan_elf_dependencies.c source/TitanRuntime/src/titan_elf_dependency_graph.c source/TitanRuntime/src/titan_platform_imports.c source/TitanRuntime/src/titan_guest_fs.c source/TitanRuntime/src/titan_guest_pthread.c source/TitanRuntime/src/titan_elf_relocations.c source/TitanRuntime/src/titan_native_loader_provider_test.c -lm -pthread -o /tmp/titan-native-provider-test
+          cc -std=c11 -Wall -Wextra -Werror -O2 -Isource/TitanRuntime/include source/TitanRuntime/src/titan_native_loader.c source/TitanRuntime/src/titan_elf32_linker.c source/TitanRuntime/src/titan_elf_dependencies.c source/TitanRuntime/src/titan_elf_dependency_graph.c source/TitanRuntime/src/titan_platform_imports.c source/TitanRuntime/src/titan_guest_fs.c source/TitanRuntime/src/titan_guest_pthread.c source/TitanRuntime/src/titan_guest_zlib.c source/TitanRuntime/src/titan_elf_relocations.c source/TitanRuntime/src/titan_native_loader_provider_test.c -lm -pthread -lz -o /tmp/titan-native-provider-test
           /tmp/titan-native-provider-test
           cc -std=c11 -Wall -Wextra -Werror -O2 -Isource/TitanRuntime/include source/TitanRuntime/src/titan_elf_dependencies.c source/TitanRuntime/src/titan_elf_dependencies_test.c -o /tmp/titan-elf-dependencies-test
           /tmp/titan-elf-dependencies-test
@@ -70,11 +74,13 @@ jobs:
           /tmp/titan-elf-dependency-graph-test
           cc -std=c11 -Wall -Wextra -Werror -O2 -Isource/TitanRuntime/include source/TitanRuntime/src/titan_elf_relocations.c source/TitanRuntime/src/titan_elf_relocations_test.c -o /tmp/titan-elf-relocations-test
           /tmp/titan-elf-relocations-test
-          cc -std=c11 -Wall -Wextra -Werror -O2 -Isource/TitanRuntime/include source/TitanRuntime/src/titan_platform_imports.c source/TitanRuntime/src/titan_guest_fs.c source/TitanRuntime/src/titan_guest_pthread.c source/TitanRuntime/src/titan_platform_imports_test.c -lm -pthread -o /tmp/titan-platform-imports-test
+          cc -std=c11 -Wall -Wextra -Werror -O2 -Isource/TitanRuntime/include source/TitanRuntime/src/titan_platform_imports.c source/TitanRuntime/src/titan_guest_fs.c source/TitanRuntime/src/titan_guest_pthread.c source/TitanRuntime/src/titan_guest_zlib.c source/TitanRuntime/src/titan_platform_imports_test.c -lm -pthread -lz -o /tmp/titan-platform-imports-test
           /tmp/titan-platform-imports-test
-          cc -std=c11 -Wall -Wextra -Werror -O2 -Isource/TitanRuntime/include source/TitanRuntime/src/titan_platform_imports.c source/TitanRuntime/src/titan_guest_fs.c source/TitanRuntime/src/titan_guest_pthread.c source/TitanRuntime/src/titan_guest_fs_test.c -lm -pthread -o /tmp/titan-guest-fs-test
+          cc -std=c11 -Wall -Wextra -Werror -O2 -Isource/TitanRuntime/include source/TitanRuntime/src/titan_guest_zlib.c source/TitanRuntime/src/titan_guest_zlib_test.c -lz -o /tmp/titan-guest-zlib-test
+          /tmp/titan-guest-zlib-test
+          cc -std=c11 -Wall -Wextra -Werror -O2 -Isource/TitanRuntime/include source/TitanRuntime/src/titan_platform_imports.c source/TitanRuntime/src/titan_guest_fs.c source/TitanRuntime/src/titan_guest_pthread.c source/TitanRuntime/src/titan_guest_zlib.c source/TitanRuntime/src/titan_guest_fs_test.c -lm -pthread -lz -o /tmp/titan-guest-fs-test
           /tmp/titan-guest-fs-test
-          cc -std=c11 -Wall -Wextra -Werror -O2 -pthread -Isource/TitanRuntime/include source/TitanRuntime/src/titan_platform_imports.c source/TitanRuntime/src/titan_guest_fs.c source/TitanRuntime/src/titan_guest_pthread.c source/TitanRuntime/src/titan_guest_pthread_test.c -lm -o /tmp/titan-guest-pthread-test
+          cc -std=c11 -Wall -Wextra -Werror -O2 -pthread -Isource/TitanRuntime/include source/TitanRuntime/src/titan_platform_imports.c source/TitanRuntime/src/titan_guest_fs.c source/TitanRuntime/src/titan_guest_pthread.c source/TitanRuntime/src/titan_guest_zlib.c source/TitanRuntime/src/titan_guest_pthread_test.c -lm -lz -o /tmp/titan-guest-pthread-test
           /tmp/titan-guest-pthread-test
       - name: Cross-compile launcher and legacy Titan objects for ARMHF
         shell: bash
@@ -85,7 +91,7 @@ jobs:
             dpkg --add-architecture armhf
             sed -i "s|deb.debian.org|archive.debian.org|g; s|security.debian.org|archive.debian.org|g" /etc/apt/sources.list
             apt-get -o Acquire::Check-Valid-Until=false update
-            DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends gcc-arm-linux-gnueabihf binutils-arm-linux-gnueabihf libc6-dev-armhf-cross libsdl2-dev:armhf file qemu-user
+            DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends gcc-arm-linux-gnueabihf binutils-arm-linux-gnueabihf libc6-dev-armhf-cross libsdl2-dev:armhf file qemu-user zlib1g-dev:armhf
             export PKG_CONFIG_LIBDIR=/usr/lib/arm-linux-gnueabihf/pkgconfig:/usr/share/pkgconfig
             export PKG_CONFIG_SYSROOT_DIR=/
             CFLAGS="-std=c11 -O2 -Wall -Wextra -Werror -march=armv7-a -mfpu=vfpv3-d16 -mfloat-abi=hard -fPIC"
@@ -124,11 +130,13 @@ jobs:
             arm-linux-gnueabihf-gcc $CFLAGS -Isource/TitanRuntime/include -c source/TitanRuntime/src/titan_platform_imports.c -o /tmp/titan_platform_imports.o
             arm-linux-gnueabihf-gcc $CFLAGS -Isource/TitanRuntime/include -c source/TitanRuntime/src/titan_guest_fs.c -o /tmp/titan_guest_fs.o
             arm-linux-gnueabihf-gcc $CFLAGS -Isource/TitanRuntime/include -c source/TitanRuntime/src/titan_guest_pthread.c -o /tmp/titan_guest_pthread.o
-            arm-linux-gnueabihf-gcc $CFLAGS -Isource/TitanRuntime/include source/TitanRuntime/src/titan_platform_imports.c source/TitanRuntime/src/titan_guest_fs.c source/TitanRuntime/src/titan_guest_pthread.c source/TitanRuntime/src/titan_platform_imports_test.c -lm -pthread -o /tmp/titan-platform-imports-armhf-test
+            arm-linux-gnueabihf-gcc $CFLAGS -Isource/TitanRuntime/include source/TitanRuntime/src/titan_platform_imports.c source/TitanRuntime/src/titan_guest_fs.c source/TitanRuntime/src/titan_guest_pthread.c source/TitanRuntime/src/titan_guest_zlib.c source/TitanRuntime/src/titan_platform_imports_test.c -lm -pthread -lz -o /tmp/titan-platform-imports-armhf-test
             qemu-arm -L /usr/arm-linux-gnueabihf /tmp/titan-platform-imports-armhf-test
-            arm-linux-gnueabihf-gcc $CFLAGS -Isource/TitanRuntime/include source/TitanRuntime/src/titan_platform_imports.c source/TitanRuntime/src/titan_guest_fs.c source/TitanRuntime/src/titan_guest_pthread.c source/TitanRuntime/src/titan_guest_fs_test.c -lm -pthread -o /tmp/titan-guest-fs-armhf-test
+            arm-linux-gnueabihf-gcc $CFLAGS -Isource/TitanRuntime/include source/TitanRuntime/src/titan_guest_zlib.c source/TitanRuntime/src/titan_guest_zlib_test.c -lz -o /tmp/titan-guest-zlib-armhf-test
+            qemu-arm -L /usr/arm-linux-gnueabihf /tmp/titan-guest-zlib-armhf-test
+            arm-linux-gnueabihf-gcc $CFLAGS -Isource/TitanRuntime/include source/TitanRuntime/src/titan_platform_imports.c source/TitanRuntime/src/titan_guest_fs.c source/TitanRuntime/src/titan_guest_pthread.c source/TitanRuntime/src/titan_guest_zlib.c source/TitanRuntime/src/titan_guest_fs_test.c -lm -pthread -lz -o /tmp/titan-guest-fs-armhf-test
             qemu-arm -L /usr/arm-linux-gnueabihf /tmp/titan-guest-fs-armhf-test
-            arm-linux-gnueabihf-gcc $CFLAGS -pthread -Isource/TitanRuntime/include source/TitanRuntime/src/titan_platform_imports.c source/TitanRuntime/src/titan_guest_fs.c source/TitanRuntime/src/titan_guest_pthread.c source/TitanRuntime/src/titan_guest_pthread_test.c -lm -o /tmp/titan-guest-pthread-armhf-test
+            arm-linux-gnueabihf-gcc $CFLAGS -pthread -Isource/TitanRuntime/include source/TitanRuntime/src/titan_platform_imports.c source/TitanRuntime/src/titan_guest_fs.c source/TitanRuntime/src/titan_guest_pthread.c source/TitanRuntime/src/titan_guest_zlib.c source/TitanRuntime/src/titan_guest_pthread_test.c -lm -lz -o /tmp/titan-guest-pthread-armhf-test
             TITAN_QEMU_SKIP_ROBUST_OWNERDEAD=1 qemu-arm -L /usr/arm-linux-gnueabihf /tmp/titan-guest-pthread-armhf-test
             arm-linux-gnueabihf-readelf -A /tmp/titan-platform-imports-armhf-test > /tmp/titan-platform-imports-abi.txt
             arm-linux-gnueabihf-gcc $CFLAGS -Isource/TitanRuntime/include -c source/TitanRuntime/src/royale_offline_nextos_main.c -o /tmp/royale_offline_nextos_main.o
