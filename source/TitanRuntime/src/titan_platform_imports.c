@@ -5,6 +5,7 @@
 #include "titan_guest_fs.h"
 #include "titan_guest_pthread.h"
 #include "titan_guest_zlib.h"
+#include "titan_guest_properties.h"
 
 #include <errno.h>
 #include <dlfcn.h>
@@ -383,6 +384,19 @@ static int TITAN_GUEST_ABI guest_android_log_print(int priority,
     if (n < 0) return -1;
     return guest_android_log_write(priority, tag, buffer);
 }
+static int TITAN_GUEST_ABI guest_android_log_vprint(int priority,
+                                                        const char *tag,
+                                                        const char *format,
+                                                        va_list arguments) {
+    char buffer[4096];
+    va_list copy;
+    va_copy(copy, arguments);
+    int length = vsnprintf(buffer, sizeof(buffer), format ? format : "", copy);
+    va_end(copy);
+    if (length < 0) return -1;
+    return guest_android_log_write(priority, tag, buffer);
+}
+
 static int *TITAN_GUEST_ABI guest_android_errno(void) {
     return __errno_location();
 }
@@ -463,6 +477,7 @@ static DynLibFunction k_base_symbols[] = {
     { (char *)"__aeabi_memset8", (uintptr_t)&guest_aeabi_memset8 },
     { (char *)"__android_log_write", (uintptr_t)&guest_android_log_write },
     { (char *)"__android_log_print", (uintptr_t)&guest_android_log_print },
+    { (char *)"__android_log_vprint", (uintptr_t)&guest_android_log_vprint },
     { (char *)"__errno", (uintptr_t)&guest_android_errno }
 };
 
@@ -518,8 +533,16 @@ DynLibFunction *titan_platform_base_symbols(size_t *count) {
                         /* A mismatched host zlib is omitted, leaving its imports
                          * unresolved so the native loader fails closed. */
                         g_all_symbol_count += zlib_added;
-                        if (!platform_symbols_are_unique(k_all_symbols, g_all_symbol_count))
+                        size_t property_added = titan_guest_properties_append_symbols(
+                            k_all_symbols, TITAN_PLATFORM_MAX_SYMBOLS, g_all_symbol_count);
+                        if (property_added != 2u ||
+                            property_added > TITAN_PLATFORM_MAX_SYMBOLS - g_all_symbol_count) {
                             g_symbol_table_failed = 1;
+                        } else {
+                            g_all_symbol_count += property_added;
+                            if (!platform_symbols_are_unique(k_all_symbols, g_all_symbol_count))
+                                g_symbol_table_failed = 1;
+                        }
                     }
                 }
             }
