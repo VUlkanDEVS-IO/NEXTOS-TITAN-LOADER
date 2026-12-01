@@ -149,7 +149,7 @@ int main(void) {
     if (mbsrtowcs_guest(wide, &source, 8u, &state) != 3u || source != NULL ||
         wide[0] != L'h' || wide[1] != L'i' || wide[2] != (wchar_t)0x20acu)
         return 13;
-    const char *limited_source = "A\\xe2\\x82\\xacZ";
+    const char *limited_source = "A\xe2\x82\xacZ";
     wchar_t limited_wide[4] = {0};
     state = (TestMbState){{0,0,0,0}};
     if (mbsnrtowcs_guest(limited_wide, &limited_source, 4u, 4u, &state) != 2u ||
