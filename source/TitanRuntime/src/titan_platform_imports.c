@@ -614,9 +614,11 @@ const char *titan_platform_imports_status(void) {
     return "Implemented guest-PCS libc memory/string/byte search, allocation, "
            "qsort/bsearch, conversions, additional scalar libm, ARM EABI memory "
            "helpers, randomized stack guard, checked memory/string fortify, "
-           "time/random, Android log write/print, errno, sandboxed virtual-FD "
-           "filesystem subset, Bionic pthread mutex/condition/thread/once/TLS subset, "
-           "and zlib streaming/compression APIs backed by the host zlib library. "
-           "Remaining stdio/Bionic FILE ABI, locale state, process/signal APIs, "
-           "Android assets/windows, and EGL/GLES remain unresolved.";
+           "time/random, Android log write/print/vprint, bounded Bionic system-property "
+           "get/find, errno, sandboxed virtual-FD filesystem subset, Bionic pthread "
+           "mutex/condition/thread/once/TLS subset, zlib streaming/compression, and "
+           "APK ZIP-backed NDK AAssetManager/AAsset read/seek/buffer/file-descriptor APIs. "
+           "The AssetManager jobject must be explicitly bound by the future JNI bridge. "
+           "Remaining stdio/Bionic FILE ABI, locale state, process/signal APIs, ALooper, "
+           "ANativeWindow, Android bitmap, and EGL/GLES remain unresolved.";
 }
