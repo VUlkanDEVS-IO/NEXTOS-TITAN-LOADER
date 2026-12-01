@@ -1,8 +1,21 @@
 # Estado do projeto
 
-Atualizado em 2026-12-01. Build 697 está aprovada em host, ARMHF/QEMU e na validação do pacote DarkLauncher. Build 698 reexecutou a auditoria dos 14 ELF ARM32 oficiais contra a tabela real de 422 exports; a comparação nominal encontrou 902 ocorrências após resolução peer e deixou 600 ocorrências/346 nomes pendentes. Os novos testes de auditoria/comparador estão em validação na CI. O launch continua bloqueado.
+Atualizado em 2026-12-01. Builds 697, 698 e 699 aprovadas na CI. Build 698 reexecutou a auditoria dos 14 ELF ARM32 oficiais contra a tabela real de 422 exports; após resolução peer, 902 ocorrências tiveram correspondência nominal e 600 ocorrências/346 nomes continuaram pendentes. Build 699 adicionou logging Android e APIs Bionic de propriedades, ampliando a tabela para 425 exports. Nenhuma dessas aprovações comprova execução do jogo; o launch continua bloqueado.
 
-## Build 698 — auditoria real dos providers (validação CI em andamento)\n\n- O XAPK oficial foi reaberto no PC do usuário e o split `config.armeabi_v7a.apk` foi auditado novamente; não foi necessário confiar na fotografia antiga da Build 695.\n- `scripts/audit-native-libs.py` agora preserva ocorrências repetidas de símbolos indefinidos, além do conjunto único.\n- O comparador remove primeiro exports peer das outras bibliotecas do split e só então compara os imports restantes com a lista real de 422 exports extraída do binário ARMHF/QEMU da Build 697.\n- Resultado: 2.022 imports, 520 peer-resolved, 902 correspondências nominais dos providers e 600 ocorrências/346 nomes pendentes. Os maiores resíduos estão em `libflutter.so`, `libc++_shared.so`, `libsupercell_clashroyale.so`, `libg.so` e `libsentry.so`.\n- O comparador passou os self-tests no PC do usuário. A aprovação final da CI para as últimas alterações ainda está pendente.\n- Relatório detalhado: [Build 698 — provider coverage](BUILD-698-PROVIDER-COVERAGE.md).\n\n## Build 697 — provider zlib guest-PCS (CI aprovado)
+## Build 699 — Android logging e propriedades Bionic (CI aprovado)
+
+- Adicionado __android_log_vprint, que formata va_list e usa o logger guest existente. O sink atual escreve em stderr do host; não é um serviço logd/logcat completo.
+- Adicionados __system_property_get e __system_property_find com ABI guest AAPCS.
+- Novo banco de propriedades limitado a 128 entradas, nomes de até 31 caracteres e valores de até 91 caracteres; validação, atualização com ponteiros estáveis e sincronização por atomic flag.
+- Nenhum valor Android fictício é inserido. O runtime ainda precisa popular a tabela a partir de uma fonte real de propriedades antes de iniciar o jogo.
+- Tabela: 425 exports únicos (422 anteriores + 1 logging + 2 propriedades).
+- Self-tests host, ARMHF/QEMU, compilação, screenshots, montagem e validação do ZIP passaram.
+- CI: [Build 699 — Actions](https://github.com/VUlkanDEVS-IO/NEXTOS-TITAN-LOADER/actions/runs/46763894900). Commit principal de workflow 51f8fe247764245db3c6577d36d5f6abd9e73aa3.
+- Artefato darklauncher-r36s-armhf, ID 15547972911 (107.489 bytes); screenshots ID 15547684122. Retenção até 2027-03-01.
+- Limites: não há ainda serviço logd, protocolo completo de property area, callbacks/waits/serial APIs, nem integração do banco com uma fonte de propriedades do sistema. O jogo não foi carregado ou executado.
+- Relatório: [Build 699 — Android logging and Bionic properties](BUILD-699-ANDROID-LOG-PROPERTIES.md).
+
+## Build 698 — auditoria real dos providers (CI aprovado)\n\n- O XAPK oficial foi reaberto no PC do usuário e o split `config.armeabi_v7a.apk` foi auditado novamente; não foi necessário confiar na fotografia antiga da Build 695.\n- `scripts/audit-native-libs.py` agora preserva ocorrências repetidas de símbolos indefinidos, além do conjunto único.\n- O comparador remove primeiro exports peer das outras bibliotecas do split e só então compara os imports restantes com a lista real de 422 exports extraída do binário ARMHF/QEMU da Build 697.\n- Resultado: 2.022 imports, 520 peer-resolved, 902 correspondências nominais dos providers e 600 ocorrências/346 nomes pendentes. Os maiores resíduos estão em `libflutter.so`, `libc++_shared.so`, `libsupercell_clashroyale.so`, `libg.so` e `libsentry.so`.\n- O comparador passou os self-tests no PC do usuário e na CI.\n- Relatório detalhado: [Build 698 — provider coverage](BUILD-698-PROVIDER-COVERAGE.md).\n\n## Build 697 — provider zlib guest-PCS (CI aprovado)
 
 - Adicionado `titan_guest_zlib.c` com 30 exports funcionais baseados na biblioteca zlib: versionamento, compressão/descompressão, streaming deflate/inflate, CRC32, Adler32, cópia/reset de streams e parâmetros.
 - `deflateInit_/` e `inflateInit_/` validam versão principal e tamanho de `z_stream`; no alvo ARM32, o código exige layout de 56 bytes com offsets de campos conferidos em compilação.
@@ -10,7 +23,7 @@ Atualizado em 2026-12-01. Build 697 está aprovada em host, ARMHF/QEMU e na vali
 - O CI usa a biblioteca zlib ARMHF estática 1.2.11 nos testes QEMU, além de self-tests host para compressão, descompressão, streaming, callbacks de alocação, CRC32 e Adler32.
 - Tabela Titan: 422 exports quando zlib é compatível (392 anteriores + 30 zlib). O limite permanece 448.
 - CI aprovado: [Build 697 — Actions](https://github.com/VUlkanDEVS-IO/NEXTOS-TITAN-LOADER/actions/runs/46756787204), commit `822d58964755eb0aaec4736e2c9b149eec87f725`.
-- Artefato `darklauncher-r36s-armhf`, ID `15545399626` (97.300 bytes); screenshots `nextos-launcher-screenshots`, ID `15545444578` (19.113 bytes). Retenção até 2027-03-01.
+- Artefato `darklauncher-r36s-armhf`, ID `15547972911` (97.300 bytes); screenshots `nextos-launcher-screenshots`, ID `15547684122` (19.113 bytes). Retenção até 2027-03-01.
 - A auditoria foi reexecutada na Build 698: 14 ELF, 2.022 imports indefinidos, 520 ocorrências resolvidas entre bibliotecas peer, 902 correspondências nominais na tabela de 422 exports e 600 ocorrências/346 nomes ainda sem correspondência. Detalhes e limites em [Build 698 — provider coverage](BUILD-698-PROVIDER-COVERAGE.md).
 - Nenhum ELF oficial foi carregado/relocado e nenhum APK foi executado. ART, Binder/Framework, JNI real, NDK asset/window lifecycle, EGL/GLES, FMOD e o teste físico continuam pendentes.
 
@@ -45,7 +58,7 @@ Atualizado em 2026-11-30. Build 695 foi aprovada na CI. A Build 696 ampliou prov
 - Artefato mais recente: `darklauncher-r36s-armhf.zip`, Actions artifact ID `15545399626` (expira em 2027-03-01).
 - Capturas da interface: `nextos-launcher-screenshots`, artifact ID `15545444578` (expira em 2027-03-01).
 - Conteúdo: launcher SDL2 ARMHF, probe Android-host, scripts de importação/diagnóstico, perfis, documentação e fontes experimentais do linker.
-- Testado na Build 697: self-tests da auditoria APK/runtime, parser e grafo ELF, linker ARM32, JNI/ART preflight, provider zlib guest-PCS e demais providers, sandbox filesystem/virtual-FD, pthread/TLS, ABI ARMHF host ↔ ARM32 softfp guest, compilação ARMHF, testes ARM32 sob QEMU, capturas, montagem e integridade do ZIP.
+- Testado até a Build 699: self-tests da auditoria APK/runtime, parser e grafo ELF, linker ARM32, JNI/ART preflight, provider zlib guest-PCS e demais providers, sandbox filesystem/virtual-FD, pthread/TLS, ABI ARMHF host ↔ ARM32 softfp guest, compilação ARMHF, testes ARM32 sob QEMU, capturas, montagem e integridade do ZIP.
 - Ainda não testado no R36S físico: boot pelo firmware, presença/versão de SDL2, controles reais, áudio, rede, EGL/GLES ou memória disponível.
 - Limite funcional: o launcher não executa o Clash Royale. O adaptador continua bloqueando o launch porque ART, Bionic e Android Framework não formam ainda um guest Android funcional.
 - O estado `PREPARADO` significa somente que o arquivo foi extraído/preparado no cartão SD; não significa instalação Android nem execução do jogo.
