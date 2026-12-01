@@ -88,6 +88,14 @@ The remaining high-priority cluster is Bionic \`FILE\`/stdio (including the \`__
 
 Report: [Build 702 — Bionic fortify](BUILD-702-BIONIC-FORTIFY.md).
 
+## Build 703 coverage refresh
+
+The 37 Bionic FILE/stdio exports (including four data symbols) bring the table to 489 exports. The same 14-library comparison now reports 1,085 provider name matches after peer resolution and 417 unmatched occurrences across 282 unique names. This removes a further 133 import occurrences from the Build 702 residual.
+
+The remaining high-priority work is now locale/wide-character and process/time/signal APIs, plus the large EGL/GLES and ANativeWindow/AndroidBitmap surface. The C++ ABI names remain peer-resolved in the static audit.
+
+Report: [Build 703 — Bionic FILE/stdio](BUILD-703-BIONIC-STDIO.md).
+
 ## Next implementation order
 
 1. **Build 699 — Android logging and system properties:** implement the actually imported Android log/property entry points with correct data structures and behavior.
@@ -95,9 +103,10 @@ Report: [Build 702 — Bionic fortify](BUILD-702-BIONIC-FORTIFY.md).
 3. **Build 701 — ALooper:** implement per-thread epoll/eventfd, wake, callback and descriptor lifecycle with guest-PCS callback tests.
 4. **Build 702 — Bionic fortify/formatting:** implement exact imported `__*_chk` wrappers and route checked read/write/openat through the sandbox virtual-FD layer.
 5. **Build 703 — Bionic FILE/stdio ABI:** implement the real ARM32 Bionic FILE layout and a sandbox-backed stream subset; never forward guest FILE pointers to host GLIBC.
-6. **Build 704 — locale and wide characters:** implement only the imported locale/multibyte APIs with matching state and ABI.
-7. **Build 705 — external native dependencies:** address exact FMOD, Sentry, Zstandard and other imports based on official exports and versions.
-8. Continue with Bionic/loader integration, ART/framework, graphics, audio, input and physical-device execution as documented in the project roadmap.
+6. **Build 704 — locale and wide characters:** implement the imported locale/multibyte APIs and wide-character stream functions with matching state and ABI.
+7. **Build 705 — process, time and signals:** add only the imported Bionic process/time/signal functions with real sandbox-aware behavior; do not fake fork/exec success.
+8. **Build 706 — external native dependencies:** address exact FMOD, Sentry, Zstandard and other imports based on official exports and versions.
+9. Continue with Bionic/loader integration, ART/framework, graphics, audio, input and physical-device execution as documented in the project roadmap.
 
 ## Build 698 safety boundary
 
