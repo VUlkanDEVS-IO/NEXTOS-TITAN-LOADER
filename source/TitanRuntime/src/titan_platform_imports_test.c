@@ -125,6 +125,10 @@ int main(void) {
         if(!strcmp(t[i].symbol,"__fgets_chk")) ++stdio_exports;
         if(!strcmp(t[i].symbol,"__fwrite_chk")) ++stdio_exports;
         if(!strcmp(t[i].symbol,"setbuf")) ++stdio_exports;
+        if(!strcmp(t[i].symbol,"fgetwc")) ++stdio_exports;
+        if(!strcmp(t[i].symbol,"fputwc")) ++stdio_exports;
+        if(!strcmp(t[i].symbol,"getwc")) ++stdio_exports;
+        if(!strcmp(t[i].symbol,"ungetwc")) ++stdio_exports;
         if(!strcmp(t[i].symbol,"setlocale")) ++locale_exports;
         if(!strcmp(t[i].symbol,"newlocale")) ++locale_exports;
         if(!strcmp(t[i].symbol,"freelocale")) ++locale_exports;
