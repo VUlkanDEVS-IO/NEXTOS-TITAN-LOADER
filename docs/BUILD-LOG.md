@@ -1,4 +1,4 @@
-## Build 695 — inventário oficial ARM32 e parsing de versões ELF (CI pendente)
+## Build 695 — inventário oficial ARM32 e parsing de versões ELF (CI aprovado)
 
 - Análise estática do XAPK oficial realizada diretamente no PC do usuário; nada foi instalado ou executado.
 - Split `config.armeabi_v7a.apk`: 14 ELF ARM32, 2.022 imports indefinidos e 182.038 relocations.
@@ -7,7 +7,9 @@
 - Foram adicionados fixtures positivos/negativos para resolução `LIBC`, bloqueio de versão incompatível e índice VERSYM sem requisito correspondente.
 - O bundle `arm32-elf-linker-src.b64.part-00..07` foi atualizado; o SHA-256 esperado pelo workflow mudou para `0c9df39ca492246b493fabbd83fc9c52327428b41555d27e3c6e81eb9a03293d`.
 - Restam 677 ocorrências de 392 nomes únicos sem resolução estática conhecida. A implementação de providers Android, EGL/GLES e runtime ART ainda está incompleta.
-- CI desta build ainda pendente; não declarar o jogo funcional.
+- CI run 46548558867: rebuild/checksum do bundle, self-test ARM32 ELF linker, Android host probe, JNI ABI, compilação cruzada ARMHF, screenshots SDL, montagem do pacote e validador do ZIP concluíram com sucesso.
+- Artefatos: `darklauncher-r36s-armhf` ID `15440735420` (95.953 bytes) e `nextos-launcher-screenshots` ID `15438819743` (19.113 bytes), retenção até 2027-03-01.
+- Resultado: suporte experimental a versões ELF aprovado por CI; isto não comprova execução do Clash Royale no R36S. O runtime Android completo e os imports faltantes continuam pendentes.
 
 ## Build 693 — tabela de imports Android sem duplicatas e validação completa
 

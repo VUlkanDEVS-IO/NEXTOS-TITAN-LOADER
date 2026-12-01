@@ -2,7 +2,7 @@
 
 Atualizado em 2026-11-30. Build 694 permanece como a última build CI confirmada. A Build 695 adiciona a auditoria do XAPK oficial e suporte experimental a metadados de versão ELF ARM32; a validação automatizada ainda está pendente.
 
-## Build 695 — XAPK oficial e versionamento ELF (CI pendente)
+## Build 695 — XAPK oficial e versionamento ELF (CI aprovado)
 
 - Análise estática do XAPK oficial `clash-royale-160402017.xapk` no PC do usuário, sem instalar ou executar APKs/binários.
 - Split `config.armeabi_v7a.apk`: 14 ELF ARM32, 2.022 imports dinâmicos indefinidos e 182.038 relocations.
@@ -10,7 +10,9 @@ Atualizado em 2026-11-30. Build 694 permanece como a última build CI confirmada
 - 1.257 ocorrências de imports são versionadas por `DT_VERSYM`/`DT_VERNEED`, com requisitos `LIBC`, `LIBC_N` e `LIBC_O`. O linker agora valida esses metadados e tenta resolver cada import condicionado ao SONAME, hash e versão; foram acrescentados fixtures positivos e negativos.
 - Restam 677 ocorrências (392 nomes únicos) sem correspondência estática conhecida nos exports peer ou nos 353 providers atuais, com forte presença de EGL/GLES, libc/Bionic e Android NDK.
 - Relatório: [Auditoria estática do XAPK ARM32](CLASH-ROYALE-ARM32-XAPK-AUDIT.md).
-- O bundle de fonte consumido pelo workflow foi atualizado; a nova compilação host e ARMHF/QEMU ainda aguarda CI.
+- O bundle de fonte consumido pelo workflow foi atualizado; reconstrução/checksum, self-test do linker, testes host/JNI, compilação ARMHF, screenshots, montagem do ZIP e validação do pacote passaram na CI.
+- Run: [Build 695 — Actions](https://github.com/VUlkanDEVS-IO/NEXTOS-TITAN-LOADER/actions/runs/46548558867). Commit de código: `37ce3d083a50a60f7065eb18d1676b12bc60bef5`.
+- Artefato `darklauncher-r36s-armhf`, ID `15440735420` (95.953 bytes); screenshots `nextos-launcher-screenshots`, ID `15438819743` (19.113 bytes). Ambos expiram em 2027-03-01.
 - Nada nesta etapa demonstra execução do Clash Royale. ART/framework Android, Binder, APIs NDK/gráficas, áudio/input e teste físico permanecem pendentes.
 
 ## Estado real do pacote
