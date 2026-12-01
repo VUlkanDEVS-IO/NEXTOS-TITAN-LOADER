@@ -65,6 +65,7 @@ int main(void) {
     GuestSchedYield sy=NULL;
     uint32_t *stack_guard = NULL;
     unsigned has_strdup=0, has_qsort=0, has_bsearch=0, has_acosf=0, has_zlib=0;
+    size_t asset_exports=0;
     for(size_t i=0;i<n;i++){
         if(!strcmp(t[i].symbol,"memcpy")) cp=(GuestMemcpy)t[i].func;
         if(!strcmp(t[i].symbol,"strlen")) sl=(GuestStrlen)t[i].func;
