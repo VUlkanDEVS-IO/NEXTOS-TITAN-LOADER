@@ -15,7 +15,11 @@ Atualizado em 2026-12-01. Builds 697, 698 e 699 aprovadas na CI. Build 698 reexe
 - Limites: não há ainda serviço logd, protocolo completo de property area, callbacks/waits/serial APIs, nem integração do banco com uma fonte de propriedades do sistema. O jogo não foi carregado ou executado.
 - Relatório: [Build 699 — Android logging and Bionic properties](BUILD-699-ANDROID-LOG-PROPERTIES.md).
 
-## Build 698 — auditoria real dos providers (CI aprovado)\n\n- O XAPK oficial foi reaberto no PC do usuário e o split `config.armeabi_v7a.apk` foi auditado novamente; não foi necessário confiar na fotografia antiga da Build 695.\n- `scripts/audit-native-libs.py` agora preserva ocorrências repetidas de símbolos indefinidos, além do conjunto único.\n- O comparador remove primeiro exports peer das outras bibliotecas do split e só então compara os imports restantes com a lista real de 422 exports extraída do binário ARMHF/QEMU da Build 697.\n- Resultado: 2.022 imports, 520 peer-resolved, 902 correspondências nominais dos providers e 600 ocorrências/346 nomes pendentes. Os maiores resíduos estão em `libflutter.so`, `libc++_shared.so`, `libsupercell_clashroyale.so`, `libg.so` e `libsentry.so`.\n- O comparador passou os self-tests no PC do usuário e na CI.\n- Relatório detalhado: [Build 698 — provider coverage](BUILD-698-PROVIDER-COVERAGE.md).\n\n## Build 697 — provider zlib guest-PCS (CI aprovado)
+## Build 698 — auditoria real dos providers (CI aprovado)
+
+- O XAPK oficial foi reaberto no PC do usuário e o split `config.armeabi_v7a.apk` foi auditado novamente; não foi necessário confiar na fotografia antiga da Build 695.\n- `scripts/audit-native-libs.py` agora preserva ocorrências repetidas de símbolos indefinidos, além do conjunto único.\n- O comparador remove primeiro exports peer das outras bibliotecas do split e só então compara os imports restantes com a lista real de 422 exports extraída do binário ARMHF/QEMU da Build 697.\n- Resultado: 2.022 imports, 520 peer-resolved, 902 correspondências nominais dos providers e 600 ocorrências/346 nomes pendentes. Os maiores resíduos estão em `libflutter.so`, `libc++_shared.so`, `libsupercell_clashroyale.so`, `libg.so` e `libsentry.so`.\n- O comparador passou os self-tests no PC do usuário e na CI.\n- Relatório detalhado: [Build 698 — provider coverage](BUILD-698-PROVIDER-COVERAGE.md).
+
+## Build 697 — provider zlib guest-PCS (CI aprovado)
 
 - Adicionado `titan_guest_zlib.c` com 30 exports funcionais baseados na biblioteca zlib: versionamento, compressão/descompressão, streaming deflate/inflate, CRC32, Adler32, cópia/reset de streams e parâmetros.
 - `deflateInit_/` e `inflateInit_/` validam versão principal e tamanho de `z_stream`; no alvo ARM32, o código exige layout de 56 bytes com offsets de campos conferidos em compilação.
@@ -241,7 +245,11 @@ O plano do linker dinâmico ARM32 foi documentado em docs/ARM32-LINKER-PLAN.md. 
 ## Estado atualizado — Build 106 em validação
 
 - Build 105: aprovada no GitHub Actions #670; validação de destinos `r_offset` em segmentos `PT_LOAD`.
-- Build 106: auditor agora rejeita intervalos sobrepostos entre `DT_REL` e `DT_JMPREL`; CI pendente. O backend `so_util` ainda não foi integrado/validado nesta CI.\n\n- Build 104: auditor estrutural de relocations ARM32 aprovado no GitHub Actions #663.\n- Build 105: auditor rejeita relocations cujo destino não está coberto por segmento `PT_LOAD`; testes de alvo inválido adicionados. CI em andamento.\n- Aplicação efetiva das relocations continua no backend `so_util`; ainda não há comprovação de carregamento das bibliotecas oficiais do Clash Royale.\n\n## Histórico — Build 104\n
+- Build 106: auditor agora rejeita intervalos sobrepostos entre `DT_REL` e `DT_JMPREL`; CI pendente. O backend `so_util` ainda não foi integrado/validado nesta CI.
+
+- Build 104: auditor estrutural de relocations ARM32 aprovado no GitHub Actions #663.\n- Build 105: auditor rejeita relocations cujo destino não está coberto por segmento `PT_LOAD`; testes de alvo inválido adicionados. CI em andamento.\n- Aplicação efetiva das relocations continua no backend `so_util`; ainda não há comprovação de carregamento das bibliotecas oficiais do Clash Royale.
+
+## Histórico — Build 104\n
 
 - Build 103: grafo recursivo e integração ao loader aprovados no GitHub Actions #653.
 - Build 104: auditor estrutural de relocations ARM32 `DT_REL`/`DT_JMPREL` integrado antes do mapeamento ELF.
