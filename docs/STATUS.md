@@ -1,8 +1,8 @@
 # Estado do projeto
 
-Atualizado em 2026-12-01. Build 697 foi aprovada em host, ARMHF/QEMU e na validação do pacote DarkLauncher. A expansão adicionou um provider zlib guest-PCS real, sem ativar o launch do jogo.
+Atualizado em 2026-12-01. Build 697 está aprovada em host, ARMHF/QEMU e na validação do pacote DarkLauncher. Build 698 reexecutou a auditoria dos 14 ELF ARM32 oficiais contra a tabela real de 422 exports; a comparação nominal encontrou 902 ocorrências após resolução peer e deixou 600 ocorrências/346 nomes pendentes. Os novos testes de auditoria/comparador estão em validação na CI. O launch continua bloqueado.
 
-## Build 697 — provider zlib guest-PCS (CI aprovado)
+## Build 698 — auditoria real dos providers (validação CI em andamento)\n\n- O XAPK oficial foi reaberto no PC do usuário e o split `config.armeabi_v7a.apk` foi auditado novamente; não foi necessário confiar na fotografia antiga da Build 695.\n- `scripts/audit-native-libs.py` agora preserva ocorrências repetidas de símbolos indefinidos, além do conjunto único.\n- O comparador remove primeiro exports peer das outras bibliotecas do split e só então compara os imports restantes com a lista real de 422 exports extraída do binário ARMHF/QEMU da Build 697.\n- Resultado: 2.022 imports, 520 peer-resolved, 902 correspondências nominais dos providers e 600 ocorrências/346 nomes pendentes. Os maiores resíduos estão em `libflutter.so`, `libc++_shared.so`, `libsupercell_clashroyale.so`, `libg.so` e `libsentry.so`.\n- O comparador passou os self-tests no PC do usuário. A aprovação final da CI para as últimas alterações ainda está pendente.\n- Relatório detalhado: [Build 698 — provider coverage](BUILD-698-PROVIDER-COVERAGE.md).\n\n## Build 697 — provider zlib guest-PCS (CI aprovado)
 
 - Adicionado `titan_guest_zlib.c` com 30 exports funcionais baseados na biblioteca zlib: versionamento, compressão/descompressão, streaming deflate/inflate, CRC32, Adler32, cópia/reset de streams e parâmetros.
 - `deflateInit_/` e `inflateInit_/` validam versão principal e tamanho de `z_stream`; no alvo ARM32, o código exige layout de 56 bytes com offsets de campos conferidos em compilação.
@@ -11,7 +11,7 @@ Atualizado em 2026-12-01. Build 697 foi aprovada em host, ARMHF/QEMU e na valida
 - Tabela Titan: 422 exports quando zlib é compatível (392 anteriores + 30 zlib). O limite permanece 448.
 - CI aprovado: [Build 697 — Actions](https://github.com/VUlkanDEVS-IO/NEXTOS-TITAN-LOADER/actions/runs/46756787204), commit `822d58964755eb0aaec4736e2c9b149eec87f725`.
 - Artefato `darklauncher-r36s-armhf`, ID `15545399626` (97.300 bytes); screenshots `nextos-launcher-screenshots`, ID `15545444578` (19.113 bytes). Retenção até 2027-03-01.
-- A auditoria estática dos 14 ELF oficiais ainda não foi reexecutada contra a nova tabela: os 353 nomes/607 ocorrências da Build 696 permanecem uma contagem antiga, não uma métrica atualizada. Não subtraímos imports zlib sem confrontar os nomes exatos.
+- A auditoria foi reexecutada na Build 698: 14 ELF, 2.022 imports indefinidos, 520 ocorrências resolvidas entre bibliotecas peer, 902 correspondências nominais na tabela de 422 exports e 600 ocorrências/346 nomes ainda sem correspondência. Detalhes e limites em [Build 698 — provider coverage](BUILD-698-PROVIDER-COVERAGE.md).
 - Nenhum ELF oficial foi carregado/relocado e nenhum APK foi executado. ART, Binder/Framework, JNI real, NDK asset/window lifecycle, EGL/GLES, FMOD e o teste físico continuam pendentes.
 
 Atualizado em 2026-11-30. Build 695 foi aprovada na CI. A Build 696 ampliou providers libc/libm orientados pela auditoria oficial do XAPK e foi aprovada na CI.
