@@ -1,5 +1,6 @@
 #define _GNU_SOURCE
 #include "titan_guest_looper.h"
+#include "titan_guest_fs.h"
 
 #include <errno.h>
 #include <pthread.h>
@@ -13,6 +14,7 @@
 
 typedef struct TitanLooperRegistration {
     int fd;
+    int host_fd;
     int ident;
     int events;
     TitanGuestLooperCallback callback;
@@ -56,10 +58,17 @@ static int from_epoll_events(uint32_t events) {
     return result;
 }
 
-static TitanLooperRegistration *find_registration_locked(TitanGuestLooper *looper,
-                                                           int fd) {
+static TitanLooperRegistration *find_registration_by_guest_fd_locked(TitanGuestLooper *looper,
+                                                                           int fd) {
     for (TitanLooperRegistration *item = looper->registrations; item; item = item->next) {
         if (item->fd == fd) return item;
+    }
+    return NULL;
+}
+static TitanLooperRegistration *find_registration_by_host_fd_locked(TitanGuestLooper *looper,
+                                                                      int fd) {
+    for (TitanLooperRegistration *item = looper->registrations; item; item = item->next) {
+        if (item->host_fd == fd) return item;
     }
     return NULL;
 }
@@ -70,6 +79,7 @@ static void destroy_looper(TitanGuestLooper *looper) {
     TitanLooperRegistration *item = looper->registrations;
     while (item) {
         TitanLooperRegistration *next = item->next;
+        if (item->host_fd >= 0) close(item->host_fd);
         free(item);
         item = next;
     }
@@ -160,13 +170,18 @@ static int TITAN_GUEST_ABI guest_alooper_add_fd(TitanGuestLooper *looper,
         errno = EINVAL;
         return 0;
     }
+    int host_fd = titan_guest_fs_duplicate_host_fd(fd);
+    if (host_fd < 0) return 0;
+
     TitanLooperRegistration *created = NULL;
     pthread_mutex_lock(&looper->lock);
-    TitanLooperRegistration *registration = find_registration_locked(looper, fd);
+    TitanLooperRegistration *registration =
+        find_registration_by_guest_fd_locked(looper, fd);
     if (!registration) {
         created = (TitanLooperRegistration *)calloc(1, sizeof(*created));
         if (!created) {
             pthread_mutex_unlock(&looper->lock);
+            close(host_fd);
             return 0;
         }
         registration = created;
@@ -174,22 +189,26 @@ static int TITAN_GUEST_ABI guest_alooper_add_fd(TitanGuestLooper *looper,
     struct epoll_event event;
     memset(&event, 0, sizeof(event));
     event.events = to_epoll_events(events);
-    event.data.fd = fd;
-    int operation = created ? EPOLL_CTL_ADD : EPOLL_CTL_MOD;
-    if (epoll_ctl(looper->epoll_fd, operation, fd, &event) != 0) {
+    event.data.fd = host_fd;
+    if (epoll_ctl(looper->epoll_fd, EPOLL_CTL_ADD, host_fd, &event) != 0) {
         free(created);
         pthread_mutex_unlock(&looper->lock);
+        close(host_fd);
         return 0;
     }
+    if (created) {
+        registration->next = looper->registrations;
+        looper->registrations = registration;
+    } else {
+        (void)epoll_ctl(looper->epoll_fd, EPOLL_CTL_DEL, registration->host_fd, NULL);
+        close(registration->host_fd);
+    }
     registration->fd = fd;
+    registration->host_fd = host_fd;
     registration->ident = ident;
     registration->events = events;
     registration->callback = callback;
     registration->data = data;
-    if (created) {
-        registration->next = looper->registrations;
-        looper->registrations = registration;
-    }
     pthread_mutex_unlock(&looper->lock);
     return 1;
 }
@@ -205,8 +224,9 @@ static int TITAN_GUEST_ABI guest_alooper_remove_fd(TitanGuestLooper *looper, int
     }
     TitanLooperRegistration *removed = *link;
     *link = removed->next;
-    (void)epoll_ctl(looper->epoll_fd, EPOLL_CTL_DEL, fd, NULL);
+    (void)epoll_ctl(looper->epoll_fd, EPOLL_CTL_DEL, removed->host_fd, NULL);
     pthread_mutex_unlock(&looper->lock);
+    close(removed->host_fd);
     free(removed);
     return 1;
 }
@@ -251,11 +271,12 @@ static int TITAN_GUEST_ABI guest_alooper_poll_once(int timeout_millis,
         }
 
         pthread_mutex_lock(&looper->lock);
-        TitanLooperRegistration *registration = find_registration_locked(looper, fd);
+        TitanLooperRegistration *registration = find_registration_by_host_fd_locked(looper, fd);
         if (!registration) {
             pthread_mutex_unlock(&looper->lock);
             continue;
         }
+        int guest_fd = registration->fd;
         int ident = registration->ident;
         TitanGuestLooperCallback callback = registration->callback;
         void *data = registration->data;
@@ -263,10 +284,10 @@ static int TITAN_GUEST_ABI guest_alooper_poll_once(int timeout_millis,
 
         int translated = from_epoll_events(events[i].events);
         if (callback) {
-            callback(fd, translated, data);
+            callback(guest_fd, translated, data);
             return TITAN_ALOOPER_POLL_CALLBACK;
         }
-        if (out_fd) *out_fd = fd;
+        if (out_fd) *out_fd = guest_fd;
         if (out_events) *out_events = translated;
         if (out_data) *out_data = data;
         return ident;
