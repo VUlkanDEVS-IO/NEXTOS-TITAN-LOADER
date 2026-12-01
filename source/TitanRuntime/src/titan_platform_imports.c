@@ -6,6 +6,7 @@
 #include "titan_guest_pthread.h"
 #include "titan_guest_zlib.h"
 #include "titan_guest_properties.h"
+#include "titan_guest_assets.h"
 
 #include <errno.h>
 #include <dlfcn.h>
@@ -540,8 +541,16 @@ DynLibFunction *titan_platform_base_symbols(size_t *count) {
                             g_symbol_table_failed = 1;
                         } else {
                             g_all_symbol_count += property_added;
-                            if (!platform_symbols_are_unique(k_all_symbols, g_all_symbol_count))
+                            size_t assets_added = titan_guest_assets_append_symbols(
+                                k_all_symbols, TITAN_PLATFORM_MAX_SYMBOLS, g_all_symbol_count);
+                            if (assets_added != 11u ||
+                                assets_added > TITAN_PLATFORM_MAX_SYMBOLS - g_all_symbol_count) {
                                 g_symbol_table_failed = 1;
+                            } else {
+                                g_all_symbol_count += assets_added;
+                                if (!platform_symbols_are_unique(k_all_symbols, g_all_symbol_count))
+                                    g_symbol_table_failed = 1;
+                            }
                         }
                     }
                 }
