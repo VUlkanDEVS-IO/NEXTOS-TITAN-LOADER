@@ -96,6 +96,16 @@ The remaining high-priority work is now locale/wide-character and process/time/s
 
 Report: [Build 703 — Bionic FILE/stdio](BUILD-703-BIONIC-STDIO.md).
 
+## Build 704 coverage refresh
+
+Build 704 adds 44 locale/multibyte exports and four wide-character FILE exports. The shared base \`__ctype_get_mb_cur_max\` symbol was connected to Titan's locale state instead of being duplicated. The table now has 537 unique exports.
+
+The 14-library audit reports 1,175 provider name matches after peer resolution and 327 unmatched import occurrences across 236 unique names. Per-library unresolved occurrences: \`libflutter.so\` 181, \`libg.so\` 40, \`libsupercell_clashroyale.so\` 38, \`libsentry.so\` 28, \`libc++_shared.so\` 22, \`libimage_processing_util_jni.so\` 7, \`libfmod.so\` 6, \`libfmodstudio.so\` 3, and \`libscid_sdk.so\` 2. The remaining libraries have no unmatched imports by this name-only comparison.
+
+The unresolved imports are now dominated by EGL/GLES, ANativeWindow/AndroidBitmap, process/time/signal APIs, OpenSSL memory hooks and Zstandard trace hooks. This comparison does not validate ABI, versions, semantics or actual relocations.
+
+Exact report: [Build 704 provider coverage](audits/build704-provider-coverage.json). Implementation details: [Build 704 — Bionic locale and wide stdio](BUILD-704-BIONIC-LOCALE-WIDE.md).
+
 ## Next implementation order
 
 1. **Build 699 — Android logging and system properties:** implement the actually imported Android log/property entry points with correct data structures and behavior.
@@ -103,10 +113,10 @@ Report: [Build 703 — Bionic FILE/stdio](BUILD-703-BIONIC-STDIO.md).
 3. **Build 701 — ALooper:** implement per-thread epoll/eventfd, wake, callback and descriptor lifecycle with guest-PCS callback tests.
 4. **Build 702 — Bionic fortify/formatting:** implement exact imported `__*_chk` wrappers and route checked read/write/openat through the sandbox virtual-FD layer.
 5. **Build 703 — Bionic FILE/stdio ABI:** implement the real ARM32 Bionic FILE layout and a sandbox-backed stream subset; never forward guest FILE pointers to host GLIBC.
-6. **Build 704 — locale and wide characters:** implement the imported locale/multibyte APIs and wide-character stream functions with matching state and ABI.
-7. **Build 705 — process, time and signals:** add only the imported Bionic process/time/signal functions with real sandbox-aware behavior; do not fake fork/exec success.
-8. **Build 706 — external native dependencies:** address exact FMOD, Sentry, Zstandard and other imports based on official exports and versions.
-9. Continue with Bionic/loader integration, ART/framework, graphics, audio, input and physical-device execution as documented in the project roadmap.
+6. **Build 705 — process, time and signals:** add only the imported Bionic process/time/signal functions with real sandbox-aware behavior; do not fake fork/exec success.
+7. **Build 706 — external native dependencies:** address exact FMOD, Sentry, Zstandard, OpenSSL and other imports based on official exports and versions.
+8. **Build 707 — provider-to-loader integration:** load the 14 official ARM32 ELF files, validate symbol versions and relocation behavior, and report exact failures.
+9. Continue with Android services/ART, EGL/GLES, ANativeWindow, audio, input and physical-device execution as documented in the project roadmap.
 
 ## Build 698 safety boundary
 
