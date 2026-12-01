@@ -47,6 +47,8 @@ static locale_t g_host_utf8_locale;
 static locale_t g_host_c_locale;
 static pthread_once_t g_host_locale_once = PTHREAD_ONCE_INIT;
 
+static size_t current_mb_cur_max(void);
+
 static void initialize_host_locale(void) {
     g_host_c_locale = newlocale(LC_ALL_MASK, "C", (locale_t)0);
     g_host_utf8_locale = newlocale(LC_ALL_MASK, "C.UTF-8", (locale_t)0);
