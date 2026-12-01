@@ -155,7 +155,7 @@ int main(void) {
     if (getrusage_guest(RUSAGE_SELF, &usage) != 0 ||
         sched_min_guest(SCHED_OTHER) != 0) return 15;
 
-    if (strpbrk_guest("abcdef", "xzde") != (char *)"abcdef" + 3) return 16;
+    if (!strpbrk_guest("abcdef", "xzde") || *strpbrk_guest("abcdef", "xzde") != 'd') return 16;
     char *end = NULL;
     if (strtold_guest("12.5", &end) != 12.5L || !end || *end != '\0' ||
         strtoull_guest("42", &end, 10) != 42u) return 17;
