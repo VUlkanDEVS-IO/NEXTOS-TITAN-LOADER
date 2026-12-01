@@ -363,13 +363,13 @@ static size_t TITAN_GUEST_ABI guest_mbsrtowcs(wchar_t *dst, const char **src,
                                                size_t len, TitanBionicMbState *state) {
     return guest_mbsnrtowcs(dst, src, SIZE_MAX, len, state);
 }
-static size_t TITAN_GUEST_ABI guest_mbtowc(wchar_t *out, const char *s, size_t n) {
+static int TITAN_GUEST_ABI guest_mbtowc(wchar_t *out, const char *s, size_t n) {
     static __thread TitanBionicMbState state;
     if (!s) { memset(&state, 0, sizeof(state)); return 0; }
     size_t result = guest_mbrtowc_impl(out, s, n, &state);
     if (result == TITAN_BIONIC_MB_ERR_ILLEGAL ||
         result == TITAN_BIONIC_MB_ERR_INCOMPLETE) return (size_t)-1;
-    return result;
+    return (int)result;
 }
 static size_t TITAN_GUEST_ABI guest_wcrtomb(char *s, wchar_t wc,
                                              TitanBionicMbState *state) {
