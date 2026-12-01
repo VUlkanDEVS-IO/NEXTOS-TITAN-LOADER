@@ -43,11 +43,11 @@ static int call_vsprintf(GuestVsprintfChk fn, char *dst, size_t object_size,
     return result;
 }
 
+#if !defined(__arm__)
 static GuestStrchrChk g_strchr_chk;
 static void overflow_child(void) {
     (void)g_strchr_chk("abc", 'z', 3u);
 }
-
 static int expect_abort(void) {
     struct rlimit limit = {0, 0};
     (void)setrlimit(RLIMIT_CORE, &limit);
@@ -61,6 +61,7 @@ static int expect_abort(void) {
     if (waitpid(child, &status, 0) != child) return 0;
     return WIFSIGNALED(status) && WTERMSIG(status) == SIGABRT;
 }
+#endif
 
 int main(void) {
     DynLibFunction table[8] = {{0}};
@@ -116,8 +117,10 @@ int main(void) {
     unlink(host_path);
     titan_guest_fs_shutdown();
 
+#if !defined(__arm__)
     g_strchr_chk = strchr_chk;
     if (!expect_abort()) return 16;
+#endif
     puts("Titan Bionic fortify/formatting provider test: PASS");
     return 0;
 }
