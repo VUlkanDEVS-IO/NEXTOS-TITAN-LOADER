@@ -2,6 +2,7 @@
 #define _FILE_OFFSET_BITS 64
 #include "titan_guest_assets.h"
 #include "titan_abi_bridge.h"
+#include "titan_guest_fs.h"
 
 #include <errno.h>
 #include <fcntl.h>
@@ -478,9 +479,11 @@ static int TITAN_GUEST_ABI guest_asset_open_file_descriptor64(void *asset_ptr,
     if (asset->metadata.method == 0u) {
         int fd = dup(asset->metadata.archive->fd);
         if (fd < 0) return -1;
+        int guest_fd = titan_guest_fs_adopt_host_fd(fd);
+        if (guest_fd < 0) return -1;
         if (start) *start = (int64_t)asset->metadata.data_offset;
         if (length) *length = (int64_t)asset->metadata.uncompressed_size;
-        return fd;
+        return guest_fd;
     }
     if (asset_load_buffer(asset) != 0) return -1;
     char temporary[] = "/tmp/titan-asset-XXXXXX";
@@ -492,9 +495,11 @@ static int TITAN_GUEST_ABI guest_asset_open_file_descriptor64(void *asset_ptr,
         close(fd);
         return -1;
     }
+    int guest_fd = titan_guest_fs_adopt_host_fd(fd);
+    if (guest_fd < 0) return -1;
     if (start) *start = 0;
     if (length) *length = (int64_t)size;
-    return fd;
+    return guest_fd;
 }
 static int64_t TITAN_GUEST_ABI guest_asset_seek64(void *asset_ptr,
                                                    int64_t offset,
