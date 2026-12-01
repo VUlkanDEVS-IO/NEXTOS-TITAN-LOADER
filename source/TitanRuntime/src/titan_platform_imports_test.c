@@ -52,7 +52,7 @@ int main(void) {
     const TitanGuestProperty initial_properties[] = { {"ro.titan.test", "ready"} };
     if (titan_guest_properties_init(initial_properties, 1u) != 0) return 27;
     size_t n=0; DynLibFunction *t=titan_platform_base_symbols(&n);
-    if (!t || n != 566u || n > 576u) return 21;
+    if (!t || n != 602u || n > 640u) return 21;
     for (size_t i = 0; i < n; ++i) {
         if (!t[i].symbol || !t[i].symbol[0] || t[i].func == 0) return 22;
         for (size_t j = 0; j < i; ++j) {
@@ -68,7 +68,7 @@ int main(void) {
     GuestSchedYield sy=NULL;
     uint32_t *stack_guard = NULL;
     unsigned has_strdup=0, has_qsort=0, has_bsearch=0, has_acosf=0, has_zlib=0;
-    size_t asset_exports=0, looper_exports=0, fortify_exports=0, stdio_exports=0, locale_exports=0, process_exports=0;
+    size_t asset_exports=0, looper_exports=0, fortify_exports=0, stdio_exports=0, locale_exports=0, process_exports=0, environment_exports=0, signals_exports=0;
     for(size_t i=0;i<n;i++){
         if(!strcmp(t[i].symbol,"memcpy")) cp=(GuestMemcpy)t[i].func;
         if(!strcmp(t[i].symbol,"strlen")) sl=(GuestStrlen)t[i].func;
@@ -202,6 +202,42 @@ int main(void) {
         if(!strcmp(t[i].symbol,"strtoull")) ++process_exports;
         if(!strcmp(t[i].symbol,"swprintf")) ++process_exports;
         if(!strcmp(t[i].symbol,"log10f")) ++process_exports;
+        if(!strcmp(t[i].symbol,"getenv")) ++environment_exports;
+        if(!strcmp(t[i].symbol,"setenv")) ++environment_exports;
+        if(!strcmp(t[i].symbol,"unsetenv")) ++environment_exports;
+        if(!strcmp(t[i].symbol,"getprogname")) ++environment_exports;
+        if(!strcmp(t[i].symbol,"environ")) ++environment_exports;
+        if(!strcmp(t[i].symbol,"__progname")) ++environment_exports;
+        if(!strcmp(t[i].symbol,"sigaction")) ++signals_exports;
+        if(!strcmp(t[i].symbol,"sigaddset")) ++signals_exports;
+        if(!strcmp(t[i].symbol,"sigdelset")) ++signals_exports;
+        if(!strcmp(t[i].symbol,"sigemptyset")) ++signals_exports;
+        if(!strcmp(t[i].symbol,"sigfillset")) ++signals_exports;
+        if(!strcmp(t[i].symbol,"sigismember")) ++signals_exports;
+        if(!strcmp(t[i].symbol,"sigprocmask")) ++signals_exports;
+        if(!strcmp(t[i].symbol,"pthread_sigmask")) ++signals_exports;
+        if(!strcmp(t[i].symbol,"sigaltstack")) ++signals_exports;
+        if(!strcmp(t[i].symbol,"raise")) ++signals_exports;
+        if(!strcmp(t[i].symbol,"kill")) ++signals_exports;
+        if(!strcmp(t[i].symbol,"tgkill")) ++signals_exports;
+        if(!strcmp(t[i].symbol,"pause")) ++signals_exports;
+        if(!strcmp(t[i].symbol,"__libc_current_sigrtmin")) ++signals_exports;
+        if(!strcmp(t[i].symbol,"__libc_current_sigrtmax")) ++signals_exports;
+        if(!strcmp(t[i].symbol,"pthread_atfork")) ++signals_exports;
+        if(!strcmp(t[i].symbol,"__register_atfork")) ++signals_exports;
+        if(!strcmp(t[i].symbol,"fork")) ++signals_exports;
+        if(!strcmp(t[i].symbol,"wait")) ++signals_exports;
+        if(!strcmp(t[i].symbol,"waitpid")) ++signals_exports;
+        if(!strcmp(t[i].symbol,"setsid")) ++signals_exports;
+        if(!strcmp(t[i].symbol,"exit")) ++signals_exports;
+        if(!strcmp(t[i].symbol,"_exit")) ++signals_exports;
+        if(!strcmp(t[i].symbol,"abort")) ++signals_exports;
+        if(!strcmp(t[i].symbol,"__assert2")) ++signals_exports;
+        if(!strcmp(t[i].symbol,"android_set_abort_message")) ++signals_exports;
+        if(!strcmp(t[i].symbol,"select")) ++signals_exports;
+        if(!strcmp(t[i].symbol,"sched_setaffinity")) ++signals_exports;
+        if(!strcmp(t[i].symbol,"prctl")) ++signals_exports;
+        if(!strcmp(t[i].symbol,"setpriority")) ++signals_exports;
         if(!strcmp(t[i].symbol,"__aeabi_memset")) ams=(GuestAeabiMemset)t[i].func;
         if(!strcmp(t[i].symbol,"__cxa_atexit")) ca=(GuestCxaAtexit)t[i].func;
         if(!strcmp(t[i].symbol,"__cxa_finalize")) cf=(GuestCxaFinalize)t[i].func;
@@ -219,7 +255,7 @@ int main(void) {
         if(!strcmp(t[i].symbol,"deflateInit2_") || !strcmp(t[i].symbol,"crc32")) has_zlib++;
         if(!strcmp(t[i].symbol,"__stack_chk_guard")) stack_guard=(uint32_t *)t[i].func;
     }
-    if(!cp||!sl||!pw||!sf||!lw||!lv||!property_get||!property_find||!ams||!ca||!cf||!mchk||!cchk||!lchk||!cgt||!gtv||!guid||!sy||asset_exports!=11u||looper_exports!=8u||fortify_exports!=8u||stdio_exports!=41u||locale_exports!=44u||process_exports!=29u) return 1;
+    if(!cp||!sl||!pw||!sf||!lw||!lv||!property_get||!property_find||!ams||!ca||!cf||!mchk||!cchk||!lchk||!cgt||!gtv||!guid||!sy||asset_exports!=11u||looper_exports!=8u||fortify_exports!=8u||stdio_exports!=41u||locale_exports!=44u||process_exports!=29u||environment_exports!=6u||signals_exports!=30u) return 1;
     if(!has_strdup||!has_qsort||!has_bsearch||!has_acosf||has_zlib!=2||!stack_guard||
        *stack_guard==0||(*stack_guard&0xffu)!=0) return 26;
     {
