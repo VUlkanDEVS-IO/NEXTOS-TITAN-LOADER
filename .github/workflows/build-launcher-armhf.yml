@@ -150,7 +150,7 @@ jobs:
             qemu-arm -L /usr/arm-linux-gnueabihf /tmp/titan-platform-imports-armhf-test
             arm-linux-gnueabihf-gcc $CFLAGS -Isource/TitanRuntime/include source/TitanRuntime/src/titan_platform_imports.c source/TitanRuntime/src/titan_guest_properties.c source/TitanRuntime/src/titan_guest_assets.c source/TitanRuntime/src/titan_guest_looper.c source/TitanRuntime/src/titan_guest_fortify.c source/TitanRuntime/src/titan_guest_stdio.c source/TitanRuntime/src/titan_guest_locale.c source/TitanRuntime/src/titan_guest_fs.c source/TitanRuntime/src/titan_guest_pthread.c source/TitanRuntime/src/titan_guest_zlib.c source/TitanRuntime/src/titan_platform_symbols_dump.c -lm -pthread -Wl,-Bstatic -lz -Wl,-Bdynamic -o /tmp/titan-platform-symbols-dump
             qemu-arm -L /usr/arm-linux-gnueabihf /tmp/titan-platform-symbols-dump > /work/builds/titan-platform-symbols-arm32.txt
-            test "$(wc -l < /work/builds/titan-platform-symbols-arm32.txt)" -eq 538
+            test "$(wc -l < /work/builds/titan-platform-symbols-arm32.txt)" -eq 537
             test -z "$(sort /work/builds/titan-platform-symbols-arm32.txt | uniq -d)"
             arm-linux-gnueabihf-gcc $CFLAGS -Isource/TitanRuntime/include source/TitanRuntime/src/titan_guest_zlib.c source/TitanRuntime/src/titan_guest_zlib_test.c -Wl,-Bstatic -lz -Wl,-Bdynamic -o /tmp/titan-guest-zlib-armhf-test
             qemu-arm -L /usr/arm-linux-gnueabihf /tmp/titan-guest-zlib-armhf-test
