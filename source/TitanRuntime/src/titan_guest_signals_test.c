@@ -111,7 +111,7 @@ int main(void) {
     if(raise_g(SIGUSR1)||g_usr1_seen)return 8;
     if(mask_g(SIG_UNBLOCK,&(GuestSigset){(uint32_t)1u<<(SIGUSR1-1)},&old)||g_usr1_seen!=SIGUSR1)return 9;
 
-    act.sa_handler.handler=handler_usr2;act.sa_flags=0;
+    act.handler.handler=handler_usr2;act.flags=0;
     if(sigaction_g(SIGUSR2,&act,NULL))return 10;
     GuestSigset usr2=(uint32_t)1u<<(SIGUSR2-1);
     if(pthread_mask_g(SIG_BLOCK,&usr2,&old))return 11;
@@ -125,13 +125,13 @@ int main(void) {
     rtact.handler_union.handler=handler_rt;
     if(sigaction_g(rtmin_g(),&rtact,NULL)||raise_g(rtmin_g())||g_rt_seen!=rtmin_g())return 15;
     GuestSigaction infoact={0};
-    infoact.handler_union.sigaction=handler_info;infoact.sa_flags=SA_SIGINFO;
+    infoact.handler_union.sigaction=handler_info;infoact.flags=SA_SIGINFO;
     if(sigaction_g(SIGTERM,&infoact,NULL)||raise_g(SIGTERM)||g_info_seen!=SIGTERM)return 16;
 
     GuestStack alt={g_alt_stack,0,(uint32_t)sizeof(g_alt_stack)},old_alt={0};
     g_alt_low=(uintptr_t)g_alt_stack;g_alt_high=g_alt_low+sizeof(g_alt_stack);
     if(alt_g(&alt,&old_alt))return 17;
-    GuestSigaction altact={0};altact.handler_union.handler=handler_alt;altact.sa_flags=SA_ONSTACK;
+    GuestSigaction altact={0};altact.handler_union.handler=handler_alt;altact.flags=SA_ONSTACK;
     if(sigaction_g(SIGUSR2,&altact,NULL)||raise_g(SIGUSR2)||g_alt_seen!=SIGUSR2)return 18;
     GuestStack disable={NULL,SS_DISABLE,0};
     if(alt_g(&disable,NULL))return 19;
