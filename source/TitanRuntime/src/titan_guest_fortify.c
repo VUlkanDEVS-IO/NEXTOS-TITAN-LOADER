@@ -12,7 +12,6 @@
 #include <string.h>
 #include <sys/types.h>
 #include <unistd.h>
-#include <zlib.h>
 
 static void TITAN_GUEST_ABI fortify_fail(void) {
     abort();
