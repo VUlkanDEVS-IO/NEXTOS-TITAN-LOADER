@@ -4,18 +4,20 @@
 
 `titan_platform_imports.c` exposes a guest AAPCS symbol table. Each exported function has an explicit `TITAN_GUEST_ABI` entrypoint and calls the normal ARMHF host libc/libm internally.
 
-Current supported subset (353 uniquely named exported symbol-table entries at this revision):
+Build 696 source adds 39 guest-PCS entries over the previously validated 353-entry table; the new compile/provider tests are pending CI. Expected total after the tests pass: 392 uniquely named exported entries.
 
-- libc memory/string: `memchr`, `memcmp`, `memcpy`, `memmove`, `memset`, common string comparison/search/copy functions, `wmemchr`
+- libc memory/string: existing memory and common string operations plus `strdup`, `strndup`, `memmem`, `strcasestr`, `strsep` and `strtok_r`
 - allocation: `malloc`, `calloc`, `realloc`, `free`, `posix_memalign`
-- ARM EABI compiler helpers: `__aeabi_memclr*`, `__aeabi_memcpy*`, `__aeabi_memmove*`, and `__aeabi_memset` with the correct EABI argument order
+- ARM EABI compiler helpers: `__aeabi_memclr*`, `__aeabi_memcpy*`, `__aeabi_memmove*`, and `__aeabi_memset*`, including the correct length/value argument order for `__aeabi_memset`
 - Bionic fortify subset: checked memory/string operations; overflow aborts instead of being reported as success
-- stack protector failure path: `__stack_chk_fail`; `__stack_chk_guard` remains unresolved until a non-predictable guest canary can be provisioned
+- stack protector: `__stack_chk_fail` plus a process-global 32-bit `__stack_chk_guard` initialized from `getrandom(GRND_NONBLOCK)`, with a fallback entropy mix
 - C++ process-wide destructor registration: `__cxa_atexit` and `__cxa_finalize`, using guest-PCS callbacks and the synchronized LIFO registry owned by the pthread provider
 - conversions: `atoi`, `atof`, `atoll`, `strtod`, `strtof`, `strtol`, `strtoll`, `strtoul`
 - time/random/process basics: `time`, `difftime`, `rand`, `srand`, `getpid`
-- scalar libm: the implemented double and float math wrappers listed in the source symbol table, including `pow`, `sqrt`, `sinf`, `cosf`, `fmaf`, and `sincosf`
+- scalar libm: expanded double/float wrappers including `acosf`, `acosh`, `asinh`, `atanh`, `cbrt`, `erff`, `exp2`, `fma`, `fmax`, `hypot`, `modf`, `remainder`, `sincos`, `sqrtf` and `truncf`
 - Android logging: `__android_log_write` and `__android_log_print`, routed to stderr with Android priority labels
+- process/search helpers: `gettid`, `qsort` and `bsearch`; sort/search callbacks are invoked through a thread-local AAPCS trampoline
+- locale probe: `__ctype_get_mb_cur_max` currently reports host `MB_CUR_MAX`; locale object/state APIs remain unsupported
 - errno accessor: `__errno`, mapped to the host thread's errno slot
 
 The loader convenience entrypoint `titan_native_loader_init_clash_royale_platform()` now supplies this table automatically. Additional verified guest-PCS platform functions can still be passed through the lower-level API.
@@ -125,3 +127,14 @@ The guest-PCS provider now includes `getuid`, `getgid`, `geteuid`, `getegid`, `c
 ## ART system-image preflight
 
 `titan_art_runtime_probe` checks the presence of the ARM32 `app_process32`, linker, ART/Bionic shared libraries and core framework JARs in a separately supplied Android root. A ready result means only that those files are present. It does not start ART, load DEX, mount Android partitions, or provide Android framework services. The R36S package does not include an Android system image. A real guest-process bootstrap and dependency-closure validation remain future work.
+
+
+## Build 696 — conservative libc/libm expansion (CI pending)
+
+The new target names come from the real unresolved-symbol inventory for the official `config.armeabi_v7a.apk`:
+- 39 of the 392 unique names flagged by the prior static name-crosswalk were selected for implementation.
+- The selected names account for 70 import occurrences in the audited split.
+- New exports are string helpers, ARM EABI byte helpers, `gettid`, `qsort/bsearch` with a guest-PCS callback trampoline, scalar libm wrappers and the stack canary data symbol.
+- `TITAN_PLATFORM_MAX_SYMBOLS` increases from 384 to 448 to provide headroom.
+- The remaining 353 unique names (607 occurrences in the earlier crosswalk) include stdio/Bionic `FILE` ABI, Android assets/windows, EGL/GLES, locale state and process/signal interfaces. They are intentionally not forwarded to host APIs until their ABI and semantics can be bridged.
+- Host provider test now exercises AEABI memory calls, string duplication, sorting/search, scalar math and canary initialization. CI is pending; do not count the additional exports as validated until it passes.

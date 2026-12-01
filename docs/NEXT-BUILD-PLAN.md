@@ -1,3 +1,11 @@
+## Build 696 — prioridade de implementação
+
+- A lista real remanescente após a seleção da Build 696 tem 353 nomes/607 ocorrências. Os 39 nomes preparados atendem 70 ocorrências da auditoria; só serão considerados cobertura confirmada depois da CI.
+- Continuar com wrappers Bionic apenas quando assinatura/layout/semântica forem comprovados. Não encaminhar `FILE*`, structs Bionic ou objetos Android ao host por nome.
+- Próximos grupos de maior impacto: propriedades Android e logging, APIs Android NDK asset/looper, dependências zlib/OpenSSL/Zstd e a arquitetura EGL/GLES real.
+- EGL/GLES e `ANativeWindow` requerem backend de superfície/drivers compatível; stubs que fingem inicialização não são aceitáveis.
+- Reavaliar a lista por módulo depois de Build 696 CI e priorizar o caminho de bootstrap das dependências oficiais.
+
 # NEXTOS TITAN — próxima build (etapas 1, 2 e 3)
 
 ## Evidência oficial nova — auditoria ARM32 concluída

@@ -22,6 +22,7 @@
 #include <time.h>
 #include <unistd.h>
 #include <wchar.h>
+#include <sys/random.h>
 
 static void *g_dl_opaque;
 static TitanHostDlOpen g_dl_open;
@@ -112,7 +113,44 @@ GUEST_RET(strnlen, size_t, (const char *s, size_t n), (s,n))
 GUEST_RET(strrchr, char *, (const char *s, int c), (s,c))
 GUEST_RET(strspn, size_t, (const char *s, const char *accept), (s,accept))
 GUEST_RET(strstr, char *, (const char *h, const char *n), (h,n))
+GUEST_RET(strdup, char *, (const char *s), (s))
+GUEST_RET(strndup, char *, (const char *s, size_t n), (s,n))
+GUEST_RET(memmem, void *, (const void *h, size_t hn, const void *n, size_t nn), (h,hn,n,nn))
+GUEST_RET(strcasestr, char *, (const char *h, const char *n), (h,n))
+GUEST_RET(strsep, char *, (char **s, const char *d), (s,d))
+GUEST_RET(strtok_r, char *, (char *s, const char *d, char **save), (s,d,save))
 GUEST_RET(wmemchr, wchar_t *, (const wchar_t *s, wchar_t c, size_t n), (s,c,n))
+GUEST_RET(gettid, pid_t, (void), ())
+typedef int (TITAN_GUEST_ABI *TitanGuestCompareFn)(const void *, const void *);
+static _Thread_local TitanGuestCompareFn g_guest_compare_callback;
+static size_t TITAN_GUEST_ABI guest___ctype_get_mb_cur_max(void) {
+    return MB_CUR_MAX;
+}
+static int titan_host_compare_trampoline(const void *a, const void *b) {
+    TitanGuestCompareFn callback = g_guest_compare_callback;
+    return callback ? callback(a, b) : 0;
+}
+static void TITAN_GUEST_ABI guest_qsort(void *base, size_t n, size_t width,
+                                        TitanGuestCompareFn compare) {
+    TitanGuestCompareFn previous;
+    if (!compare) { errno = EINVAL; return; }
+    previous = g_guest_compare_callback;
+    g_guest_compare_callback = compare;
+    qsort(base, n, width, titan_host_compare_trampoline);
+    g_guest_compare_callback = previous;
+}
+static void *TITAN_GUEST_ABI guest_bsearch(const void *key, const void *base,
+                                           size_t n, size_t width,
+                                           TitanGuestCompareFn compare) {
+    TitanGuestCompareFn previous;
+    void *result;
+    if (!compare) { errno = EINVAL; return NULL; }
+    previous = g_guest_compare_callback;
+    g_guest_compare_callback = compare;
+    result = bsearch(key, base, n, width, titan_host_compare_trampoline);
+    g_guest_compare_callback = previous;
+    return result;
+}
 
 GUEST_RET(malloc, void *, (size_t n), (n))
 GUEST_RET(calloc, void *, (size_t n, size_t s), (n,s))
@@ -166,6 +204,30 @@ GUEST_RET(sinh, double, (double x), (x))
 GUEST_RET(sqrt, double, (double x), (x))
 GUEST_RET(tan, double, (double x), (x))
 GUEST_RET(tanh, double, (double x), (x))
+GUEST_RET(acosf, float, (float x), (x))
+GUEST_RET(acosh, double, (double x), (x))
+GUEST_RET(asinh, double, (double x), (x))
+GUEST_RET(atanh, double, (double x), (x))
+GUEST_RET(cbrt, double, (double x), (x))
+GUEST_RET(cbrtf, float, (float x), (x))
+GUEST_RET(erff, float, (float x), (x))
+GUEST_RET(exp2, double, (double x), (x))
+GUEST_RET(fabsf, float, (float x), (x))
+GUEST_RET(fma, double, (double x, double y, double z), (x,y,z))
+GUEST_RET(fmax, double, (double x, double y), (x,y))
+GUEST_RET(hypot, double, (double x, double y), (x,y))
+GUEST_RET(ilogbf, int, (float x), (x))
+GUEST_RET(llround, long long, (double x), (x))
+GUEST_RET(modf, double, (double x, double *iptr), (x,iptr))
+GUEST_RET(modff, float, (float x, float *iptr), (x,iptr))
+GUEST_RET(nextafterf, float, (float x, float y), (x,y))
+GUEST_RET(remainder, double, (double x, double y), (x,y))
+GUEST_RET(rintf, float, (float x), (x))
+GUEST_RET(scalbnf, float, (float x, int n), (x,n))
+GUEST_RET(sqrtf, float, (float x), (x))
+GUEST_RET(trunc, double, (double x), (x))
+GUEST_RET(truncf, float, (float x), (x))
+GUEST_VOID(sincos, (double x, double *s, double *c), (x,s,c))
 GUEST_RET(asinf, float, (float x), (x))
 GUEST_RET(atan2f, float, (float y, float x), (y,x))
 GUEST_RET(atanf, float, (float x), (x))
@@ -223,10 +285,22 @@ static void TITAN_GUEST_ABI guest_aeabi_memmove(void *d, const void *s, size_t n
 static void TITAN_GUEST_ABI guest_aeabi_memmove4(void *d, const void *s, size_t n) {
     guest_aeabi_memmove(d, s, n);
 }
+static void TITAN_GUEST_ABI guest_aeabi_memcpy8(void *d, const void *s, size_t n) {
+    guest_aeabi_memcpy(d, s, n);
+}
+static void TITAN_GUEST_ABI guest_aeabi_memmove8(void *d, const void *s, size_t n) {
+    guest_aeabi_memmove(d, s, n);
+}
 /* __aeabi_memset uses (destination, length, byte), unlike memset. */
 static void TITAN_GUEST_ABI guest_aeabi_memset(void *d, size_t n, int value) {
     volatile unsigned char *p = (volatile unsigned char *)d;
     while (n--) *p++ = (unsigned char)value;
+}
+static void TITAN_GUEST_ABI guest_aeabi_memset4(void *d, size_t n, int value) {
+    guest_aeabi_memset(d, n, value);
+}
+static void TITAN_GUEST_ABI guest_aeabi_memset8(void *d, size_t n, int value) {
+    guest_aeabi_memset(d, n, value);
 }
 
 /* Bionic fortify entrypoints: preserve the checked operation and abort on
@@ -305,12 +379,30 @@ static int *TITAN_GUEST_ABI guest_android_errno(void) {
 }
 
 #define ENTRY(name) { (char *)#name, (uintptr_t)&guest_##name }
+static uint32_t g_guest_stack_chk_guard;
+
+static void initialize_guest_stack_chk_guard(void) {
+    uint32_t guard = 0;
+    if (getrandom(&guard, sizeof(guard), GRND_NONBLOCK) != (ssize_t)sizeof(guard)) {
+        struct timespec ts = {0, 0};
+        (void)clock_gettime(CLOCK_MONOTONIC, &ts);
+        guard = (uint32_t)(uintptr_t)&g_guest_stack_chk_guard ^
+                (uint32_t)ts.tv_nsec ^ (uint32_t)ts.tv_sec ^ 0xa5c39e71u;
+    }
+    guard &= 0xffffff00u;
+    if (guard == 0) guard = 0x6d4a2b00u;
+    g_guest_stack_chk_guard = guard;
+}
+
 static DynLibFunction k_base_symbols[] = {
     ENTRY(memchr), ENTRY(memcmp), ENTRY(memcpy), ENTRY(memmove), ENTRY(memset),
     ENTRY(strcasecmp), ENTRY(strcat), ENTRY(strchr), ENTRY(strcmp), ENTRY(strcpy),
     ENTRY(strcspn), ENTRY(strerror), ENTRY(strlen), ENTRY(strncasecmp),
     ENTRY(strncat), ENTRY(strncmp), ENTRY(strncpy), ENTRY(strnlen), ENTRY(strrchr),
     ENTRY(strspn), ENTRY(strstr), ENTRY(wmemchr),
+    ENTRY(strdup), ENTRY(strndup), ENTRY(memmem), ENTRY(strcasestr),
+    ENTRY(strsep), ENTRY(strtok_r), ENTRY(gettid), ENTRY(__ctype_get_mb_cur_max),
+    ENTRY(qsort), ENTRY(bsearch),
     ENTRY(malloc), ENTRY(calloc), ENTRY(realloc), ENTRY(free), ENTRY(posix_memalign),
     ENTRY(atoi), ENTRY(atof), ENTRY(atoll), ENTRY(strtod), ENTRY(strtof),
     ENTRY(strtol), ENTRY(strtoll), ENTRY(strtoul),
@@ -327,6 +419,12 @@ static DynLibFunction k_base_symbols[] = {
     ENTRY(fminf), ENTRY(fmodf), ENTRY(hypotf), ENTRY(ldexpf), ENTRY(logf),
     ENTRY(lroundf), ENTRY(powf), ENTRY(roundf), ENTRY(sinf), ENTRY(sincosf),
     ENTRY(tanf), ENTRY(tanhf),
+    ENTRY(acosf), ENTRY(acosh), ENTRY(asinh), ENTRY(atanh),
+    ENTRY(cbrt), ENTRY(cbrtf), ENTRY(erff), ENTRY(exp2), ENTRY(fabsf),
+    ENTRY(fma), ENTRY(fmax), ENTRY(hypot), ENTRY(ilogbf), ENTRY(llround),
+    ENTRY(modf), ENTRY(modff), ENTRY(nextafterf), ENTRY(remainder),
+    ENTRY(rintf), ENTRY(scalbnf), ENTRY(sincos), ENTRY(sqrtf),
+    ENTRY(trunc), ENTRY(truncf),
     { (char *)"dlopen", (uintptr_t)&guest_dlopen },
     { (char *)"dlsym", (uintptr_t)&guest_dlsym },
     { (char *)"dlclose", (uintptr_t)&guest_dlclose },
@@ -341,6 +439,7 @@ static DynLibFunction k_base_symbols[] = {
     { (char *)"__strcat_chk", (uintptr_t)&guest_strcat_chk },
     { (char *)"__strlen_chk", (uintptr_t)&guest_strlen_chk },
     { (char *)"__stack_chk_fail", (uintptr_t)&guest_stack_chk_fail },
+    { (char *)"__stack_chk_guard", (uintptr_t)&g_guest_stack_chk_guard },
     { (char *)"__aeabi_memclr", (uintptr_t)&guest_aeabi_memclr },
     { (char *)"__aeabi_memclr4", (uintptr_t)&guest_aeabi_memclr4 },
     { (char *)"__aeabi_memclr8", (uintptr_t)&guest_aeabi_memclr8 },
@@ -349,12 +448,16 @@ static DynLibFunction k_base_symbols[] = {
     { (char *)"__aeabi_memmove", (uintptr_t)&guest_aeabi_memmove },
     { (char *)"__aeabi_memmove4", (uintptr_t)&guest_aeabi_memmove4 },
     { (char *)"__aeabi_memset", (uintptr_t)&guest_aeabi_memset },
+    { (char *)"__aeabi_memcpy8", (uintptr_t)&guest_aeabi_memcpy8 },
+    { (char *)"__aeabi_memmove8", (uintptr_t)&guest_aeabi_memmove8 },
+    { (char *)"__aeabi_memset4", (uintptr_t)&guest_aeabi_memset4 },
+    { (char *)"__aeabi_memset8", (uintptr_t)&guest_aeabi_memset8 },
     { (char *)"__android_log_write", (uintptr_t)&guest_android_log_write },
     { (char *)"__android_log_print", (uintptr_t)&guest_android_log_print },
     { (char *)"__errno", (uintptr_t)&guest_android_errno }
 };
 
-#define TITAN_PLATFORM_MAX_SYMBOLS 384
+#define TITAN_PLATFORM_MAX_SYMBOLS 448
 static DynLibFunction k_all_symbols[TITAN_PLATFORM_MAX_SYMBOLS];
 static size_t g_all_symbol_count;
 static int g_symbol_table_failed;
@@ -378,6 +481,7 @@ DynLibFunction *titan_platform_base_symbols(size_t *count) {
     while (atomic_flag_test_and_set_explicit(&g_symbol_table_lock, memory_order_acquire)) {}
     if (count) *count = 0;
     if (g_all_symbol_count == 0 && !g_symbol_table_failed) {
+        initialize_guest_stack_chk_guard();
         size_t base_count = sizeof(k_base_symbols) / sizeof(k_base_symbols[0]);
         if (base_count == 0 || base_count > TITAN_PLATFORM_MAX_SYMBOLS) {
             g_symbol_table_failed = 1;
@@ -457,11 +561,11 @@ void titan_platform_free_symbols(DynLibFunction *symbols) {
     free(symbols);
 }
 const char *titan_platform_imports_status(void) {
-    return "Implemented guest-PCS libc memory/string, allocation, conversions, "
-           "ARM EABI memory helpers, bounded C++ destructor registration, "
-           "checked memory/string fortify, time/random, scalar libm, Android "
-           "log write/print, errno, sandboxed virtual-FD filesystem subset, and "
-           "Bionic pthread mutex/condition/thread/once/TLS subset. Remaining filesystem, "
-           "advanced pthread features, full ARM EHABI unwinder, Android assets/windows, "
-           "and EGL/GLES remain unresolved.";
+    return "Implemented guest-PCS libc memory/string/byte search, allocation, "
+           "qsort/bsearch, conversions, additional scalar libm, ARM EABI memory "
+           "helpers, randomized stack guard, checked memory/string fortify, "
+           "time/random, Android log write/print, errno, sandboxed virtual-FD "
+           "filesystem subset, and Bionic pthread mutex/condition/thread/once/TLS subset. "
+           "Remaining stdio/Bionic FILE ABI, locale state, process/signal APIs, "
+           "Android assets/windows, and EGL/GLES remain unresolved.";
 }

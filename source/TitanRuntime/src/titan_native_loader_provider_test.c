@@ -1,5 +1,7 @@
 #define _GNU_SOURCE
 #include "titan_native_loader.h"
+#include "titan_abi_bridge.h"
+#include <math.h>
 #include "titan_platform_imports.h"
 #include "titan_abi_bridge.h"
 #include <elf.h>
@@ -71,6 +73,14 @@ static int write_minimal_elf(const char *path, uint32_t flags) {
     fclose(fp); return ok?0:-1;
 }
 
+
+static int TITAN_GUEST_ABI titan_test_compare_ints(const void *a, const void *b) {
+    int x, y;
+    memcpy(&x, a, sizeof(x));
+    memcpy(&y, b, sizeof(y));
+    return (x > y) - (x < y);
+}
+
 int main(void) {
     static const char *const expected[] = {
         "libc++_shared.so", "libfmod.so", "libfmodstudio.so",
@@ -140,6 +150,72 @@ int main(void) {
         if (open_fn("libnot-loaded.so", RTLD_NOW) != NULL) return 17;
         if (!error_fn()) return 18;
     }
+
+    {
+        size_t count = 0;
+        DynLibFunction *symbols = titan_platform_base_symbols(&count);
+        typedef void (TITAN_GUEST_ABI *GuestMemFn)(void *, const void *, size_t);
+        typedef void (TITAN_GUEST_ABI *GuestSetFn)(void *, size_t, int);
+        typedef char *(TITAN_GUEST_ABI *GuestStrdupFn)(const char *);
+        typedef int (TITAN_GUEST_ABI *GuestCompareFn)(const void *, const void *);
+        typedef void (TITAN_GUEST_ABI *GuestQsortFn)(void *, size_t, size_t, GuestCompareFn);
+        typedef void *(TITAN_GUEST_ABI *GuestBsearchFn)(const void *, const void *,
+                                                         size_t, size_t, GuestCompareFn);
+        typedef float (TITAN_GUEST_ABI *GuestAcosfFn)(float);
+        GuestMemFn aeabi_memcpy8 = NULL, aeabi_memmove8 = NULL;
+        GuestSetFn aeabi_memset4 = NULL;
+        GuestStrdupFn guest_strdup = NULL;
+        GuestQsortFn guest_qsort = NULL;
+        GuestBsearchFn guest_bsearch = NULL;
+        GuestAcosfFn guest_acosf = NULL;
+        uint32_t *guest_guard = NULL;
+        if (!symbols || count < 390u || count > 448u) return 30;
+        for (size_t i = 0; i < count; ++i) {
+            if (!strcmp(symbols[i].symbol, "__aeabi_memcpy8"))
+                aeabi_memcpy8 = (GuestMemFn)symbols[i].func;
+            if (!strcmp(symbols[i].symbol, "__aeabi_memmove8"))
+                aeabi_memmove8 = (GuestMemFn)symbols[i].func;
+            if (!strcmp(symbols[i].symbol, "__aeabi_memset4"))
+                aeabi_memset4 = (GuestSetFn)symbols[i].func;
+            if (!strcmp(symbols[i].symbol, "strdup"))
+                guest_strdup = (GuestStrdupFn)symbols[i].func;
+            if (!strcmp(symbols[i].symbol, "qsort"))
+                guest_qsort = (GuestQsortFn)symbols[i].func;
+            if (!strcmp(symbols[i].symbol, "bsearch"))
+                guest_bsearch = (GuestBsearchFn)symbols[i].func;
+            if (!strcmp(symbols[i].symbol, "acosf"))
+                guest_acosf = (GuestAcosfFn)symbols[i].func;
+            if (!strcmp(symbols[i].symbol, "__stack_chk_guard"))
+                guest_guard = (uint32_t *)symbols[i].func;
+        }
+        if (!aeabi_memcpy8 || !aeabi_memmove8 || !aeabi_memset4 ||
+            !guest_strdup || !guest_qsort || !guest_bsearch || !guest_acosf ||
+            !guest_guard || *guest_guard == 0 || (*guest_guard & 0xffu) != 0) return 31;
+        {
+            const char source[] = "guest-abi";
+            char copy[sizeof(source)] = {0};
+            aeabi_memcpy8(copy, source, sizeof(source));
+            if (strcmp(copy, source) != 0) return 32;
+            aeabi_memmove8(copy + 1, copy, sizeof(source) - 1u);
+            if (copy[1] != 'g') return 33;
+            aeabi_memset4(copy, sizeof(copy), 0);
+            if (copy[0] != '\0') return 34;
+        }
+        {
+            char *copy = guest_strdup("Titan-696");
+            int values[] = {9, 1, 7, 3, 2};
+            int key = 7;
+            if (!copy || strcmp(copy, "Titan-696") != 0) return 35;
+            free(copy);
+            guest_qsort(values, sizeof(values)/sizeof(values[0]), sizeof(values[0]),
+                        titan_test_compare_ints);
+            if (values[0] != 1 || values[4] != 9 ||
+                guest_bsearch(&key, values, sizeof(values)/sizeof(values[0]),
+                              sizeof(values[0]), titan_test_compare_ints) == NULL) return 36;
+        }
+        if (fabsf(guest_acosf(1.0f)) > 0.0001f) return 37;
+    }
+
     titan_native_loader_dispose(&loader);
     {
         char bad_path[512];

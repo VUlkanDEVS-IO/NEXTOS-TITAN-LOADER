@@ -1,3 +1,12 @@
+## Build 696 — expansão conservadora dos providers ARM32 (CI pendente)
+
+- Adicionados 39 exports selecionados diretamente dos 392 nomes ainda sem correspondência estática após a Build 695; esses nomes representam 70 ocorrências de imports no split oficial.
+- Inclui strings/memória, `gettid`, `qsort/bsearch` com trampoline AAPCS, 24 wrappers libm, helpers ARM EABI `__aeabi_memcpy8`, `__aeabi_memmove8`, `__aeabi_memset4/8` e o símbolo de dado `__stack_chk_guard`.
+- `__stack_chk_guard` é inicializado a partir de `getrandom(GRND_NONBLOCK)` e usa fallback para ambiente sem entropia disponível.
+- Tabela de providers aumenta para capacidade 448; quantidade esperada depois da expansão: 392 exports únicos.
+- Testes novos exercitam cópia/move/set EABI, duplicação de string, qsort/bsearch, acosf e canary.
+- Ainda pendente: CI host e ARMHF/QEMU. A lista estática restante cai para 353 nomes (607 ocorrências), mas o jogo não foi iniciado e stdio/FILE, Android NDK, EGL/GLES e ART continuam bloqueadores.
+
 ## Build 695 — inventário oficial ARM32 e parsing de versões ELF (CI aprovado)
 
 - Análise estática do XAPK oficial realizada diretamente no PC do usuário; nada foi instalado ou executado.
