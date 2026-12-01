@@ -135,6 +135,14 @@ int main(void) {
     if (btowc_guest('A') != (wint_t)'A' || btowc_guest(0xc2) != WEOF ||
         wctob_guest((wint_t)0x20acu) != EOF) return 12;
 
+    const char bounded_input[] = "ok";
+    const char *bounded_source = bounded_input;
+    wchar_t bounded_wide[4] = {0};
+    state = (TestMbState){{0,0,0,0}};
+    if (mbsnrtowcs_guest(bounded_wide, &bounded_source, sizeof(bounded_input),
+                         4u, &state) != 2u || bounded_source != NULL ||
+        bounded_wide[0] != L'o' || bounded_wide[1] != L'k') return 30;
+
     const char *source = "hi\xe2\x82\xac";
     wchar_t wide[8] = {0};
     state = (TestMbState){{0,0,0,0}};
