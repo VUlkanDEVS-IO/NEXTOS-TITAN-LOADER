@@ -4,6 +4,7 @@
 #include "titan_abi_bridge.h"
 #include "titan_guest_fs.h"
 #include "titan_guest_pthread.h"
+#include "titan_guest_zlib.h"
 
 #include <errno.h>
 #include <dlfcn.h>
@@ -509,8 +510,16 @@ DynLibFunction *titan_platform_base_symbols(size_t *count) {
                     g_symbol_table_failed = 1;
                 } else {
                     g_all_symbol_count += pthread_added;
-                    if (!platform_symbols_are_unique(k_all_symbols, g_all_symbol_count))
+                    size_t zlib_added = titan_guest_zlib_append_symbols(
+                        k_all_symbols, TITAN_PLATFORM_MAX_SYMBOLS, g_all_symbol_count);
+                    if (zlib_added == 0 ||
+                        zlib_added > TITAN_PLATFORM_MAX_SYMBOLS - g_all_symbol_count) {
                         g_symbol_table_failed = 1;
+                    } else {
+                        g_all_symbol_count += zlib_added;
+                        if (!platform_symbols_are_unique(k_all_symbols, g_all_symbol_count))
+                            g_symbol_table_failed = 1;
+                    }
                 }
             }
         }
@@ -573,7 +582,8 @@ const char *titan_platform_imports_status(void) {
            "qsort/bsearch, conversions, additional scalar libm, ARM EABI memory "
            "helpers, randomized stack guard, checked memory/string fortify, "
            "time/random, Android log write/print, errno, sandboxed virtual-FD "
-           "filesystem subset, and Bionic pthread mutex/condition/thread/once/TLS subset. "
+           "filesystem subset, Bionic pthread mutex/condition/thread/once/TLS subset, "
+           "and zlib streaming/compression APIs backed by the host zlib library. "
            "Remaining stdio/Bionic FILE ABI, locale state, process/signal APIs, "
            "Android assets/windows, and EGL/GLES remain unresolved.";
 }
