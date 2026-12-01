@@ -33,7 +33,7 @@ typedef union TitanBionicSigHandler {
     void (TITAN_GUEST_ABI *sigaction)(int, siginfo_t *, void *);
 } TitanBionicSigHandler;
 typedef struct TitanBionicSigaction {
-    TitanBionicSigHandler sa_handler;
+    TitanBionicSigHandler handler_union;
     TitanBionicSigset sa_mask;
     int32_t sa_flags;
     void (TITAN_GUEST_ABI *sa_restorer)(void);
@@ -103,7 +103,7 @@ static int TITAN_GUEST_ABI guest_sigaction(int signal_number,
     memset(&kernel_old, 0, sizeof(kernel_old));
     TitanKernelSigaction *new_ptr = NULL, *old_ptr = NULL;
     if (action) {
-        kernel_new.sa_handler = action->sa_handler;
+        kernel_new.handler_union = action->handler_union;
         kernel_new.sa_flags = (unsigned long)(uint32_t)action->sa_flags;
         kernel_new.sa_restorer = action->sa_restorer;
         kernel_new.sa_mask[0] = action->sa_mask;
@@ -119,7 +119,7 @@ static int TITAN_GUEST_ABI guest_sigaction(int signal_number,
     long result = syscall(SYS_rt_sigaction, signal_number, new_ptr, old_ptr, 8u);
     if (result < 0) return -1;
     if (old_action) {
-        old_action->sa_handler = kernel_old.sa_handler;
+        old_action->handler_union = kernel_old.handler_union;
         old_action->sa_mask = kernel_old.sa_mask[0];
         old_action->sa_flags = (int32_t)kernel_old.sa_flags;
         old_action->sa_restorer = (void (TITAN_GUEST_ABI *)(void))kernel_old.sa_restorer;
