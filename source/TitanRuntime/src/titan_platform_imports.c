@@ -141,7 +141,7 @@ GUEST_RET(getegid, gid_t, (void), ())
 GUEST_RET(clock_gettime, int, (clockid_t id, struct timespec *ts), (id,ts))
 GUEST_RET(gettimeofday, int, (struct timeval *tv, void *tz), (tv,tz))
 GUEST_RET(nanosleep, int, (const struct timespec *req, struct timespec *rem), (req,rem))
-GUEST_RET(sched_yield, int, (void), ())
+/* sched_yield is supplied by the guest pthread provider. */
 
 
 GUEST_RET(acos, double, (double x), (x))
