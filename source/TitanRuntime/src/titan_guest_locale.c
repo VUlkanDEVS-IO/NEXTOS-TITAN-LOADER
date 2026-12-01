@@ -198,7 +198,7 @@ size_t titan_guest_locale_mb_cur_max(void) {
 }
 
 static char *TITAN_GUEST_ABI guest_setlocale(int category, const char *name) {
-    if (category < LC_CTYPE || category > LC_IDENTIFICATION && category != LC_ALL) {
+    if (category < LC_CTYPE || (category > LC_IDENTIFICATION && category != LC_ALL)) {
         errno = EINVAL;
         return NULL;
     }
@@ -400,7 +400,7 @@ static int TITAN_GUEST_ABI guest_mbtowc(wchar_t *out, const char *s, size_t n) {
     if (!s) { memset(&state, 0, sizeof(state)); return 0; }
     size_t result = guest_mbrtowc_impl(out, s, n, &state);
     if (result == TITAN_BIONIC_MB_ERR_ILLEGAL ||
-        result == TITAN_BIONIC_MB_ERR_INCOMPLETE) return (size_t)-1;
+        result == TITAN_BIONIC_MB_ERR_INCOMPLETE) return -1;
     return (int)result;
 }
 static size_t TITAN_GUEST_ABI guest_wcrtomb(char *s, wchar_t wc,
