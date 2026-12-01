@@ -67,9 +67,10 @@ The largest remaining consumers are `libflutter.so` (249), `libc++_shared.so` (8
 ## Next implementation order
 
 1. **Build 699 — Android logging and system properties:** implement the actually imported Android log/property entry points with correct data structures and behavior.
-2. **Build 700 — NDK assets and ALooper:** create real guest handles, asset reads/seeks, FD registration and poll/wake lifecycle.
-3. **Build 701 — C++ ABI and libc++:** resolve the real remaining C++ ABI surface; do not forward Bionic objects to host GLIBC.
-4. **Build 702 — external native dependencies:** address the exact FMOD, Sentry, Zstandard and other imports based on their official exports/versions.
+2. **Build 700 — NDK assets:** implement APK ZIP-backed asset reads, seeks, buffers and file descriptors; keep Java AssetManager binding explicit.
+3. **Build 701 — ALooper:** implement per-thread epoll/eventfd, wake, callback and descriptor lifecycle with guest-PCS callback tests.
+4. **Build 702 — C++ ABI and libc++:** resolve the real remaining C++ ABI surface; do not forward Bionic objects to host GLIBC.
+5. **Build 703 — external native dependencies:** address the exact FMOD, Sentry, Zstandard and other imports based on their official exports/versions.
 5. Continue with Bionic/loader integration, ART/framework, graphics, audio, input and physical-device execution as documented in the project roadmap.
 
 ## Build 698 safety boundary
