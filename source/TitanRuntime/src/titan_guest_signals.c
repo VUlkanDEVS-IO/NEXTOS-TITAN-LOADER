@@ -57,6 +57,10 @@ _Static_assert(sizeof(TitanBionicSigaction) == 16u, "Bionic ARM32 sigaction ABI 
 _Static_assert(sizeof(TitanBionicStack) == 12u, "Bionic ARM32 stack_t ABI mismatch");
 _Static_assert(sizeof(TitanBionicTimeval) == 8u, "Bionic ARM32 timeval ABI mismatch");
 _Static_assert(sizeof(TitanKernelSigaction) == 20u, "Linux ARM32 kernel sigaction ABI mismatch");
+_Static_assert(sizeof(struct timeval) == 8u, "Bionic ARM32 timeval host bridge ABI mismatch");
+_Static_assert(sizeof(fd_set) == 128u, "Bionic ARM32 fd_set ABI mismatch");
+_Static_assert(sizeof(cpu_set_t) == 128u, "Bionic ARM32 cpu_set_t ABI mismatch");
+_Static_assert(sizeof(siginfo_t) == 128u, "Bionic ARM32 siginfo_t ABI mismatch");
 #endif
 
 static char g_abort_message[256];
