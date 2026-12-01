@@ -7,6 +7,7 @@
 #include "titan_guest_zlib.h"
 #include "titan_guest_properties.h"
 #include "titan_guest_assets.h"
+#include "titan_guest_looper.h"
 
 #include <errno.h>
 #include <dlfcn.h>
@@ -548,8 +549,16 @@ DynLibFunction *titan_platform_base_symbols(size_t *count) {
                                 g_symbol_table_failed = 1;
                             } else {
                                 g_all_symbol_count += assets_added;
-                                if (!platform_symbols_are_unique(k_all_symbols, g_all_symbol_count))
+                                size_t looper_added = titan_guest_looper_append_symbols(
+                                    k_all_symbols, TITAN_PLATFORM_MAX_SYMBOLS, g_all_symbol_count);
+                                if (looper_added != 8u ||
+                                    looper_added > TITAN_PLATFORM_MAX_SYMBOLS - g_all_symbol_count) {
                                     g_symbol_table_failed = 1;
+                                } else {
+                                    g_all_symbol_count += looper_added;
+                                    if (!platform_symbols_are_unique(k_all_symbols, g_all_symbol_count))
+                                        g_symbol_table_failed = 1;
+                                }
                             }
                         }
                     }
