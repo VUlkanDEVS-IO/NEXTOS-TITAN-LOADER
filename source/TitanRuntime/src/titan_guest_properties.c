@@ -24,9 +24,15 @@ static void properties_unlock(void) {
     atomic_flag_clear_explicit(&g_property_lock, memory_order_release);
 }
 
+static size_t bounded_length(const char *value, size_t capacity) {
+    size_t length = 0;
+    while (length < capacity && value[length] != '\0') ++length;
+    return length;
+}
+
 static int validate_name(const char *name, size_t *length) {
     if (!name) return 0;
-    size_t n = strnlen(name, TITAN_GUEST_PROPERTY_NAME_MAX);
+    size_t n = bounded_length(name, TITAN_GUEST_PROPERTY_NAME_MAX);
     if (n == 0 || n >= TITAN_GUEST_PROPERTY_NAME_MAX) return 0;
     for (size_t i = 0; i < n; ++i) {
         unsigned char ch = (unsigned char)name[i];
@@ -41,7 +47,7 @@ static int validate_name(const char *name, size_t *length) {
 
 static int validate_value(const char *value, size_t *length) {
     if (!value) return 0;
-    size_t n = strnlen(value, TITAN_GUEST_PROPERTY_VALUE_MAX);
+    size_t n = bounded_length(value, TITAN_GUEST_PROPERTY_VALUE_MAX);
     if (n >= TITAN_GUEST_PROPERTY_VALUE_MAX) return 0;
     if (length) *length = n;
     return 1;
