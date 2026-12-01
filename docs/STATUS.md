@@ -1,6 +1,19 @@
 # Estado do projeto
 
-Atualizado em 2026-12-01. Builds 697 a 703 aprovadas na CI. Build 698 reexecutou a auditoria dos 14 ELF ARM32 oficiais contra a tabela real de 422 exports; após resolução peer, 902 ocorrências tiveram correspondência nominal e 600 ocorrências/346 nomes continuaram pendentes. Build 699 adicionou logging Android e APIs Bionic de propriedades (425 exports). Build 700 adicionou assets NDK baseados nos ZIPs dos APKs (436 exports). Build 701 adicionou ALooper com epoll/eventfd e tradução de FDs virtuais (444 exports). Build 702 adicionou fortify Bionic (452 exports). Build 703 adicionou Bionic FILE/stdio e símbolos de dados (489 exports). A ligação com JNI/ART real ainda falta; nenhuma aprovação comprova execução do jogo, e o launch continua bloqueado.
+Atualizado em 2026-12-01. Builds 697 a 704 aprovadas na CI. Build 698 reexecutou a auditoria dos 14 ELF ARM32 oficiais contra a tabela real de 422 exports; após resolução peer, 902 ocorrências tiveram correspondência nominal e 600 ocorrências/346 nomes continuaram pendentes. Build 699 adicionou logging Android e APIs Bionic de propriedades (425 exports). Build 700 adicionou assets NDK baseados nos ZIPs dos APKs (436 exports). Build 701 adicionou ALooper com epoll/eventfd e tradução de FDs virtuais (444 exports). Build 702 adicionou fortify Bionic (452 exports). Build 703 adicionou Bionic FILE/stdio e símbolos de dados (489 exports). Build 704 adicionou locale C/C.UTF-8, conversão UTF-8 e wide stdio, chegando a 537 exports únicos. A ligação com JNI/ART real ainda falta; nenhuma aprovação comprova execução do jogo, e o launch continua bloqueado.
+
+## Build 704 — Bionic locale, UTF-8 e wide stdio (CI aprovado)
+
+- Adicionadas 44 APIs de locale/multibyte e quatro exports wide FILE: fgetwc, fputwc, getwc e ungetwc. O __ctype_get_mb_cur_max existente foi conectado ao estado de locale do Titan, sem duplicação.
+- ABI ARM32 verificada: locale_t 4 bytes, mbstate_t 4 bytes e struct lconv 56 bytes. Suporte explícito a C, POSIX e C.UTF-8; nomes não suportados falham.
+- Implementadas conversões UTF-8 com estado Bionic, validação de sequências incompletas/inválidas, classificação wide e funções de parsing/conversão.
+- Host e ARMHF/QEMU passaram; teste do carregador nativo passou com 537 exports únicos. Screenshot, montagem e validação do ZIP passaram.
+- Auditoria das 14 bibliotecas: 2.022 import occurrences, 520 peer-resolved, 1.175 correspondências nominais de providers, 327 ocorrências/236 nomes ainda pendentes.
+- Maiores resíduos: libflutter.so 181, libg.so 40, libsupercell_clashroyale.so 38, libsentry.so 28 e libc++_shared.so 22. EGL/GLES e ANativeWindow/AndroidBitmap são os maiores bloqueios gráficos.
+- CI e validação do ZIP: [Build 704 — Actions](https://github.com/VUlkanDEVS-IO/NEXTOS-TITAN-LOADER/actions/runs/46771467443).
+- Artefato darklauncher-r36s-armhf ID 15552532116 (164.741 bytes); screenshots ID 15552467293. Retenção até 2027-03-01.
+- Relatórios: [Build 704 — Bionic locale e wide stdio](BUILD-704-BIONIC-LOCALE-WIDE.md) e [auditoria JSON](audits/build704-provider-coverage.json).
+- Próxima etapa: Build 705 — APIs Bionic de processo, tempo e sinais.
 
 ## Build 703 — Bionic FILE/stdio e símbolos de dados (CI aprovado)
 
@@ -13,7 +26,7 @@ Atualizado em 2026-12-01. Builds 697 a 703 aprovadas na CI. Build 698 reexecutou
 - Artefato darklauncher-r36s-armhf ID 15551691994 (154.079 bytes); screenshots ID 15551547313. Retenção até 2027-03-01.
 - Limites: stdio ainda é parcial e sem buffering; fscanf, wide-char streams, popen/pclose e locale completa continuam pendentes.
 - Relatório: [Build 703 — Bionic FILE/stdio](BUILD-703-BIONIC-STDIO.md).
-- Próxima etapa: Build 704 — locale e wide characters.
+- Próxima etapa: Build 705 — processo, tempo e sinais.
 
 ## Build 702 — Bionic fortify e checked libc (CI aprovado)
 
@@ -111,7 +124,7 @@ Atualizado em 2026-11-30. Build 695 foi aprovada na CI. A Build 696 ampliou prov
 - Artefato mais recente: `darklauncher-r36s-armhf.zip`, Actions artifact ID `15549277634` (expira em 2027-03-01).
 - Capturas da interface: `nextos-launcher-screenshots`, artifact ID `15550148227` (expira em 2027-03-01).
 - Conteúdo: launcher SDL2 ARMHF, probe Android-host, scripts de importação/diagnóstico, perfis, documentação, fontes experimentais do linker e provider Bionic de propriedades e provider NDK APK-backed de assets, ALooper epoll/eventfd e ponte de FDs virtuais.
-- Testado até a Build 703: self-tests da auditoria APK/runtime, parser e grafo ELF, linker ARM32, JNI/ART preflight, provider zlib guest-PCS, logging/propriedades Bionic, assets NDK via ZIP, sandbox filesystem/virtual-FD, pthread/TLS, ABI ARMHF host ↔ ARM32 softfp guest, compilação ARMHF, testes ARM32 sob QEMU, capturas, montagem e integridade do ZIP.
+- Testado até a Build 704: self-tests da auditoria APK/runtime, parser e grafo ELF, linker ARM32, JNI/ART preflight, provider zlib guest-PCS, logging/propriedades Bionic, assets NDK via ZIP, sandbox filesystem/virtual-FD, pthread/TLS, ABI ARMHF host ↔ ARM32 softfp guest, compilação ARMHF, testes ARM32 sob QEMU, capturas, montagem e integridade do ZIP.
 - Ainda não testado no R36S físico: boot pelo firmware, presença/versão de SDL2, controles reais, áudio, rede, EGL/GLES ou memória disponível.
 - Limite funcional: o launcher não executa o Clash Royale. O adaptador continua bloqueando o launch porque ART, Bionic e Android Framework não formam ainda um guest Android funcional.
 - O estado `PREPARADO` significa somente que o arquivo foi extraído/preparado no cartão SD; não significa instalação Android nem execução do jogo.
