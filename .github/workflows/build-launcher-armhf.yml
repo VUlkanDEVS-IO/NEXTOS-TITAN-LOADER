@@ -23,7 +23,7 @@ jobs:
           set -euo pipefail
           cat source/TitanRuntime/arm32-elf-linker-src.b64.part-* > /tmp/titan-elf32-linker-src.b64
           base64 --decode /tmp/titan-elf32-linker-src.b64 > /tmp/titan-elf32-linker-src.tar.gz
-          echo "c4c4c49d2955b613cbf7eca58af3cb0e8c194a2870e8e69df7e968e1e19b4195  /tmp/titan-elf32-linker-src.tar.gz" | sha256sum --check -
+          echo "0c9df39ca492246b493fabbd83fc9c52327428b41555d27e3c6e81eb9a03293d  /tmp/titan-elf32-linker-src.tar.gz" | sha256sum --check -
           mkdir -p /tmp/titan-elf32-linker
           tar -xzf /tmp/titan-elf32-linker-src.tar.gz -C /tmp/titan-elf32-linker
           test -s /tmp/titan-elf32-linker/titan_elf32_linker.c

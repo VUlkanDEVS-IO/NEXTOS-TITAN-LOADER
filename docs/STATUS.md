@@ -1,6 +1,17 @@
 # Estado do projeto
 
-Atualizado em 2026-12-01. A Build 693 do GitHub Actions foi concluída com sucesso no run [46544786625](https://github.com/VUlkanDEVS-IO/NEXTOS-TITAN-LOADER/actions/runs/46544786625), commit `ee011797367ee6328f885b7470fe0421b0b7cde4`. A correção da tabela de imports Android deixou os 353 exports únicos e válidos, e a compilação, testes host/ARMHF/QEMU e validação do pacote SD concluíram sem falhas.
+Atualizado em 2026-11-30. Build 694 permanece como a última build CI confirmada. A Build 695 adiciona a auditoria do XAPK oficial e suporte experimental a metadados de versão ELF ARM32; a validação automatizada ainda está pendente.
+
+## Build 695 — XAPK oficial e versionamento ELF (CI pendente)
+
+- Análise estática do XAPK oficial `clash-royale-160402017.xapk` no PC do usuário, sem instalar ou executar APKs/binários.
+- Split `config.armeabi_v7a.apk`: 14 ELF ARM32, 2.022 imports dinâmicos indefinidos e 182.038 relocations.
+- Os cinco tipos de relocation observados já são atendidos pelo subconjunto experimental do linker. Não foram detectados RELA, Android packed relocations, RELR, PT_TLS ou text relocations neste conjunto.
+- 1.257 ocorrências de imports são versionadas por `DT_VERSYM`/`DT_VERNEED`, com requisitos `LIBC`, `LIBC_N` e `LIBC_O`. O linker agora valida esses metadados e tenta resolver cada import condicionado ao SONAME, hash e versão; foram acrescentados fixtures positivos e negativos.
+- Restam 677 ocorrências (392 nomes únicos) sem correspondência estática conhecida nos exports peer ou nos 353 providers atuais, com forte presença de EGL/GLES, libc/Bionic e Android NDK.
+- Relatório: [Auditoria estática do XAPK ARM32](CLASH-ROYALE-ARM32-XAPK-AUDIT.md).
+- O bundle de fonte consumido pelo workflow foi atualizado; a nova compilação host e ARMHF/QEMU ainda aguarda CI.
+- Nada nesta etapa demonstra execução do Clash Royale. ART/framework Android, Binder, APIs NDK/gráficas, áudio/input e teste físico permanecem pendentes.
 
 ## Estado real do pacote
 

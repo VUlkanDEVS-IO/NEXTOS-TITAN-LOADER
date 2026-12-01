@@ -1,3 +1,14 @@
+## Build 695 — inventário oficial ARM32 e parsing de versões ELF (CI pendente)
+
+- Análise estática do XAPK oficial realizada diretamente no PC do usuário; nada foi instalado ou executado.
+- Split `config.armeabi_v7a.apk`: 14 ELF ARM32, 2.022 imports indefinidos e 182.038 relocations.
+- Todos os cinco tipos de relocation observados já são atendidos pelo subconjunto atual.
+- Treze módulos declaram `DT_VERSYM`/`DT_VERNEED`, com versões `LIBC`, `LIBC_N` e `LIBC_O`; o linker passa a validar e associar requisito de versão, SONAME e hash.
+- Foram adicionados fixtures positivos/negativos para resolução `LIBC`, bloqueio de versão incompatível e índice VERSYM sem requisito correspondente.
+- O bundle `arm32-elf-linker-src.b64.part-00..07` foi atualizado; o SHA-256 esperado pelo workflow mudou para `0c9df39ca492246b493fabbd83fc9c52327428b41555d27e3c6e81eb9a03293d`.
+- Restam 677 ocorrências de 392 nomes únicos sem resolução estática conhecida. A implementação de providers Android, EGL/GLES e runtime ART ainda está incompleta.
+- CI desta build ainda pendente; não declarar o jogo funcional.
+
 ## Build 693 — tabela de imports Android sem duplicatas e validação completa
 
 - Build 692 revelou um wrapper estático `guest_sched_yield` sem referências após a remoção do export repetido; a Build 693 removeu essa função órfã.

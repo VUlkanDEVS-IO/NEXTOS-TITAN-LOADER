@@ -1,5 +1,20 @@
 # NEXTOS TITAN — próxima build (etapas 1, 2 e 3)
 
+## Evidência oficial nova — auditoria ARM32 concluída
+
+- O XAPK `clash-royale-160402017.xapk` foi lido diretamente em Downloads no PC do usuário. O split `config.armeabi_v7a.apk` contém 14 ELF ARM32, 2.022 imports e 182.038 relocations.
+- Os cinco tipos de relocation encontrados já são implementados no subconjunto atual do linker. Não foram detectados RELA, Android packed relocations, RELR nem segmentos PT_TLS.
+- Treze módulos têm `DT_VERSYM`/`DT_VERNEED` e importam versões Bionic `LIBC`, `LIBC_N` ou `LIBC_O`. A Build 695 acrescenta parsing e resolução condicionada por versão; aguarda CI.
+- Restam 392 nomes únicos sem correspondência nos exports das bibliotecas do jogo e nos providers Titan atuais. A expansão deve ser guiada por biblioteca e pelo relatório `docs/CLASH-ROYALE-ARM32-XAPK-AUDIT.md`.
+
+## Prioridade após Build 695
+
+1. Fechar CI host e ARMHF/QEMU dos novos testes de versão ELF.
+2. Resolver os imports restantes por biblioteca: Bionic/libc, libm/libdl, Android NDK, EGL/GLES, zlib e auxiliares.
+3. Implementar fronteira guest ARM soft-float → host ARMHF hard-float por wrappers/PCS; não usar chamadas diretas incompatíveis.
+4. Somente depois conectar construtores e JNI_OnLoad ao bootstrap Bionic/ART real. O botão Launch deve permanecer bloqueado.
+
+
 ## Objetivo
 Preparar a análise dos APKs oficiais de Clash Royale e Brawl Stars, avaliar a viabilidade de um runtime Android no userspace ARMHF do R36S e ampliar o Titan JNI somente com evidência extraída dos pacotes oficiais.
 
