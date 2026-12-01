@@ -2,6 +2,7 @@
 #include "titan_guest_stdio.h"
 #include "titan_abi_bridge.h"
 #include "titan_guest_fs.h"
+#include "titan_guest_locale.h"
 
 #include <errno.h>
 #include <fcntl.h>
@@ -14,6 +15,7 @@
 #include <string.h>
 #include <sys/types.h>
 #include <unistd.h>
+#include <wchar.h>
 
 #define TITAN_FILE_SRD 0x0004
 #define TITAN_FILE_SWR 0x0008
@@ -31,6 +33,10 @@ typedef struct TitanBionicFile TitanBionicFile;
 typedef struct TitanBionicFileExt {
     pthread_mutex_t lock;
     int owned;
+    unsigned char mbstate[4];
+    unsigned char wide_pushback[4];
+    unsigned char wide_pushback_len;
+    unsigned char wide_pushback_pos;
 } TitanBionicFileExt;
 
 struct TitanBionicFile {
@@ -167,6 +173,16 @@ static ssize_t read_stream_unlocked(TitanBionicFile *stream, void *buffer, size_
         stream->ur = 0;
         stream->up = NULL;
     }
+    TitanBionicFileExt *extension = file_extension(stream);
+    while (copied < count && extension &&
+           extension->wide_pushback_pos < extension->wide_pushback_len) {
+        ((unsigned char *)buffer)[copied++] =
+            extension->wide_pushback[extension->wide_pushback_pos++];
+    }
+    if (extension && extension->wide_pushback_pos >= extension->wide_pushback_len) {
+        extension->wide_pushback_pos = 0;
+        extension->wide_pushback_len = 0;
+    }
     if (copied == count) return (ssize_t)copied;
     long n = titan_guest_fs_read_guest(stream->file, (unsigned char *)buffer + copied,
                                        count - copied);
@@ -187,6 +203,12 @@ static ssize_t write_stream_unlocked(TitanBionicFile *stream, const void *buffer
     }
     stream->ur = 0;
     stream->up = NULL;
+    TitanBionicFileExt *extension = file_extension(stream);
+    if (extension) {
+        extension->wide_pushback_len = 0;
+        extension->wide_pushback_pos = 0;
+        memset(extension->mbstate, 0, sizeof(extension->mbstate));
+    }
     long n = titan_guest_fs_write_guest(stream->file, buffer, count);
     if (n < 0 || (size_t)n != count) mark_stream_error(stream);
     return (ssize_t)n;
@@ -320,6 +342,12 @@ static int TITAN_GUEST_ABI guest_fseek(TitanBionicFile *stream, long offset, int
     }
     stream->ur = 0;
     stream->up = NULL;
+    TitanBionicFileExt *extension = file_extension(stream);
+    if (extension) {
+        extension->wide_pushback_len = 0;
+        extension->wide_pushback_pos = 0;
+        memset(extension->mbstate, 0, sizeof(extension->mbstate));
+    }
     stream->flags = (int16_t)(stream->flags & ~TITAN_FILE_EOF);
     stream->offset = (int32_t)position;
     stream->p = stream->nbuf;
@@ -334,6 +362,9 @@ static long TITAN_GUEST_ABI guest_ftell(TitanBionicFile *stream) {
     stream_lock(stream);
     long long position = titan_guest_fs_lseek_guest(stream->file, 0, SEEK_CUR);
     if (stream->ur > 0) --position;
+    TitanBionicFileExt *extension = file_extension(stream);
+    if (extension && extension->wide_pushback_len > extension->wide_pushback_pos)
+        position -= (long long)(extension->wide_pushback_len - extension->wide_pushback_pos);
     stream_unlock(stream);
     if (position < 0 || position > LONG_MAX) { errno = EOVERFLOW; return -1L; }
     return (long)position;
@@ -394,7 +425,9 @@ static int TITAN_GUEST_ABI guest_getc(TitanBionicFile *stream) {
 static int TITAN_GUEST_ABI guest_ungetc(int character, TitanBionicFile *stream) {
     if (character == EOF || !stream_valid(stream)) return EOF;
     stream_lock(stream);
-    if (stream->ur > 0) {
+    TitanBionicFileExt *extension = file_extension(stream);
+    if (stream->ur > 0 || (extension &&
+        extension->wide_pushback_pos < extension->wide_pushback_len)) {
         stream_unlock(stream);
         return EOF;
     }
@@ -406,6 +439,83 @@ static int TITAN_GUEST_ABI guest_ungetc(int character, TitanBionicFile *stream) 
     stream->flags = (int16_t)(stream->flags & ~TITAN_FILE_EOF);
     stream_unlock(stream);
     return (unsigned char)character;
+}
+
+static wint_t TITAN_GUEST_ABI guest_fgetwc(TitanBionicFile *stream) {
+    if (!stream_valid(stream)) { errno = EBADF; return WEOF; }
+    TitanBionicFileExt *extension = file_extension(stream);
+    if (!extension) return WEOF;
+    stream_lock(stream);
+    wchar_t value = 0;
+    for (size_t i = 0; i < 4u; ++i) {
+        unsigned char byte = 0;
+        ssize_t n = read_stream_unlocked(stream, &byte, 1u);
+        if (n != 1) {
+            memset(extension->mbstate, 0, sizeof(extension->mbstate));
+            if (i != 0) { errno = EILSEQ; mark_stream_error(stream); }
+            stream_unlock(stream);
+            return WEOF;
+        }
+        size_t converted = titan_guest_locale_mbrtowc(&value, (const char *)&byte,
+                                                       1u, extension->mbstate);
+        if (converted == (size_t)-2) continue;
+        if (converted == (size_t)-1) {
+            memset(extension->mbstate, 0, sizeof(extension->mbstate));
+            mark_stream_error(stream);
+            stream_unlock(stream);
+            return WEOF;
+        }
+        memset(extension->mbstate, 0, sizeof(extension->mbstate));
+        stream_unlock(stream);
+        return (wint_t)value;
+    }
+    memset(extension->mbstate, 0, sizeof(extension->mbstate));
+    mark_stream_error(stream);
+    stream_unlock(stream);
+    errno = EILSEQ;
+    return WEOF;
+}
+static wint_t TITAN_GUEST_ABI guest_getwc(TitanBionicFile *stream) {
+    return guest_fgetwc(stream);
+}
+static wint_t TITAN_GUEST_ABI guest_fputwc(wchar_t value, TitanBionicFile *stream) {
+    if (!stream_valid(stream)) { errno = EBADF; return WEOF; }
+    TitanBionicFileExt *extension = file_extension(stream);
+    if (!extension) return WEOF;
+    char bytes[4];
+    stream_lock(stream);
+    size_t count = titan_guest_locale_wcrtomb(bytes, value, extension->mbstate);
+    if (count == (size_t)-1 || count > sizeof(bytes)) {
+        mark_stream_error(stream);
+        stream_unlock(stream);
+        return WEOF;
+    }
+    ssize_t written = write_stream_unlocked(stream, bytes, count);
+    stream_unlock(stream);
+    return written == (ssize_t)count ? (wint_t)value : WEOF;
+}
+static wint_t TITAN_GUEST_ABI guest_ungetwc(wint_t value, TitanBionicFile *stream) {
+    if (value == WEOF || !stream_valid(stream) ||
+        !(stream->flags & (TITAN_FILE_SRD | TITAN_FILE_SRW))) return WEOF;
+    TitanBionicFileExt *extension = file_extension(stream);
+    if (!extension) return WEOF;
+    char bytes[4];
+    unsigned char state[4] = {0};
+    size_t count = titan_guest_locale_wcrtomb(bytes, (wchar_t)value, state);
+    if (count == (size_t)-1 || count > sizeof(extension->wide_pushback)) return WEOF;
+    stream_lock(stream);
+    if (stream->ur > 0 ||
+        extension->wide_pushback_pos < extension->wide_pushback_len) {
+        stream_unlock(stream);
+        return WEOF;
+    }
+    memcpy(extension->wide_pushback, bytes, count);
+    extension->wide_pushback_len = (unsigned char)count;
+    extension->wide_pushback_pos = 0;
+    memset(extension->mbstate, 0, sizeof(extension->mbstate));
+    stream->flags = (int16_t)(stream->flags & ~TITAN_FILE_EOF);
+    stream_unlock(stream);
+    return value;
 }
 
 static int TITAN_GUEST_ABI guest_feof(TitanBionicFile *stream) {
@@ -546,11 +656,11 @@ static size_t TITAN_GUEST_ABI guest_fwrite_chk(const void *buffer, size_t size,
 size_t titan_guest_stdio_append_symbols(DynLibFunction *symbols,
                                         size_t capacity,
                                         size_t current_count) {
-    static const size_t required = 37u;
+    static const size_t required = 41u;
     if (!symbols || current_count > capacity || capacity - current_count < required)
         return 0;
     (void)pthread_once(&g_stdio_once, initialize_standard_streams);
-    DynLibFunction entries[37] = {
+    DynLibFunction entries[41] = {
         {(char *)"__sF", (uintptr_t)&g_standard_files[0]},
         {(char *)"stdin", (uintptr_t)&g_stdin_pointer},
         {(char *)"stdout", (uintptr_t)&g_stdout_pointer},
@@ -587,7 +697,11 @@ size_t titan_guest_stdio_append_symbols(DynLibFunction *symbols,
         {(char *)"vsscanf", (uintptr_t)&guest_vsscanf},
         {(char *)"__fgets_chk", (uintptr_t)&guest_fgets_chk},
         {(char *)"__fwrite_chk", (uintptr_t)&guest_fwrite_chk},
-        {(char *)"setbuf", (uintptr_t)&guest_setbuf}
+        {(char *)"setbuf", (uintptr_t)&guest_setbuf},
+        {(char *)"fgetwc", (uintptr_t)&guest_fgetwc},
+        {(char *)"fputwc", (uintptr_t)&guest_fputwc},
+        {(char *)"getwc", (uintptr_t)&guest_getwc},
+        {(char *)"ungetwc", (uintptr_t)&guest_ungetwc}
     };
     memcpy(symbols + current_count, entries, sizeof(entries));
     return required;
