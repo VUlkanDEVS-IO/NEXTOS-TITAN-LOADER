@@ -1,3 +1,10 @@
+## Build 696 — prioridade após a expansão inicial
+
+- CI aprovou 392 exports únicos na tabela e os novos wrappers; dos 392 nomes pendentes do cruzamento anterior, 39 foram selecionados e cobrem 70 ocorrências.
+- Restam 353 nomes únicos (607 ocorrências) no cruzamento estático anterior. Regerar a lista após a próxima implementação, preservando os limites de versionamento ELF.
+- Próximos grupos: Bionic locale/time/process apenas quando layouts e semântica forem verificáveis; Android properties e logging; NDK assets/looper; zlib/OpenSSL/Zstandard; EGL/GLES e superfície real.
+- Não encaminhar `FILE*`, structs Android ou objetos JNI ao host por simples compatibilidade de nomes. Manter Launch bloqueado até o bootstrap ART/Bionic e os serviços reais funcionarem.
+
 ## Build 696 — prioridade de implementação
 
 - A lista real remanescente após a seleção da Build 696 tem 353 nomes/607 ocorrências. Os 39 nomes preparados atendem 70 ocorrências da auditoria; só serão considerados cobertura confirmada depois da CI.

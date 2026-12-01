@@ -1,3 +1,14 @@
+## Build 696 — expansão conservadora dos providers ARM32 (CI aprovado)
+
+- Adicionados 39 exports selecionados diretamente dos 392 nomes sem correspondência estática após a Build 695; os novos nomes correspondem a 70 ocorrências de imports no split oficial.
+- Inclui strings/memória, `gettid` por `syscall(SYS_gettid)`, `qsort/bsearch` com trampoline AAPCS thread-local e callbacks, 24 wrappers libm, quatro helpers ARM EABI `__aeabi_mem*` e o símbolo de dado `__stack_chk_guard`.
+- `__stack_chk_guard` é inicializado por `getrandom(GRND_NONBLOCK)`, com fallback caso não haja entropia disponível.
+- A tabela agora valida exatamente 392 exports e tem capacidade 448. Foram ampliados testes para presença de `strdup`, `qsort`, `bsearch`, `acosf`, canary e operações de memória.
+- Primeira tentativa de CI falhou por duas causas identificadas e corrigidas: teste antigo ainda exigia 353/384 entries; toolchain ARMHF não declara `gettid()` como libc function, então wrapper passou a usar `SYS_gettid`.
+- CI final run 46552434125: rebuild, self-tests do inventário APK/ELF, linker ARM32, Android host, JNI, providers, compilação ARMHF, screenshots, montagem e validação do ZIP para SD concluíram com sucesso.
+- Artefatos: `darklauncher-r36s-armhf` ID `15441259665` (97.215 bytes) e `nextos-launcher-screenshots` ID `15441487482` (19.113 bytes), expiração em 2027-03-01.
+- A auditoria nominal remanescente cai para 353 nomes (607 ocorrências); isso não equivale a execução do Clash Royale. stdio/FILE, NDK asset/looper, EGL/GLES, Binder/Framework e ART continuam pendentes.
+
 ## Build 696 — expansão conservadora dos providers ARM32 (CI pendente)
 
 - Adicionados 39 exports selecionados diretamente dos 392 nomes ainda sem correspondência estática após a Build 695; esses nomes representam 70 ocorrências de imports no split oficial.

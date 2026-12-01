@@ -4,7 +4,7 @@
 
 `titan_platform_imports.c` exposes a guest AAPCS symbol table. Each exported function has an explicit `TITAN_GUEST_ABI` entrypoint and calls the normal ARMHF host libc/libm internally.
 
-Build 696 source adds 39 guest-PCS entries over the previously validated 353-entry table; the new compile/provider tests are pending CI. Expected total after the tests pass: 392 uniquely named exported entries.
+Build 696 is CI-approved: 39 new guest-PCS entries were added over the previously validated 353-entry table, for 392 uniquely named exported entries.
 
 - libc memory/string: existing memory and common string operations plus `strdup`, `strndup`, `memmem`, `strcasestr`, `strsep` and `strtok_r`
 - allocation: `malloc`, `calloc`, `realloc`, `free`, `posix_memalign`

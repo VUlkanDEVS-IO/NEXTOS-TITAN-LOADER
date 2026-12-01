@@ -1,15 +1,17 @@
 # Estado do projeto
 
-Atualizado em 2026-11-30. Build 695 foi aprovada na CI. A Build 696 amplia providers libc/libm orientados pela auditoria oficial do XAPK e está aguardando CI.
+Atualizado em 2026-11-30. Build 695 foi aprovada na CI. A Build 696 ampliou providers libc/libm orientados pela auditoria oficial do XAPK e foi aprovada na CI.
 
-## Build 696 — providers libc/libm guiados pelo APK (CI pendente)
+## Build 696 — providers libc/libm guiados pelo APK (CI aprovado)
 
 - Expansão de 39 nomes de provider que aparecem no inventário real; esses nomes representam 70 ocorrências dos imports antes sem resolução estática.
 - Inclui `strdup/strndup`, `memmem`, `strcasestr`, `strsep`, `strtok_r`, `gettid`, `qsort/bsearch`, 24 funções libm, quatro helpers `__aeabi_mem*` e o dado `__stack_chk_guard`.
 - `qsort/bsearch` usam trampoline de callback AAPCS por thread; o canary usa `getrandom(GRND_NONBLOCK)` e fallback.
 - Capacidade da tabela de 384 para 448; total esperado 392 exports entre base/filesystem/pthread.
-- Testes do provider foram ampliados para validar os wrappers principais. Build 696 ainda precisa passar host e ARMHF/QEMU.
+- Testes host e ARMHF/QEMU passaram, incluindo tabela com 392 exports, helpers ARM EABI, busca/ordenação, matemática e canary.
 - O cruzamento nominal remanescente fica em 353 nomes/607 ocorrências. Não são expostos wrappers falsos para stdio/FILE, EGL/GLES ou serviços Android.
+- Run CI aprovado: [Build 696 — Actions](https://github.com/VUlkanDEVS-IO/NEXTOS-TITAN-LOADER/actions/runs/46552434125). Commit de código `11a60f99ca06c8aa698c6d61d0ccfc1638ca0aa4`.
+- Artefato `darklauncher-r36s-armhf`, ID `15441259665` (97.215 bytes); screenshots `nextos-launcher-screenshots`, ID `15441487482` (19.113 bytes). Retenção até 2027-03-01.
 
 ## Build 695 — XAPK oficial e versionamento ELF (CI aprovado)
 
