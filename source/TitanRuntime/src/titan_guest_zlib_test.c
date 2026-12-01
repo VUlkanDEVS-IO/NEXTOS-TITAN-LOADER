@@ -144,6 +144,7 @@ int main(void) {
 
 #if UINTPTR_MAX == UINT32_MAX
     if (sizeof(z_stream) != 56u) return 19;
+    if (strcmp(version(), "1.2.11") != 0) return 20;
 #endif
     puts("Titan zlib guest-PCS API, stream ABI, callbacks and compression tests: PASS");
     return 0;
