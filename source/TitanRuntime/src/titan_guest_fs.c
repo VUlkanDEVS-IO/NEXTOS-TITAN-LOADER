@@ -36,6 +36,12 @@
 #include <sys/uio.h>
 #include <unistd.h>
 
+static ssize_t TITAN_GUEST_ABI guest_read(int fd, void *buffer, size_t count);
+static ssize_t TITAN_GUEST_ABI guest_write(int fd, const void *buffer, size_t count);
+static int TITAN_GUEST_ABI guest_close(int fd);
+static off_t TITAN_GUEST_ABI guest_lseek(int fd, off_t offset, int whence);
+
+
 #ifndef O_CLOEXEC
 #define O_CLOEXEC 0
 #endif
