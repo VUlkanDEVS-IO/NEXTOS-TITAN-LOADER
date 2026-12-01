@@ -82,7 +82,7 @@ int main(void) {
     int host_pipe_read = titan_guest_fs_duplicate_host_fd(guest_pipe_read);
     if (host_pipe_read < 0 || read(host_pipe_read, &byte, 1) != 1 || byte != 'x') return 11;
     close(host_pipe_read);
-    if (remove_fd(looper, pipe_fds[0]) != 1 ||
+    if (remove_fd(looper, guest_pipe_read) != 1 ||
         remove_fd(looper, pipe_fds[0]) != 0) return 12;
     close(pipe_fds[1]);
 
@@ -100,7 +100,7 @@ int main(void) {
         callback_fd != guest_callback_read ||
         !(callback_events & TITAN_ALOOPER_EVENT_INPUT) ||
         callback_data != &callback_marker) return 16;
-    if (remove_fd(looper, callback_pipe[0]) != 1) return 17;
+    if (remove_fd(looper, guest_callback_read) != 1) return 17;
     close(callback_pipe[1]);
 
     if (poll_once(5, &out_fd, &out_events, &out_data) != TITAN_ALOOPER_POLL_TIMEOUT) return 18;
@@ -111,6 +111,7 @@ int main(void) {
     if (pthread_create(&worker, NULL, wake_worker, &wake_context) != 0) return 19;
     pthread_join(worker, NULL);
     if (poll_once(1000, &out_fd, &out_events, &out_data) != TITAN_ALOOPER_POLL_WAKE) return 20;
+    titan_guest_fs_shutdown();
     release(looper);
     if (for_thread() != NULL) return 21;
 
