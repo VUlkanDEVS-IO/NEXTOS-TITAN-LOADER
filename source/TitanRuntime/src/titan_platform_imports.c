@@ -139,7 +139,7 @@ static pid_t TITAN_GUEST_ABI guest_gettid(void) {
 typedef int (TITAN_GUEST_ABI *TitanGuestCompareFn)(const void *, const void *);
 static _Thread_local TitanGuestCompareFn g_guest_compare_callback;
 static size_t TITAN_GUEST_ABI guest___ctype_get_mb_cur_max(void) {
-    return MB_CUR_MAX;
+    return titan_guest_locale_mb_cur_max();
 }
 static int titan_host_compare_trampoline(const void *a, const void *b) {
     TitanGuestCompareFn callback = g_guest_compare_callback;
