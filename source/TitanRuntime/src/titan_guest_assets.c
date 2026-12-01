@@ -38,6 +38,7 @@ typedef struct TitanAssetMetadata {
     uint64_t data_offset;
     uint64_t compressed_size;
     uint64_t uncompressed_size;
+    uint32_t expected_crc;
     uint16_t method;
 } TitanAssetMetadata;
 
@@ -219,6 +220,7 @@ static int zip_find_asset(TitanZipArchive *archive, const char *entry_name,
         name[name_length] = '\0';
         int matches = read_name == 0 && name_length == strlen(entry_name) &&
                       memcmp(name, entry_name, name_length) == 0;
+        if (read_name != 0) { free(name); return -1; }
         free(name);
         if (matches) {
             if ((flags & 1u) != 0 || (method != 0u && method != 8u)) return -1;
@@ -232,6 +234,7 @@ static int zip_find_asset(TitanZipArchive *archive, const char *entry_name,
                                     local_name_length + local_extra_length;
             metadata->compressed_size = compressed_size;
             metadata->uncompressed_size = uncompressed_size;
+            metadata->expected_crc = read_u32(header + 16u);
             metadata->method = method;
             return 0;
         }
@@ -407,6 +410,13 @@ static int asset_load_buffer(TitanGuestAsset *asset) {
         if (asset->inflater_initialized) inflateEnd(&asset->inflater);
         asset->inflater_initialized = 0;
     }
+    uLong actual_crc = crc32(0L, Z_NULL, 0);
+    if (size) actual_crc = crc32(actual_crc, buffer, (uInt)size);
+    if ((uint32_t)actual_crc != asset->metadata.expected_crc) {
+        free(buffer);
+        errno = EBADMSG;
+        return -1;
+    }
     asset->buffer = buffer;
     asset->position = old_position;
     return 0;
@@ -415,8 +425,8 @@ static int asset_load_buffer(TitanGuestAsset *asset) {
 static void *TITAN_GUEST_ABI guest_asset_manager_open(void *manager,
                                                        const char *filename,
                                                        int mode) {
-    (void)mode;
-    if (manager != &g_asset_manager || !safe_asset_name(filename)) return NULL;
+    if (manager != &g_asset_manager || mode < 0 || mode > 3 ||
+        !safe_asset_name(filename)) return NULL;
     size_t length = strlen(filename);
     if (length > TITAN_ZIP_NAME_MAX - 8u) return NULL;
     char *entry = (char *)malloc(length + 8u);
