@@ -18,7 +18,7 @@
 
 typedef uint32_t GuestSigset;
 typedef union { void (TITAN_GUEST_ABI *handler)(int); void (TITAN_GUEST_ABI *sigaction)(int,siginfo_t*,void*); } GuestSigHandler;
-typedef struct { GuestSigHandler handler_union; GuestSigset sa_mask; int32_t sa_flags; void (TITAN_GUEST_ABI *sa_restorer)(void); } GuestSigaction;
+typedef struct { GuestSigHandler handler_union; GuestSigset mask; int32_t flags; void (TITAN_GUEST_ABI *restorer)(void); } GuestSigaction;
 typedef struct { void *ss_sp; int32_t ss_flags; uint32_t ss_size; } GuestStack;
 typedef struct { int32_t tv_sec,tv_usec; } GuestTimeval;
 
