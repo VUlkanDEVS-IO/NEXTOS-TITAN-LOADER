@@ -66,7 +66,6 @@ int main(void) {
     GuestFreelocale freelocale_guest = FN("freelocale", GuestFreelocale);
     GuestUselocale uselocale_guest = FN("uselocale", GuestUselocale);
     GuestLocaleconv localeconv_guest = FN("localeconv", GuestLocaleconv);
-    GuestSizeFn mb_cur_max_guest = FN("__ctype_get_mb_cur_max", GuestSizeFn);
     GuestMbrtowc mbrtowc_guest = FN("mbrtowc", GuestMbrtowc);
     GuestMbrlen mbrlen_guest = FN("mbrlen", GuestMbrlen);
     GuestWcrtomb wcrtomb_guest = FN("wcrtomb", GuestWcrtomb);
@@ -108,11 +107,11 @@ int main(void) {
     GuestWcstoull wcstoull_guest = FN("wcstoull", GuestWcstoull);
 #undef FN
 
-    if (!setlocale_guest(LC_CTYPE, "C.UTF-8") || mb_cur_max_guest() != 4u) return 2;
+    if (!setlocale_guest(LC_CTYPE, "C.UTF-8") || titan_guest_locale_mb_cur_max() != 4u) return 2;
     TestGuestLocale *locale = newlocale_guest(TEST_BIONIC_LC_ALL_MASK, "C.UTF-8", NULL);
     if (!locale || locale->mb_cur_max != 4u) return 3;
     TestGuestLocale *old = uselocale_guest(locale);
-    if (old != (TestGuestLocale *)(intptr_t)-1 || mb_cur_max_guest() != 4u) return 4;
+    if (old != (TestGuestLocale *)(intptr_t)-1 || titan_guest_locale_mb_cur_max() != 4u) return 4;
     if (uselocale_guest(old) != locale) return 5;
 
     TestMbState state = {{0,0,0,0}};
@@ -199,7 +198,7 @@ int main(void) {
         strcmp(date, "2024") != 0) return 20;
 
     freelocale_guest(locale);
-    if (!setlocale_guest(LC_CTYPE, "C") || mb_cur_max_guest() != 1u) return 21;
+    if (!setlocale_guest(LC_CTYPE, "C") || titan_guest_locale_mb_cur_max() != 1u) return 21;
     errno = 0;
     if (mbrtowc_guest(&wc, "\xc2\xa3", 2u, &state) != (size_t)-1 ||
         errno != EILSEQ) return 22;
