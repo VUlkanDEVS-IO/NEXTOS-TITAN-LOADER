@@ -30,12 +30,18 @@ static void TITAN_GUEST_ABI test_callback(int fd, int events, void *data) {
     callback_events = events;
     callback_data = data;
 }
+typedef struct WakeContext {
+    TitanGuestLooper *looper;
+    GuestLooperWake wake;
+    GuestLooperRelease release;
+} WakeContext;
+
 static void *wake_worker(void *opaque) {
-    TitanGuestLooper *looper = (TitanGuestLooper *)opaque;
+    WakeContext *context = (WakeContext *)opaque;
     usleep(10000);
-    /* Resolve the exported entrypoint directly through the platform API in
-     * the main test and pass it as a callback in a small wrapper below. */
-    return looper;
+    context->wake(context->looper);
+    context->release(context->looper);
+    return NULL;
 }
 
 int main(void) {
@@ -93,12 +99,10 @@ int main(void) {
 
     acquire(looper);
     pthread_t worker;
-    if (pthread_create(&worker, NULL, wake_worker, looper) != 0) return 19;
-    /* Wake from the worker thread using the same guest-PCS entrypoint. */
+    WakeContext wake_context = {looper, wake, release};
+    if (pthread_create(&worker, NULL, wake_worker, &wake_context) != 0) return 19;
     pthread_join(worker, NULL);
-    wake(looper);
     if (poll_once(1000, &out_fd, &out_events, &out_data) != TITAN_ALOOPER_POLL_WAKE) return 20;
-    release(looper);
     release(looper);
     if (for_thread() != NULL) return 21;
 
