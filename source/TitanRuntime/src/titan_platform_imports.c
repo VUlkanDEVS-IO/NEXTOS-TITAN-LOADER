@@ -12,6 +12,8 @@
 #include "titan_guest_stdio.h"
 #include "titan_guest_locale.h"
 #include "titan_guest_process.h"
+#include "titan_guest_environment.h"
+#include "titan_guest_signals.h"
 
 #include <errno.h>
 #include <dlfcn.h>
@@ -487,7 +489,7 @@ static DynLibFunction k_base_symbols[] = {
     { (char *)"__errno", (uintptr_t)&guest_android_errno }
 };
 
-#define TITAN_PLATFORM_MAX_SYMBOLS 576
+#define TITAN_PLATFORM_MAX_SYMBOLS 640
 static DynLibFunction k_all_symbols[TITAN_PLATFORM_MAX_SYMBOLS];
 static size_t g_all_symbol_count;
 static int g_symbol_table_failed;
@@ -588,8 +590,24 @@ DynLibFunction *titan_platform_base_symbols(size_t *count) {
                                                     g_symbol_table_failed = 1;
                                                 } else {
                                                     g_all_symbol_count += process_added;
-                                                    if (!platform_symbols_are_unique(k_all_symbols, g_all_symbol_count))
+                                                    size_t environment_added = titan_guest_environment_append_symbols(
+                                                        k_all_symbols, TITAN_PLATFORM_MAX_SYMBOLS, g_all_symbol_count);
+                                                    if (environment_added != 6u ||
+                                                        environment_added > TITAN_PLATFORM_MAX_SYMBOLS - g_all_symbol_count) {
                                                         g_symbol_table_failed = 1;
+                                                    } else {
+                                                        g_all_symbol_count += environment_added;
+                                                        size_t signals_added = titan_guest_signals_append_symbols(
+                                                            k_all_symbols, TITAN_PLATFORM_MAX_SYMBOLS, g_all_symbol_count);
+                                                        if (signals_added != 30u ||
+                                                            signals_added > TITAN_PLATFORM_MAX_SYMBOLS - g_all_symbol_count) {
+                                                            g_symbol_table_failed = 1;
+                                                        } else {
+                                                            g_all_symbol_count += signals_added;
+                                                            if (!platform_symbols_are_unique(k_all_symbols, g_all_symbol_count))
+                                                                g_symbol_table_failed = 1;
+                                                        }
+                                                    }
                                                 }
                                             }
                                         }
