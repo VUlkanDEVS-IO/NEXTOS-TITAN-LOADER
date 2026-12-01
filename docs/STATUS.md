@@ -1,6 +1,6 @@
 # Estado do projeto
 
-Atualizado em 2026-11-30. A Build 684 do GitHub Actions foi concluída com sucesso. O pacote SD-card passou pela compilação ARMHF, suíte de testes, geração das quatro capturas, montagem do ZIP, validação do instalador em fixture descartável e verificação da integridade/estrutura do ZIP final.
+Atualizado em 2026-12-01. A Build 690 do GitHub Actions foi concluída com sucesso. O caminho novo do linker passou pelos testes host e ARMHF/QEMU, a regressão JNI/native-loader passou e o pacote SD-card foi montado e validado.
 
 ## Estado real do pacote
 
@@ -11,6 +11,13 @@ Atualizado em 2026-11-30. A Build 684 do GitHub Actions foi concluída com suces
 - Limite funcional: o launcher não executa o Clash Royale. O adaptador de runtime continua bloqueando o launch porque ART, Bionic e Android Framework não estão implementados como um guest Android funcional.
 - O estado exibido pela interface é PREPARADO: significa somente que o arquivo foi extraído/preparado no cartão SD; não significa instalação Android.
 
+## Build 690 — validação do linker ARM32 em host e ARMHF/QEMU
+
+- Build 687 entregou o núcleo experimental; Build 688 corrigiu a transferência das fontes; Build 689 corrigiu a ligação do auditor legacy; Build 690 corrigiu a ligação do namespace novo na regressão do loader.
+- Aprovação verificada em Actions run 46542108864: teste host do linker (mapa ELF, símbolos, TLS e EXIDX), self-tests da auditoria, Android host probe, suíte JNI/native-loader, compilação ARMHF e execução do teste do linker em QEMU.
+- O pacote de desenvolvimento contém `titan_elf32_linker.c`, `titan_elf32_linker.h` e `titan_elf32_linker_test.c`; ZIP validado e capturas publicadas.
+- Isso comprova as fixtures controladas, não o conjunto binário oficial do Clash Royale nem o R36S físico.
+
 ## Build 687 — linker ARM32 experimental integrado
 
 - Criado o núcleo ELF32 ARM separado: mapeamento PT_LOAD/BSS, staging RW com proteção final W^X, dynamic tags, SysV/GNU hash, dynsym, resolução guest/provedores explícitos e aplicação transacional de relocations REL selecionadas.
@@ -19,6 +26,14 @@ Atualizado em 2026-11-30. A Build 684 do GitHub Actions foi concluída com suces
 - Self-test host e build/teste ARMHF-QEMU adicionados ao Actions. A aprovação da CI será registrada após a execução.
 - Limites: sem RELA/RELR, Android packed relocations, symbol versions, IFUNC/COPY/TLSDESC, branch relocations de instrução, unwinder completo ou TCB real do Bionic. Imports fortes ainda exigem provedores guest-PCS.
 - Inventário das relocation types reais e execução no R36S continuam pendentes; os 14 .so binários originais ainda não foram fornecidos ao ambiente.
+
+## Próximos bloqueios do linker
+
+- Obter/extrair o split oficial `config.armeabi_v7a.apk` e executar `inventory-arm32-elf.py` sobre as 14 bibliotecas reais; confirmar por hash e relatório a matriz de relocations e dynamic tags por módulo.
+- Implementar os tipos de relocation ainda presentes no inventário real, incluindo eventuais formatos compactados, versões de símbolos e relocations de instruções ARM/Thumb, com fixtures positivas/negativas.
+- Ligar TLS ao TCB/thread pointer Android real e implementar unwind efetivo sobre EXIDX.
+- Construir os provedores guest-PCS completos exigidos pelos imports fortes e só então testar a rota opt-in nos módulos reais, sem executar JNI_OnLoad/constructors prematuramente.
+- Ainda faltam ART/Framework/Binder, EGL/GLES, áudio, input/touch e validação física; nenhum APK oficial é executado por esta build.
 
 ## Linker ARM32 — primeira ferramenta
 

@@ -25,7 +25,7 @@ Launcher nativo experimental para o R36S (RK3326), com perfis separados para os 
 - Adaptador de runtime que bloqueia a inicialização com uma mensagem clara.
 - Perfis iniciais de controles, ainda sem injeção de toque.
 - Script de diagnóstico read-only para o R36S.
-- ZIP de SD-card validado na Build 686: launcher ARMHF, probe, scripts, perfis, documentação e ferramenta de inventário ELF ARM32. Build 687 adiciona o núcleo experimental do linker como fonte de desenvolvimento.
+- ZIP de SD-card validado na Build 686: launcher ARMHF, probe, scripts, perfis, documentação e ferramenta de inventário ELF ARM32. Build 690 valida em host e ARMHF/QEMU um núcleo experimental de linker ELF32 ARM e o inclui como fonte de desenvolvimento.
 
 ## Inventário para o linker ARM32
 

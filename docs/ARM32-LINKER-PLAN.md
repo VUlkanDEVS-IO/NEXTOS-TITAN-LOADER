@@ -6,9 +6,9 @@ Implementar um linker/carregador dinâmico ARM32 próprio para os módulos ELF c
 
 O escopo é o linker de bibliotecas nativas. Ele não substitui ART, Bionic, Binder, Android Framework, EGL/GLES, áudio ou os serviços Android. A conclusão do linker é um requisito importante do runtime, mas não torna um APK Android executável por si só.
 
-## Entrega incremental — linker ARM32 integrado (Build 687)
+## Entrega incremental — linker ARM32 integrado (Build 690)
 
-A implementação experimental está em `source/TitanRuntime/src/titan_elf32_linker.c` e `source/TitanRuntime/include/titan_elf32_linker.h`. A API opt-in `titan_native_loader_init_clash_royale_elf32()` integra o namespace novo ao TitanNativeLoader. O caminho antigo baseado em `so_util` continua preservado e não é substituído automaticamente.
+A implementação experimental está em `source/TitanRuntime/src/titan_elf32_linker.c` e `source/TitanRuntime/include/titan_elf32_linker.h`. A API opt-in `titan_native_loader_init_clash_royale_elf32()` integra o namespace novo ao TitanNativeLoader. O caminho antigo baseado em `so_util` continua preservado e não é substituído automaticamente. A Build 690 passou nos self-tests host e ARMHF/QEMU e na regressão do loader legado.
 
 **O que este núcleo implementa:**
 - Mapeamento ELF32 LE EM_ARM ET_DYN por segmentos PT_LOAD, alinhamento, BSS anônimo zerado, validação dos limites e staging RW sem RWX. Após o link, mprotect define permissões finais por página e páginas W+X são rejeitadas.
@@ -19,7 +19,7 @@ A implementação experimental está em `source/TitanRuntime/src/titan_elf32_lin
 - PT_ARM_EXIDX é validado, associado ao módulo e consultável por PC.
 - O loader oferece uma API opt-in que monta os 14 roots conhecidos do Clash Royale através do grafo DT_NEEDED, publica find/dladdr/exidx e não executa constructors nem JNI_OnLoad.
 
-**Limites que continuam abertos:**
+**Limites que continuam abertos (mesmo após os testes da Build 690):**
 - A matriz real de relocation types das 14 bibliotecas ainda depende dos arquivos .so originais do split oficial. A auditoria estática no repositório não contém os binários completos.
 - RELA/RELR, Android packed relocations, symbol version resolution, IFUNC/IRELATIVE, COPY, TLSDESC, R_ARM_CALL/THM_CALL e outros branch relocations de instrução são rejeitados. Não há unwinder completo: PT_ARM_EXIDX é disponibilizado ao runtime, mas não realiza unwinding sozinho.
 - O TLS implementado fornece blocos e DTPMOD/DTPOFF; não conecta ainda o thread pointer/TCB real do Bionic. TPOFF requer offset estático fornecido pelo chamador.
