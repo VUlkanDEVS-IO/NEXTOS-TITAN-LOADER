@@ -34,7 +34,7 @@ static void TITAN_GUEST_ABI test_destructor(void *value) {
 
 int main(void) {
     size_t n=0; DynLibFunction *t=titan_platform_base_symbols(&n);
-    if (!t || n != 392u || n > 448u) return 21;
+    if (!t || n != 422u || n > 448u) return 21;
     for (size_t i = 0; i < n; ++i) {
         if (!t[i].symbol || !t[i].symbol[0] || t[i].func == 0) return 22;
         for (size_t j = 0; j < i; ++j) {
@@ -48,7 +48,7 @@ int main(void) {
     GuestClockGettime cgt=NULL; GuestGettimeofday gtv=NULL; GuestGetuid guid=NULL;
     GuestSchedYield sy=NULL;
     uint32_t *stack_guard = NULL;
-    unsigned has_strdup=0, has_qsort=0, has_bsearch=0, has_acosf=0;
+    unsigned has_strdup=0, has_qsort=0, has_bsearch=0, has_acosf=0, has_zlib=0;
     for(size_t i=0;i<n;i++){
         if(!strcmp(t[i].symbol,"memcpy")) cp=(GuestMemcpy)t[i].func;
         if(!strcmp(t[i].symbol,"strlen")) sl=(GuestStrlen)t[i].func;
@@ -69,10 +69,11 @@ int main(void) {
         if(!strcmp(t[i].symbol,"qsort")) has_qsort=1;
         if(!strcmp(t[i].symbol,"bsearch")) has_bsearch=1;
         if(!strcmp(t[i].symbol,"acosf")) has_acosf=1;
+        if(!strcmp(t[i].symbol,"deflateInit2_") || !strcmp(t[i].symbol,"crc32")) has_zlib++;
         if(!strcmp(t[i].symbol,"__stack_chk_guard")) stack_guard=(uint32_t *)t[i].func;
     }
     if(!cp||!sl||!pw||!sf||!lw||!ams||!ca||!cf||!mchk||!cchk||!lchk||!cgt||!gtv||!guid||!sy) return 1;
-    if(!has_strdup||!has_qsort||!has_bsearch||!has_acosf||!stack_guard||
+    if(!has_strdup||!has_qsort||!has_bsearch||!has_acosf||has_zlib!=2||!stack_guard||
        *stack_guard==0||(*stack_guard&0xffu)!=0) return 26;
     {
         struct timespec ts;
@@ -123,6 +124,6 @@ int main(void) {
             return 24;
         if (combined != NULL || combined_count != 0) return 25;
     }
-    puts("Titan platform guest-PCS libc/libm/log provider test (392 entries): PASS");
+    puts("Titan platform guest-PCS libc/libm/log provider test (422 entries): PASS");
     return 0;
 }
