@@ -1,6 +1,17 @@
 # Estado do projeto
 
-Atualizado em 2026-12-01. Builds 697 a 701 aprovadas na CI. Build 698 reexecutou a auditoria dos 14 ELF ARM32 oficiais contra a tabela real de 422 exports; após resolução peer, 902 ocorrências tiveram correspondência nominal e 600 ocorrências/346 nomes continuaram pendentes. Build 699 adicionou logging Android e APIs Bionic de propriedades (425 exports). Build 700 adicionou assets NDK baseados nos ZIPs dos APKs (436 exports). Build 701 adicionou ALooper com epoll/eventfd e tradução de FDs virtuais (444 exports). A ligação com JNI/ART real ainda falta; nenhuma aprovação comprova execução do jogo, e o launch continua bloqueado.
+Atualizado em 2026-12-01. Builds 697 a 701 aprovadas na CI. Build 698 reexecutou a auditoria dos 14 ELF ARM32 oficiais contra a tabela real de 422 exports; após resolução peer, 902 ocorrências tiveram correspondência nominal e 600 ocorrências/346 nomes continuaram pendentes. Build 699 adicionou logging Android e APIs Bionic de propriedades (425 exports). Build 700 adicionou assets NDK baseados nos ZIPs dos APKs (436 exports). Build 701 adicionou ALooper com epoll/eventfd e tradução de FDs virtuais (444 exports). Build 702 passou nos testes host e ARMHF/QEMU, adicionando fortify Bionic (452 exports); a montagem final do pacote ainda está em andamento. A ligação com JNI/ART real ainda falta; nenhuma aprovação comprova execução do jogo, e o launch continua bloqueado.
+
+## Build 702 — Bionic fortify e checked libc (testes de código aprovados)
+
+- Adicionados oito exports: __vsnprintf_chk, __vsprintf_chk, __strncpy_chk2, __strchr_chk, __strrchr_chk, __read_chk, __write_chk e __openat_2.
+- Verificações de limites abortam em caso de violação; read/write/openat usam a camada sandbox de FDs virtuais.
+- Filesystem recebeu APIs host para openat relativo a AT_FDCWD ou guest dirfd, read/write/seek/close; travessia .. e symlink é rejeitada.
+- Testes host e ARMHF/QEMU passaram; teste host confirma SIGABRT para violação de fortify. Tabela: 452 exports, capacidade 512.
+- Auditoria atualizada: 952 correspondências nominais após resolução peer; 550 ocorrências/316 nomes pendentes nas 14 bibliotecas.
+- CI: [Build 702 — Actions](https://github.com/VUlkanDEVS-IO/NEXTOS-TITAN-LOADER/actions/runs/46767458682). A etapa de screenshot e pacote ainda está pendente.
+- Relatório: [Build 702 — Bionic fortify](BUILD-702-BIONIC-FORTIFY.md).
+- Próxima etapa: Build 703 — Bionic FILE/stdio com layout ARM32 real; não encaminhar FILE* do Android para GLIBC.
 
 ## Build 701 — Android ALooper e virtual FDs (CI aprovado)
 
@@ -87,7 +98,7 @@ Atualizado em 2026-11-30. Build 695 foi aprovada na CI. A Build 696 ampliou prov
 - Artefato mais recente: `darklauncher-r36s-armhf.zip`, Actions artifact ID `15549277634` (expira em 2027-03-01).
 - Capturas da interface: `nextos-launcher-screenshots`, artifact ID `15550148227` (expira em 2027-03-01).
 - Conteúdo: launcher SDL2 ARMHF, probe Android-host, scripts de importação/diagnóstico, perfis, documentação, fontes experimentais do linker e provider Bionic de propriedades e provider NDK APK-backed de assets, ALooper epoll/eventfd e ponte de FDs virtuais.
-- Testado até a Build 701: self-tests da auditoria APK/runtime, parser e grafo ELF, linker ARM32, JNI/ART preflight, provider zlib guest-PCS, logging/propriedades Bionic, assets NDK via ZIP, sandbox filesystem/virtual-FD, pthread/TLS, ABI ARMHF host ↔ ARM32 softfp guest, compilação ARMHF, testes ARM32 sob QEMU, capturas, montagem e integridade do ZIP.
+- Testado até a Build 702: self-tests da auditoria APK/runtime, parser e grafo ELF, linker ARM32, JNI/ART preflight, provider zlib guest-PCS, logging/propriedades Bionic, assets NDK via ZIP, sandbox filesystem/virtual-FD, pthread/TLS, ABI ARMHF host ↔ ARM32 softfp guest, compilação ARMHF, testes ARM32 sob QEMU, capturas, montagem e integridade do ZIP.
 - Ainda não testado no R36S físico: boot pelo firmware, presença/versão de SDL2, controles reais, áudio, rede, EGL/GLES ou memória disponível.
 - Limite funcional: o launcher não executa o Clash Royale. O adaptador continua bloqueando o launch porque ART, Bionic e Android Framework não formam ainda um guest Android funcional.
 - O estado `PREPARADO` significa somente que o arquivo foi extraído/preparado no cartão SD; não significa instalação Android nem execução do jogo.
