@@ -145,6 +145,7 @@ def parse_elf32(data, name="<memory>"):
         "dynsym_count": sym_count,
         "undefined_symbol_count": len(undefined),
         "undefined_symbols": sorted(set(undefined)),
+        "undefined_symbol_occurrences": sorted(undefined),
         "defined_symbol_count": len(set(defined)),
         "defined_symbols": sorted(set(defined)),
         "jni_exports": sorted(set(jni)),
