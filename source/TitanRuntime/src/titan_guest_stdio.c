@@ -203,6 +203,7 @@ static ssize_t write_stream_unlocked(TitanBionicFile *stream, const void *buffer
     }
     stream->ur = 0;
     stream->up = NULL;
+    TitanBionicFileExt *extension = file_extension(stream);
     if (extension) {
         extension->wide_pushback_len = 0;
         extension->wide_pushback_pos = 0;
@@ -346,7 +347,6 @@ static int TITAN_GUEST_ABI guest_fseek(TitanBionicFile *stream, long offset, int
     }
     stream->ur = 0;
     stream->up = NULL;
-    TitanBionicFileExt *extension = file_extension(stream);
     if (extension) {
         extension->wide_pushback_len = 0;
         extension->wide_pushback_pos = 0;
