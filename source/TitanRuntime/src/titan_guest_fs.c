@@ -401,6 +401,15 @@ static int duplicate_guest_fd(int guest_fd) {
     return copy;
 }
 
+int titan_guest_fs_adopt_host_fd(int host_fd) {
+    if (host_fd < 0) { errno = EBADF; return -1; }
+    return allocate_guest_fd(host_fd);
+}
+
+int titan_guest_fs_duplicate_host_fd(int guest_fd) {
+    return duplicate_guest_fd(guest_fd);
+}
+
 static int TITAN_GUEST_ABI guest_inotify_init1(int flags) {
     int host_fd;
     if (flags & ~(IN_CLOEXEC | IN_NONBLOCK)) { errno = EINVAL; return -1; }
