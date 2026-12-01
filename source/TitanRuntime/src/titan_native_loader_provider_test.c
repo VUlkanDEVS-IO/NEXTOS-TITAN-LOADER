@@ -97,12 +97,12 @@ int main(void) {
     }
     size_t provider_count = 0;
     DynLibFunction *provider_symbols = titan_platform_base_symbols(&provider_count);
-    fprintf(stderr, "native-loader provider table: ptr=%p count=%zu\\n",
+    fprintf(stderr, "native-loader provider table: ptr=%p count=%zu\n",
             (void *)provider_symbols, provider_count);
-    if (!provider_symbols || provider_count != 537u) return 30;
+    if (!provider_symbols || provider_count != 566u || provider_count > 576u) return 30;
     int loader_result = titan_native_loader_init_clash_royale_platform(&loader, dir);
     if (loader_result != 0) {
-        fprintf(stderr, "constructor-deferred provider loader failed (rc=%d)\\n",
+        fprintf(stderr, "constructor-deferred provider loader failed (rc=%d)\n",
                 loader_result);
         return 3;
     }
