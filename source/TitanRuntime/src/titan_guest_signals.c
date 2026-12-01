@@ -36,7 +36,7 @@ typedef struct TitanBionicSigaction {
     TitanBionicSigHandler handler_union;
     TitanBionicSigset mask;
     int32_t flags;
-    void (TITAN_GUEST_ABI *sa_restorer)(void);
+    void (TITAN_GUEST_ABI *restorer)(void);
 } TitanBionicSigaction;
 typedef struct TitanBionicStack {
     void *ss_sp;
