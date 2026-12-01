@@ -64,14 +64,32 @@ The following buckets are heuristic classifications of the 600 per-library unmat
 
 The largest remaining consumers are `libflutter.so` (249), `libc++_shared.so` (87), `libsupercell_clashroyale.so` (84), `libg.so` (79), and `libsentry.so` (42).
 
+## Build 701 coverage refresh
+
+The provider table was expanded after this baseline with Android logging/properties, APK-backed NDK assets and ALooper. Re-running the name-only comparator against the same 14-library audit now gives:
+
+| Metric | Build 701 result |
+|---|---:|
+| Provider exports | 444 |
+| Peer-library resolved occurrences | 520 |
+| Provider name matches after peer resolution | 931 |
+| Still unmatched occurrences | 571 |
+| Still unmatched unique names | 324 |
+
+No unresolved names beginning with \`_Z\`, \`__cxa\`, \`__gxx\` or \`__cxx\` remain in this comparison; those imports are supplied by peer libraries in the APK split. This is not proof that every C++ path is correct at runtime, but it means a speculative C++ ABI stub provider is not the next priority.
+
+Build 702's eight fortified-libc exports are being tested separately. The next major unresolved groups are Bionic \`FILE\`/stdio and locale/wide-character APIs, followed by EGL/GLES and Android window/bitmap integration.
+
 ## Next implementation order
 
 1. **Build 699 — Android logging and system properties:** implement the actually imported Android log/property entry points with correct data structures and behavior.
 2. **Build 700 — NDK assets:** implement APK ZIP-backed asset reads, seeks, buffers and file descriptors; keep Java AssetManager binding explicit.
 3. **Build 701 — ALooper:** implement per-thread epoll/eventfd, wake, callback and descriptor lifecycle with guest-PCS callback tests.
-4. **Build 702 — C++ ABI and libc++:** resolve the real remaining C++ ABI surface; do not forward Bionic objects to host GLIBC.
-5. **Build 703 — external native dependencies:** address the exact FMOD, Sentry, Zstandard and other imports based on their official exports/versions.
-5. Continue with Bionic/loader integration, ART/framework, graphics, audio, input and physical-device execution as documented in the project roadmap.
+4. **Build 702 — Bionic fortify/formatting:** implement exact imported `__*_chk` wrappers and route checked read/write/openat through the sandbox virtual-FD layer.
+5. **Build 703 — Bionic FILE/stdio ABI:** implement the real ARM32 Bionic FILE layout and a sandbox-backed stream subset; never forward guest FILE pointers to host GLIBC.
+6. **Build 704 — locale and wide characters:** implement only the imported locale/multibyte APIs with matching state and ABI.
+7. **Build 705 — external native dependencies:** address exact FMOD, Sentry, Zstandard and other imports based on official exports and versions.
+8. Continue with Bionic/loader integration, ART/framework, graphics, audio, input and physical-device execution as documented in the project roadmap.
 
 ## Build 698 safety boundary
 
