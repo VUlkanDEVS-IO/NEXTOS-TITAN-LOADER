@@ -43,7 +43,7 @@ jobs:
       - name: ARM32 ELF linker map, symbols, TLS and loader self-test
         run: |
           set -euo pipefail
-          cc -std=c11 -Wall -Wextra -Werror -O2 -pthread -Isource/TitanRuntime/include source/TitanRuntime/src/titan_elf32_linker.c source/TitanRuntime/src/titan_elf_dependencies.c source/TitanRuntime/src/titan_elf_dependency_graph.c source/TitanRuntime/src/titan_native_loader.c source/TitanRuntime/src/titan_elf32_linker_test.c -lm -o /tmp/titan-elf32-linker-host-test
+          cc -std=c11 -Wall -Wextra -Werror -O2 -pthread -Isource/TitanRuntime/include source/TitanRuntime/src/titan_elf32_linker.c source/TitanRuntime/src/titan_elf_dependencies.c source/TitanRuntime/src/titan_elf_dependency_graph.c source/TitanRuntime/src/titan_native_loader.c source/TitanRuntime/src/titan_elf_relocations.c source/TitanRuntime/src/titan_elf32_linker_test.c -lm -o /tmp/titan-elf32-linker-host-test
           /tmp/titan-elf32-linker-host-test
       - name: Android host primitives probe self-test
         run: |
@@ -119,7 +119,7 @@ jobs:
             qemu-arm -L /usr/arm-linux-gnueabihf /tmp/titan_elf_dependency_graph_armhf_test
             arm-linux-gnueabihf-gcc $CFLAGS -Isource/TitanRuntime/include source/TitanRuntime/src/titan_elf_relocations.c source/TitanRuntime/src/titan_elf_relocations_test.c -o /tmp/titan_elf_relocations_armhf_test
             qemu-arm -L /usr/arm-linux-gnueabihf /tmp/titan_elf_relocations_armhf_test
-            arm-linux-gnueabihf-gcc $CFLAGS -pthread -Isource/TitanRuntime/include source/TitanRuntime/src/titan_elf32_linker.c source/TitanRuntime/src/titan_elf_dependencies.c source/TitanRuntime/src/titan_elf_dependency_graph.c source/TitanRuntime/src/titan_native_loader.c source/TitanRuntime/src/titan_elf32_linker_test.c -lm -o /tmp/titan_elf32_linker_armhf_test
+            arm-linux-gnueabihf-gcc $CFLAGS -pthread -Isource/TitanRuntime/include source/TitanRuntime/src/titan_elf32_linker.c source/TitanRuntime/src/titan_elf_dependencies.c source/TitanRuntime/src/titan_elf_dependency_graph.c source/TitanRuntime/src/titan_native_loader.c source/TitanRuntime/src/titan_elf_relocations.c source/TitanRuntime/src/titan_elf32_linker_test.c -lm -o /tmp/titan_elf32_linker_armhf_test
             qemu-arm -L /usr/arm-linux-gnueabihf /tmp/titan_elf32_linker_armhf_test
             arm-linux-gnueabihf-gcc $CFLAGS -Isource/TitanRuntime/include -c source/TitanRuntime/src/titan_platform_imports.c -o /tmp/titan_platform_imports.o
             arm-linux-gnueabihf-gcc $CFLAGS -Isource/TitanRuntime/include -c source/TitanRuntime/src/titan_guest_fs.c -o /tmp/titan_guest_fs.o
