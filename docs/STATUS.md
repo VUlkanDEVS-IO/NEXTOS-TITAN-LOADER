@@ -1,5 +1,24 @@
 # Estado do projeto
 
+Atualizado em 2026-12-01. Builds 697 a 705 aprovadas na CI. Build 705 adicionou 29 providers Bionic de processo/tempo, elevando a tabela para 566 exports únicos. A auditoria estática dos 14 ELF ARM32 oficiais agora mostra 276 ocorrências/207 nomes ainda sem correspondência nominal após resolução peer. Build 706 está em implementação com APIs de sinais, controle de processo e ambiente guest; a CI ainda precisa aprovar essa etapa. JNI/ART real, Binder/Framework, EGL/GLES e execução do APK continuam pendentes. Nenhuma build aprovada comprova execução do Clash Royale, e Launch permanece bloqueado.
+
+## Build 705 — Bionic process/time (CI aprovado)
+
+- 29 exports: logging/diagnóstico, `getauxval`, random seguro, `cacheflush`, `__cmsg_nxthdr`, time APIs, `getrusage`, scheduler e conversões de strings.
+- ABI ARM32 verificada com asserts para `time_t`, `struct tm`, `struct rusage`, `msghdr` e `cmsghdr`.
+- Host e ARMHF/QEMU passaram; a tabela passou com 566 exports únicos. O ZIP foi montado e validado.
+- Auditoria dos 14 ELF: 2.022 imports, 520 resolvidos entre bibliotecas peer, 1.226 correspondências nominais de providers, 276 ocorrências/207 nomes ainda pendentes.
+- CI: [Build 705 — Actions](https://github.com/VUlkanDEVS-IO/NEXTOS-TITAN-LOADER/actions/runs/46772830128). Artefato darklauncher-r36s-armhf ID 15553218614.
+- Relatório: [Build 705 — process/time](BUILD-705-BIONIC-PROCESS-TIME.md) e [auditoria JSON](audits/build705-provider-coverage.json).
+- A comparação é nominal; não substitui validação ABI/semântica de cada provider. Nenhum ELF foi executado como aplicação e não houve teste físico do R36S.
+
+## Build 706 — sinais, controle de processo e ambiente guest (em implementação)
+
+- Escopo em teste: 30 exports de sinais/controle de processo e 6 exports de ambiente guest.
+- ABI Bionic ARM32: `sigset_t` de 32 bits, conversão para o conjunto de sinais do kernel, `sigaction` com trampolins de retorno, `sigaltstack`, masks, RT signals, fork/wait e callbacks at-fork.
+- Execução de processos host por `execv`/`execvp`, jump buffers Bionic e `ptrace` continuam fora do provider até existir implementação guest correta.
+- A aprovação depende dos testes host e ARMHF/QEMU e da validação da tabela de 602 exports.
+
 Atualizado em 2026-12-01. Builds 697 a 704 aprovadas na CI. Build 698 reexecutou a auditoria dos 14 ELF ARM32 oficiais contra a tabela real de 422 exports; após resolução peer, 902 ocorrências tiveram correspondência nominal e 600 ocorrências/346 nomes continuaram pendentes. Build 699 adicionou logging Android e APIs Bionic de propriedades (425 exports). Build 700 adicionou assets NDK baseados nos ZIPs dos APKs (436 exports). Build 701 adicionou ALooper com epoll/eventfd e tradução de FDs virtuais (444 exports). Build 702 adicionou fortify Bionic (452 exports). Build 703 adicionou Bionic FILE/stdio e símbolos de dados (489 exports). Build 704 adicionou locale C/C.UTF-8, conversão UTF-8 e wide stdio, chegando a 537 exports únicos. A ligação com JNI/ART real ainda falta; nenhuma aprovação comprova execução do jogo, e o launch continua bloqueado.
 
 ## Build 704 — Bionic locale, UTF-8 e wide stdio (CI aprovado)
@@ -13,7 +32,7 @@ Atualizado em 2026-12-01. Builds 697 a 704 aprovadas na CI. Build 698 reexecutou
 - CI e validação do ZIP: [Build 704 — Actions](https://github.com/VUlkanDEVS-IO/NEXTOS-TITAN-LOADER/actions/runs/46771467443).
 - Artefato darklauncher-r36s-armhf ID 15552532116 (164.741 bytes); screenshots ID 15552467293. Retenção até 2027-03-01.
 - Relatórios: [Build 704 — Bionic locale e wide stdio](BUILD-704-BIONIC-LOCALE-WIDE.md) e [auditoria JSON](audits/build704-provider-coverage.json).
-- Próxima etapa: Build 705 — APIs Bionic de processo, tempo e sinais.
+- Build 705 concluída; a próxima etapa é Build 706 — ABI de sinais, controle de processo e ambiente guest.
 
 ## Build 703 — Bionic FILE/stdio e símbolos de dados (CI aprovado)
 
