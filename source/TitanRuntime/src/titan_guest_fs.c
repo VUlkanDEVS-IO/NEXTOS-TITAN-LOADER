@@ -40,6 +40,7 @@ static ssize_t TITAN_GUEST_ABI guest_read(int fd, void *buffer, size_t count);
 static ssize_t TITAN_GUEST_ABI guest_write(int fd, const void *buffer, size_t count);
 static int TITAN_GUEST_ABI guest_close(int fd);
 static off_t TITAN_GUEST_ABI guest_lseek(int fd, off_t offset, int whence);
+static int guest_openat_impl(int guest_dirfd, const char *path, int flags, mode_t mode);
 
 
 #ifndef O_CLOEXEC
