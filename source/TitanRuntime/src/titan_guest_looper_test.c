@@ -1,6 +1,7 @@
 #define _GNU_SOURCE
 #include "titan_guest_looper.h"
 #include "titan_abi_bridge.h"
+#include "titan_guest_fs.h"
 
 #include <fcntl.h>
 #include <pthread.h>
@@ -45,6 +46,7 @@ static void *wake_worker(void *opaque) {
 }
 
 int main(void) {
+    if (titan_guest_fs_init("/tmp") != 0) return 1;
     DynLibFunction table[8] = {{0}};
     if (titan_guest_looper_append_symbols(table, 8u, 0u) != 8u) return 1;
     GuestLooperPrepare prepare = (GuestLooperPrepare)table[4].func;
@@ -64,36 +66,42 @@ int main(void) {
 
     int pipe_fds[2];
     if (pipe2(pipe_fds, O_CLOEXEC | O_NONBLOCK) != 0) return 5;
+    int guest_pipe_read = titan_guest_fs_adopt_host_fd(pipe_fds[0]);
+    if (guest_pipe_read < 0) return 6;
     int marker = 77;
-    if (add_fd(looper, pipe_fds[0], 42, TITAN_ALOOPER_EVENT_INPUT, NULL, &marker) != 1) return 6;
-    if (add_fd(looper, -1, 42, TITAN_ALOOPER_EVENT_INPUT, NULL, NULL) != 0) return 7;
-    if (add_fd(looper, pipe_fds[0], -1, TITAN_ALOOPER_EVENT_INPUT, NULL, NULL) != 0) return 8;
+    if (add_fd(looper, guest_pipe_read, 42, TITAN_ALOOPER_EVENT_INPUT, NULL, &marker) != 1) return 7;
+    if (add_fd(looper, -1, 42, TITAN_ALOOPER_EVENT_INPUT, NULL, NULL) != 0) return 8;
+    if (add_fd(looper, guest_pipe_read, -1, TITAN_ALOOPER_EVENT_INPUT, NULL, NULL) != 0) return 9;
     if (write(pipe_fds[1], "x", 1) != 1) return 9;
     int out_fd = -1, out_events = 0;
     void *out_data = NULL;
     int result = poll_once(1000, &out_fd, &out_events, &out_data);
-    if (result != 42 || out_fd != pipe_fds[0] ||
+    if (result != 42 || out_fd != guest_pipe_read ||
         !(out_events & TITAN_ALOOPER_EVENT_INPUT) || out_data != &marker) return 10;
     char byte = 0;
-    if (read(pipe_fds[0], &byte, 1) != 1 || byte != 'x') return 11;
+    int host_pipe_read = titan_guest_fs_duplicate_host_fd(guest_pipe_read);
+    if (host_pipe_read < 0 || read(host_pipe_read, &byte, 1) != 1 || byte != 'x') return 11;
+    close(host_pipe_read);
     if (remove_fd(looper, pipe_fds[0]) != 1 ||
         remove_fd(looper, pipe_fds[0]) != 0) return 12;
-    close(pipe_fds[0]); close(pipe_fds[1]);
+    close(pipe_fds[1]);
 
     int callback_pipe[2];
     if (pipe2(callback_pipe, O_CLOEXEC | O_NONBLOCK) != 0) return 13;
+    int guest_callback_read = titan_guest_fs_adopt_host_fd(callback_pipe[0]);
+    if (guest_callback_read < 0) return 13;
     int callback_marker = 99;
-    if (add_fd(looper, callback_pipe[0], TITAN_ALOOPER_POLL_CALLBACK,
+    if (add_fd(looper, guest_callback_read, TITAN_ALOOPER_POLL_CALLBACK,
                TITAN_ALOOPER_EVENT_INPUT, test_callback, &callback_marker) != 1) return 14;
     if (write(callback_pipe[1], "c", 1) != 1) return 15;
     callback_calls = 0;
     result = poll_once(1000, &out_fd, &out_events, &out_data);
     if (result != TITAN_ALOOPER_POLL_CALLBACK || callback_calls != 1 ||
-        callback_fd != callback_pipe[0] ||
+        callback_fd != guest_callback_read ||
         !(callback_events & TITAN_ALOOPER_EVENT_INPUT) ||
         callback_data != &callback_marker) return 16;
     if (remove_fd(looper, callback_pipe[0]) != 1) return 17;
-    close(callback_pipe[0]); close(callback_pipe[1]);
+    close(callback_pipe[1]);
 
     if (poll_once(5, &out_fd, &out_events, &out_data) != TITAN_ALOOPER_POLL_TIMEOUT) return 18;
 
