@@ -1,15 +1,28 @@
 # Estado do projeto
 
-Atualizado em 2026-12-01. Builds 697 a 701 aprovadas na CI. Build 698 reexecutou a auditoria dos 14 ELF ARM32 oficiais contra a tabela real de 422 exports; após resolução peer, 902 ocorrências tiveram correspondência nominal e 600 ocorrências/346 nomes continuaram pendentes. Build 699 adicionou logging Android e APIs Bionic de propriedades (425 exports). Build 700 adicionou assets NDK baseados nos ZIPs dos APKs (436 exports). Build 701 adicionou ALooper com epoll/eventfd e tradução de FDs virtuais (444 exports). Build 702 passou nos testes host e ARMHF/QEMU, adicionando fortify Bionic (452 exports); a montagem final do pacote ainda está em andamento. A ligação com JNI/ART real ainda falta; nenhuma aprovação comprova execução do jogo, e o launch continua bloqueado.
+Atualizado em 2026-12-01. Builds 697 a 703 aprovadas na CI. Build 698 reexecutou a auditoria dos 14 ELF ARM32 oficiais contra a tabela real de 422 exports; após resolução peer, 902 ocorrências tiveram correspondência nominal e 600 ocorrências/346 nomes continuaram pendentes. Build 699 adicionou logging Android e APIs Bionic de propriedades (425 exports). Build 700 adicionou assets NDK baseados nos ZIPs dos APKs (436 exports). Build 701 adicionou ALooper com epoll/eventfd e tradução de FDs virtuais (444 exports). Build 702 adicionou fortify Bionic (452 exports). Build 703 adicionou Bionic FILE/stdio e símbolos de dados (489 exports). A ligação com JNI/ART real ainda falta; nenhuma aprovação comprova execução do jogo, e o launch continua bloqueado.
 
-## Build 702 — Bionic fortify e checked libc (testes de código aprovados)
+## Build 703 — Bionic FILE/stdio e símbolos de dados (CI aprovado)
+
+- Adicionadas 37 entradas: __sF, stdin/stdout/stderr, fopen/fdopen/fclose, fread/fwrite, seek/tell, fgets/fputs/fputc/getc/fgetc/ungetc, feof/ferror/fileno, fprintf/vfprintf/printf/puts/putchar, snprintf/vsnprintf/asprintf/vasprintf/sscanf/vsscanf, __fgets_chk/__fwrite_chk e setbuf.
+- Implementado FILE Bionic ARM32 separado do GLIBC. O layout de 84 bytes e offsets principais são verificados por static asserts na compilação ARMHF.
+- Streams usam a camada sandbox de FDs virtuais; nenhuma FILE* Bionic é encaminhada a funções GLIBC.
+- Testes host e ARMHF/QEMU passaram para dados __sF/stdin/stdout/stderr, fopen/fdopen/fclose, leitura/escrita, seek/tell, pushback, formatação, scanning e fortify de streams.
+- Tabela: 489 exports. Auditoria: 1.085 correspondências nominais após resolução peer; 417 ocorrências/282 nomes ainda pendentes.
+- CI e validação do ZIP: [Build 703 — Actions](https://github.com/VUlkanDEVS-IO/NEXTOS-TITAN-LOADER/actions/runs/46768924040).
+- Artefato darklauncher-r36s-armhf ID 15551691994 (154.079 bytes); screenshots ID 15551547313. Retenção até 2027-03-01.
+- Limites: stdio ainda é parcial e sem buffering; fscanf, wide-char streams, popen/pclose e locale completa continuam pendentes.
+- Relatório: [Build 703 — Bionic FILE/stdio](BUILD-703-BIONIC-STDIO.md).
+- Próxima etapa: Build 704 — locale e wide characters.
+
+## Build 702 — Bionic fortify e checked libc (CI aprovado)
 
 - Adicionados oito exports: __vsnprintf_chk, __vsprintf_chk, __strncpy_chk2, __strchr_chk, __strrchr_chk, __read_chk, __write_chk e __openat_2.
 - Verificações de limites abortam em caso de violação; read/write/openat usam a camada sandbox de FDs virtuais.
 - Filesystem recebeu APIs host para openat relativo a AT_FDCWD ou guest dirfd, read/write/seek/close; travessia .. e symlink é rejeitada.
 - Testes host e ARMHF/QEMU passaram; teste host confirma SIGABRT para violação de fortify. Tabela: 452 exports, capacidade 512.
 - Auditoria atualizada: 952 correspondências nominais após resolução peer; 550 ocorrências/316 nomes pendentes nas 14 bibliotecas.
-- CI: [Build 702 — Actions](https://github.com/VUlkanDEVS-IO/NEXTOS-TITAN-LOADER/actions/runs/46767458682). A etapa de screenshot e pacote ainda está pendente.
+- CI e validação do ZIP: [Build 702 — Actions](https://github.com/VUlkanDEVS-IO/NEXTOS-TITAN-LOADER/actions/runs/46767924841).
 - Relatório: [Build 702 — Bionic fortify](BUILD-702-BIONIC-FORTIFY.md).
 - Próxima etapa: Build 703 — Bionic FILE/stdio com layout ARM32 real; não encaminhar FILE* do Android para GLIBC.
 
@@ -98,7 +111,7 @@ Atualizado em 2026-11-30. Build 695 foi aprovada na CI. A Build 696 ampliou prov
 - Artefato mais recente: `darklauncher-r36s-armhf.zip`, Actions artifact ID `15549277634` (expira em 2027-03-01).
 - Capturas da interface: `nextos-launcher-screenshots`, artifact ID `15550148227` (expira em 2027-03-01).
 - Conteúdo: launcher SDL2 ARMHF, probe Android-host, scripts de importação/diagnóstico, perfis, documentação, fontes experimentais do linker e provider Bionic de propriedades e provider NDK APK-backed de assets, ALooper epoll/eventfd e ponte de FDs virtuais.
-- Testado até a Build 702: self-tests da auditoria APK/runtime, parser e grafo ELF, linker ARM32, JNI/ART preflight, provider zlib guest-PCS, logging/propriedades Bionic, assets NDK via ZIP, sandbox filesystem/virtual-FD, pthread/TLS, ABI ARMHF host ↔ ARM32 softfp guest, compilação ARMHF, testes ARM32 sob QEMU, capturas, montagem e integridade do ZIP.
+- Testado até a Build 703: self-tests da auditoria APK/runtime, parser e grafo ELF, linker ARM32, JNI/ART preflight, provider zlib guest-PCS, logging/propriedades Bionic, assets NDK via ZIP, sandbox filesystem/virtual-FD, pthread/TLS, ABI ARMHF host ↔ ARM32 softfp guest, compilação ARMHF, testes ARM32 sob QEMU, capturas, montagem e integridade do ZIP.
 - Ainda não testado no R36S físico: boot pelo firmware, presença/versão de SDL2, controles reais, áudio, rede, EGL/GLES ou memória disponível.
 - Limite funcional: o launcher não executa o Clash Royale. O adaptador continua bloqueando o launch porque ART, Bionic e Android Framework não formam ainda um guest Android funcional.
 - O estado `PREPARADO` significa somente que o arquivo foi extraído/preparado no cartão SD; não significa instalação Android nem execução do jogo.
