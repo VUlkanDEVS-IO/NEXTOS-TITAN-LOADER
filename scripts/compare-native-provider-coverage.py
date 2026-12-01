@@ -146,7 +146,7 @@ def main():
         rendered = json.dumps(report, indent=2, ensure_ascii=False)
         if args.output:
             with open(args.output, "w", encoding="utf-8") as stream:
-                stream.write(rendered + "\\n")
+                stream.write(rendered + "\n")
         print(rendered)
         return 0
     except (OSError, ValueError, json.JSONDecodeError) as exc:
