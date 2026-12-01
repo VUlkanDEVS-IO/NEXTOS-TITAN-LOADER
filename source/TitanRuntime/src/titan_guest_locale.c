@@ -25,9 +25,11 @@ typedef struct TitanBionicMbState {
 #if UINTPTR_MAX == UINT32_MAX
 _Static_assert(sizeof(TitanGuestLocale) == 4, "Bionic ARM32 locale_t object is one size_t");
 _Static_assert(sizeof(TitanBionicMbState) == 4, "Bionic ARM32 mbstate_t is four bytes");
+_Static_assert(sizeof(struct lconv) == 56, "Bionic ARM32 lconv layout size");
+_Static_assert(offsetof(struct lconv, int_p_cs_precedes) == 48, "Bionic lconv international fields offset");
 #endif
 
-#define TITAN_BIONIC_LC_ALL_MASK 0x3f
+#define TITAN_BIONIC_LC_ALL_MASK 0x1fbf
 #define TITAN_BIONIC_MB_ERR_ILLEGAL ((size_t)-1)
 #define TITAN_BIONIC_MB_ERR_INCOMPLETE ((size_t)-2)
 #define TITAN_BIONIC_MB_LEN_MAX 4u
@@ -174,7 +176,7 @@ size_t titan_guest_locale_mb_cur_max(void) {
 }
 
 static char *TITAN_GUEST_ABI guest_setlocale(int category, const char *name) {
-    if (category < LC_CTYPE || category > LC_MESSAGES && category != LC_ALL) {
+    if (category < LC_CTYPE || category > LC_IDENTIFICATION && category != LC_ALL) {
         errno = EINVAL;
         return NULL;
     }
@@ -242,7 +244,13 @@ static struct lconv g_c_localeconv = {
     .n_cs_precedes = CHAR_MAX,
     .n_sep_by_space = CHAR_MAX,
     .p_sign_posn = CHAR_MAX,
-    .n_sign_posn = CHAR_MAX
+    .n_sign_posn = CHAR_MAX,
+    .int_p_cs_precedes = CHAR_MAX,
+    .int_p_sep_by_space = CHAR_MAX,
+    .int_n_cs_precedes = CHAR_MAX,
+    .int_n_sep_by_space = CHAR_MAX,
+    .int_p_sign_posn = CHAR_MAX,
+    .int_n_sign_posn = CHAR_MAX
 };
 static struct lconv *TITAN_GUEST_ABI guest_localeconv(void) {
     return &g_c_localeconv;
