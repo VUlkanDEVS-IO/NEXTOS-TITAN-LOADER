@@ -4,14 +4,14 @@
 
 `titan_platform_imports.c` exposes a guest AAPCS symbol table. Each exported function has an explicit `TITAN_GUEST_ABI` entrypoint and calls the normal ARMHF host libc/libm internally.
 
-Current supported subset (147 exported symbol-table entries at this revision):
+Current supported subset (353 uniquely named exported symbol-table entries at this revision):
 
 - libc memory/string: `memchr`, `memcmp`, `memcpy`, `memmove`, `memset`, common string comparison/search/copy functions, `wmemchr`
 - allocation: `malloc`, `calloc`, `realloc`, `free`, `posix_memalign`
 - ARM EABI compiler helpers: `__aeabi_memclr*`, `__aeabi_memcpy*`, `__aeabi_memmove*`, and `__aeabi_memset` with the correct EABI argument order
 - Bionic fortify subset: checked memory/string operations; overflow aborts instead of being reported as success
 - stack protector failure path: `__stack_chk_fail`; `__stack_chk_guard` remains unresolved until a non-predictable guest canary can be provisioned
-- C++ process-wide destructor registration: `__cxa_atexit` and `__cxa_finalize`, using guest-PCS callbacks and a bounded, synchronized registry
+- C++ process-wide destructor registration: `__cxa_atexit` and `__cxa_finalize`, using guest-PCS callbacks and the synchronized LIFO registry owned by the pthread provider
 - conversions: `atoi`, `atof`, `atoll`, `strtod`, `strtof`, `strtol`, `strtoll`, `strtoul`
 - time/random/process basics: `time`, `difftime`, `rand`, `srand`, `getpid`
 - scalar libm: the implemented double and float math wrappers listed in the source symbol table, including `pow`, `sqrt`, `sinf`, `cosf`, `fmaf`, and `sincosf`
@@ -26,20 +26,20 @@ The backend hook is `titan_platform_compose_symbols()` plus `titan_native_loader
 
 These are not safe to forward by name alone:
 
-- remaining filesystem/descriptor APIs (`stat`, `fstat`, directory enumeration, `openat`, cwd, mmap, poll/select and sockets): the first sandboxed subset exists, but these APIs still need Android structure translation and virtual-FD integration
+- sandboxed filesystem/descriptor subset: virtual descriptors, file and directory I/O, Android ARM32 `stat` conversion, mmap/protection, poll/epoll, inotify, timerfd/eventfd, sockets and DNS are bridged. `openat`, cwd APIs, `select`/`pselect`, complete procfs behavior and full ancillary-data translation remain unresolved
 
-- advanced pthread APIs: a first opaque-object/host-pthread bridge now exists for mutexes (including timed lock), conditions (including timed waits), create/join/detach/self/equal, once and TLS keys; non-NULL attributes, cancellation/cleanup, robust/priority protocols and full Bionic object semantics remain incomplete
+- pthread subset: guest objects are opaque and never receive host pthread layouts. The provider includes thread lifecycle, attributes, mutexes/conditions and timed operations, cancellation, TLS keys, C++ guards and destructors, semaphores, barriers, spinlocks and rwlocks. Process-shared objects are rejected, and complete Bionic lifecycle/ABI parity is not established
 - `dlopen`, `dlsym`, `dlclose`, `dlerror`: a limited guest dispatcher is implemented. It accepts only already-mapped Titan modules and built-in libc/libm/libdl/liblog namespaces; `dlsym` currently uses the process-global Titan symbol table, and `dlclose` does not unmap modules. `dladdr` and `dl_unwind_find_exidx` now have a first module-aware implementation; `dl_unwind_find_exidx` locates the ARM EXIDX table but does not perform the actual stack unwind. The host dynamic linker is never asked to load guest ARM softfp modules
 - `AAsset*`, `ANativeWindow_*`: require JNI object conversion, Android asset-manager semantics and a real window/surface backend
 - EGL/GLES: require a verified guest-compatible EGL/GLES implementation and surface lifecycle; do not alias arbitrary host symbols
-- remaining Bionic fortify, system properties, TLS and process-control APIs: exact Android ABI/semantics still need implementation; `__cxa_thread_atexit_impl`, `__stack_chk_guard`, `__register_atfork`, and `__system_property_get` are not implemented
+- remaining Bionic process/TLS services: guest pthread cleanup now provides `__cxa_thread_atexit_impl` for Titan-managed guest threads, but Android Bionic TCB/thread-pointer integration is absent. `__stack_chk_guard`, `__register_atfork`, `__system_property_get` and broader system-property APIs remain unresolved
 - structures such as `stat`, `pollfd`, `addrinfo`, `pthread_mutex_t`, and `ANativeWindow` are not passed through to host APIs unless their layouts are proven compatible
 
 Unsupported imports remain unresolved and the loader stops before constructors or `JNI_OnLoad`. There are no success-returning placeholder functions for missing Android services.
 
 ## Validation
 
-CI compiles and runs the provider self-test on the host and as ARMHF under QEMU. The test calls exported entries through guest-PCS function pointers, including double/float math return paths and Android logging. This verifies the tested call boundary and wrappers only; it does not mean the full Bionic, Android framework, network, audio or graphics APIs are implemented.
+CI compiles and runs the provider self-test on the host and as ARMHF under QEMU. The test calls exported entries through guest-PCS function pointers, including double/float math return paths and Android logging; it also checks that all 353 merged exports have valid addresses and unique names, and that extra backend tables cannot shadow an existing provider. This verifies the tested call boundary and wrappers only; it does not mean the full Bionic, Android framework, network, audio or graphics APIs are implemented.
 
 ## Next implementation order
 

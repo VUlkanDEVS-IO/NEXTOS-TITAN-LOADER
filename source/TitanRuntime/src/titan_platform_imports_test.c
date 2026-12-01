@@ -34,6 +34,13 @@ static void TITAN_GUEST_ABI test_destructor(void *value) {
 
 int main(void) {
     size_t n=0; DynLibFunction *t=titan_platform_base_symbols(&n);
+    if (!t || n != 353u || n > 384u) return 21;
+    for (size_t i = 0; i < n; ++i) {
+        if (!t[i].symbol || !t[i].symbol[0] || t[i].func == 0) return 22;
+        for (size_t j = 0; j < i; ++j) {
+            if (strcmp(t[i].symbol, t[j].symbol) == 0) return 23;
+        }
+    }
     GuestMemcpy cp=NULL; GuestStrlen sl=NULL; GuestPow pw=NULL;
     GuestSinf sf=NULL; GuestLogWrite lw=NULL;
     GuestAeabiMemset ams=NULL; GuestCxaAtexit ca=NULL; GuestCxaFinalize cf=NULL;
@@ -102,6 +109,10 @@ int main(void) {
         if (titan_platform_compose_symbols(&extra, 1, &combined, &combined_count) == 0)
             return 16;
         if (combined != NULL || combined_count != 0) return 17;
+        extra.symbol = (char *)"__cxa_atexit";
+        if (titan_platform_compose_symbols(&extra, 1, &combined, &combined_count) == 0)
+            return 24;
+        if (combined != NULL || combined_count != 0) return 25;
     }
     puts("Titan platform guest-PCS libc/libm/log provider test: PASS");
     return 0;

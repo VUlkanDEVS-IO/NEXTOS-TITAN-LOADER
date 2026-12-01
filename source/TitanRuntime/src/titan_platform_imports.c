@@ -229,52 +229,6 @@ static void TITAN_GUEST_ABI guest_aeabi_memset(void *d, size_t n, int value) {
     while (n--) *p++ = (unsigned char)value;
 }
 
-#define TITAN_CXA_MAX 256
-typedef void (TITAN_GUEST_ABI *TitanCxaDestructor)(void *);
-typedef struct TitanCxaEntry {
-    TitanCxaDestructor destructor;
-    void *argument;
-    void *dso;
-    int called;
-} TitanCxaEntry;
-static TitanCxaEntry g_cxa_entries[TITAN_CXA_MAX];
-static size_t g_cxa_count;
-static atomic_flag g_cxa_lock = ATOMIC_FLAG_INIT;
-static void cxa_lock(void) {
-    while (atomic_flag_test_and_set_explicit(&g_cxa_lock, memory_order_acquire)) {}
-}
-static void cxa_unlock(void) {
-    atomic_flag_clear_explicit(&g_cxa_lock, memory_order_release);
-}
-static int TITAN_GUEST_ABI guest_cxa_atexit(TitanCxaDestructor fn,
-                                            void *arg, void *dso) {
-    if (!fn) return -1;
-    cxa_lock();
-    if (g_cxa_count == TITAN_CXA_MAX) { cxa_unlock(); return -1; }
-    g_cxa_entries[g_cxa_count++] = (TitanCxaEntry){fn, arg, dso, 0};
-    cxa_unlock();
-    return 0;
-}
-static void TITAN_GUEST_ABI guest_cxa_finalize(void *dso) {
-    for (;;) {
-        TitanCxaDestructor fn = NULL;
-        void *arg = NULL;
-        cxa_lock();
-        for (size_t i = g_cxa_count; i > 0; --i) {
-            TitanCxaEntry *entry = &g_cxa_entries[i - 1];
-            if (!entry->called && (!dso || entry->dso == dso)) {
-                entry->called = 1;
-                fn = entry->destructor;
-                arg = entry->argument;
-                break;
-            }
-        }
-        cxa_unlock();
-        if (!fn) break;
-        fn(arg);
-    }
-}
-
 /* Bionic fortify entrypoints: preserve the checked operation and abort on
  * an actual object-size violation instead of silently truncating. */
 static void *TITAN_GUEST_ABI guest_memcpy_chk(void *d, const void *s,
@@ -363,7 +317,7 @@ static DynLibFunction k_base_symbols[] = {
     ENTRY(time), ENTRY(difftime),
     ENTRY(rand), ENTRY(srand), ENTRY(getpid), ENTRY(getuid), ENTRY(getgid),
     ENTRY(geteuid), ENTRY(getegid), ENTRY(clock_gettime), ENTRY(gettimeofday),
-    ENTRY(nanosleep), ENTRY(sched_yield),
+    ENTRY(nanosleep),
     ENTRY(acos), ENTRY(asin), ENTRY(atan), ENTRY(atan2), ENTRY(ceil), ENTRY(cos),
     ENTRY(cosh), ENTRY(exp), ENTRY(fabs), ENTRY(floor), ENTRY(fmod), ENTRY(ldexp),
     ENTRY(log), ENTRY(log10), ENTRY(log2), ENTRY(pow), ENTRY(round), ENTRY(sin),
@@ -395,8 +349,6 @@ static DynLibFunction k_base_symbols[] = {
     { (char *)"__aeabi_memmove", (uintptr_t)&guest_aeabi_memmove },
     { (char *)"__aeabi_memmove4", (uintptr_t)&guest_aeabi_memmove4 },
     { (char *)"__aeabi_memset", (uintptr_t)&guest_aeabi_memset },
-    { (char *)"__cxa_atexit", (uintptr_t)&guest_cxa_atexit },
-    { (char *)"__cxa_finalize", (uintptr_t)&guest_cxa_finalize },
     { (char *)"__android_log_write", (uintptr_t)&guest_android_log_write },
     { (char *)"__android_log_print", (uintptr_t)&guest_android_log_print },
     { (char *)"__errno", (uintptr_t)&guest_android_errno }
@@ -405,23 +357,60 @@ static DynLibFunction k_base_symbols[] = {
 #define TITAN_PLATFORM_MAX_SYMBOLS 384
 static DynLibFunction k_all_symbols[TITAN_PLATFORM_MAX_SYMBOLS];
 static size_t g_all_symbol_count;
+static int g_symbol_table_failed;
 static atomic_flag g_symbol_table_lock = ATOMIC_FLAG_INIT;
+
+static int platform_symbols_are_unique(const DynLibFunction *symbols,
+                                       size_t count) {
+    if (!symbols || count == 0 || count > TITAN_PLATFORM_MAX_SYMBOLS) return 0;
+    for (size_t i = 0; i < count; ++i) {
+        if (!symbols[i].symbol || !symbols[i].symbol[0] || symbols[i].func == 0)
+            return 0;
+        for (size_t j = 0; j < i; ++j) {
+            if (strcmp(symbols[i].symbol, symbols[j].symbol) == 0)
+                return 0;
+        }
+    }
+    return 1;
+}
+
 DynLibFunction *titan_platform_base_symbols(size_t *count) {
     while (atomic_flag_test_and_set_explicit(&g_symbol_table_lock, memory_order_acquire)) {}
-    if (g_all_symbol_count == 0) {
+    if (count) *count = 0;
+    if (g_all_symbol_count == 0 && !g_symbol_table_failed) {
         size_t base_count = sizeof(k_base_symbols) / sizeof(k_base_symbols[0]);
-        memcpy(k_all_symbols, k_base_symbols, sizeof(k_base_symbols));
-        g_all_symbol_count = base_count;
-        size_t added = titan_guest_fs_append_symbols(k_all_symbols,
-            TITAN_PLATFORM_MAX_SYMBOLS, g_all_symbol_count);
-        g_all_symbol_count += added;
-        size_t pthread_added = titan_guest_pthread_append_symbols(
-            k_all_symbols, TITAN_PLATFORM_MAX_SYMBOLS, g_all_symbol_count);
-        g_all_symbol_count += pthread_added;
+        if (base_count == 0 || base_count > TITAN_PLATFORM_MAX_SYMBOLS) {
+            g_symbol_table_failed = 1;
+        } else {
+            memcpy(k_all_symbols, k_base_symbols, sizeof(k_base_symbols));
+            g_all_symbol_count = base_count;
+            size_t fs_added = titan_guest_fs_append_symbols(k_all_symbols,
+                TITAN_PLATFORM_MAX_SYMBOLS, g_all_symbol_count);
+            if (fs_added == 0 || fs_added > TITAN_PLATFORM_MAX_SYMBOLS - g_all_symbol_count) {
+                g_symbol_table_failed = 1;
+            } else {
+                g_all_symbol_count += fs_added;
+                size_t pthread_added = titan_guest_pthread_append_symbols(
+                    k_all_symbols, TITAN_PLATFORM_MAX_SYMBOLS, g_all_symbol_count);
+                if (pthread_added == 0 ||
+                    pthread_added > TITAN_PLATFORM_MAX_SYMBOLS - g_all_symbol_count) {
+                    g_symbol_table_failed = 1;
+                } else {
+                    g_all_symbol_count += pthread_added;
+                    if (!platform_symbols_are_unique(k_all_symbols, g_all_symbol_count))
+                        g_symbol_table_failed = 1;
+                }
+            }
+        }
+        if (g_symbol_table_failed) g_all_symbol_count = 0;
     }
-    if (count) *count = g_all_symbol_count;
+    DynLibFunction *result = NULL;
+    if (!g_symbol_table_failed && g_all_symbol_count != 0) {
+        if (count) *count = g_all_symbol_count;
+        result = k_all_symbols;
+    }
     atomic_flag_clear_explicit(&g_symbol_table_lock, memory_order_release);
-    return k_all_symbols;
+    return result;
 }
 size_t titan_platform_base_symbol_count(void) {
     size_t count = 0;
@@ -432,14 +421,16 @@ int titan_platform_compose_symbols(const DynLibFunction *additional,
                                    size_t additional_count,
                                    DynLibFunction **out_symbols,
                                    size_t *out_count) {
+    if (!out_symbols || !out_count) return -1;
+    *out_symbols = NULL;
+    *out_count = 0;
+    if (additional_count && !additional) return -1;
     size_t base_count = titan_platform_base_symbol_count();
     DynLibFunction *base = titan_platform_base_symbols(NULL);
-    if (!out_symbols || !out_count || (additional_count && !additional) ||
+    if (!base || base_count == 0 ||
         base_count > SIZE_MAX - additional_count ||
         base_count + additional_count > SIZE_MAX / sizeof(DynLibFunction))
         return -1;
-    *out_symbols = NULL;
-    *out_count = 0;
     DynLibFunction *combined = (DynLibFunction *)malloc(
         sizeof(DynLibFunction) * (base_count + additional_count));
     if (!combined) return -1;
