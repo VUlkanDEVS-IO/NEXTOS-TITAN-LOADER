@@ -18,7 +18,7 @@
 
 typedef uint32_t GuestSigset;
 typedef union { void (TITAN_GUEST_ABI *handler)(int); void (TITAN_GUEST_ABI *sigaction)(int,siginfo_t*,void*); } GuestSigHandler;
-typedef struct { GuestSigHandler sa_handler; GuestSigset sa_mask; int32_t sa_flags; void (TITAN_GUEST_ABI *sa_restorer)(void); } GuestSigaction;
+typedef struct { GuestSigHandler handler_union; GuestSigset sa_mask; int32_t sa_flags; void (TITAN_GUEST_ABI *sa_restorer)(void); } GuestSigaction;
 typedef struct { void *ss_sp; int32_t ss_flags; uint32_t ss_size; } GuestStack;
 typedef struct { int32_t tv_sec,tv_usec; } GuestTimeval;
 
@@ -86,7 +86,7 @@ int main(void) {
     SigsetMemberFn member_g=FN("sigismember",SigsetMemberFn);
     SigprocmaskFn mask_g=FN("sigprocmask",SigprocmaskFn),pthread_mask_g=FN("pthread_sigmask",SigprocmaskFn);
     SigaltstackFn alt_g=FN("sigaltstack",SigaltstackFn);
-    SignalFn raise_g=FN("raise",SignalFn),pause_g=FN("pause",PauseFn),rtmin_g=FN("__libc_current_sigrtmin",SigrtFn),rtmax_g=FN("__libc_current_sigrtmax",SigrtFn);
+    SignalFn raise_g=FN("raise",SignalFn); PauseFn pause_g=FN("pause",PauseFn); SigrtFn rtmin_g=FN("__libc_current_sigrtmin",SigrtFn),rtmax_g=FN("__libc_current_sigrtmax",SigrtFn);
     KillFn kill_g=FN("kill",KillFn); TgkillFn tgkill_g=FN("tgkill",TgkillFn);
     AtforkFn atfork_g=FN("pthread_atfork",AtforkFn); RegisterAtforkFn register_g=FN("__register_atfork",RegisterAtforkFn);
     ForkFn fork_g=FN("fork",ForkFn); WaitFn wait_g=FN("wait",WaitFn); WaitpidFn waitpid_g=FN("waitpid",WaitpidFn);
@@ -105,7 +105,7 @@ int main(void) {
     if(rtmin_g()!=40||rtmax_g()!=64)return 5;
 
     GuestSigaction act={0},oldact={0};
-    act.sa_handler.handler=handler_usr1;
+    act.handler_union.handler=handler_usr1;
     if(sigaction_g(SIGUSR1,&act,&oldact))return 6;
     if(mask_g(SIG_BLOCK,&(GuestSigset){(uint32_t)1u<<(SIGUSR1-1)},&old))return 7;
     if(raise_g(SIGUSR1)||g_usr1_seen)return 8;
@@ -122,21 +122,21 @@ int main(void) {
     if(tgkill_g(getpid(),tid,SIGUSR1)||g_usr1_seen!=SIGUSR1)return 14;
 
     GuestSigaction rtact={0};
-    rtact.sa_handler.handler=handler_rt;
+    rtact.handler_union.handler=handler_rt;
     if(sigaction_g(rtmin_g(),&rtact,NULL)||raise_g(rtmin_g())||g_rt_seen!=rtmin_g())return 15;
     GuestSigaction infoact={0};
-    infoact.sa_handler.sigaction=handler_info;infoact.sa_flags=SA_SIGINFO;
+    infoact.handler_union.sigaction=handler_info;infoact.sa_flags=SA_SIGINFO;
     if(sigaction_g(SIGTERM,&infoact,NULL)||raise_g(SIGTERM)||g_info_seen!=SIGTERM)return 16;
 
     GuestStack alt={g_alt_stack,0,(uint32_t)sizeof(g_alt_stack)},old_alt={0};
     g_alt_low=(uintptr_t)g_alt_stack;g_alt_high=g_alt_low+sizeof(g_alt_stack);
     if(alt_g(&alt,&old_alt))return 17;
-    GuestSigaction altact={0};altact.sa_handler.handler=handler_alt;altact.sa_flags=SA_ONSTACK;
+    GuestSigaction altact={0};altact.handler_union.handler=handler_alt;altact.sa_flags=SA_ONSTACK;
     if(sigaction_g(SIGUSR2,&altact,NULL)||raise_g(SIGUSR2)||g_alt_seen!=SIGUSR2)return 18;
     GuestStack disable={NULL,SS_DISABLE,0};
     if(alt_g(&disable,NULL))return 19;
 
-    GuestSigaction alarmact={0};alarmact.sa_handler.handler=handler_alarm;
+    GuestSigaction alarmact={0};alarmact.handler_union.handler=handler_alarm;
     if(sigaction_g(SIGALRM,&alarmact,NULL))return 20;
     (void)ualarm(10000u,0u);errno=0;
     if(pause_g()!=-1||errno!=EINTR||g_alarm_seen!=SIGALRM)return 21;
