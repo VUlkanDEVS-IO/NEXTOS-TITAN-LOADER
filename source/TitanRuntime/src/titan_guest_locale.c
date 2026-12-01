@@ -535,16 +535,15 @@ static unsigned long long TITAN_GUEST_ABI guest_wcstoull(const wchar_t *s, wchar
 size_t titan_guest_locale_append_symbols(DynLibFunction *symbols,
                                          size_t capacity,
                                          size_t current_count) {
-    static const size_t required = 45u;
+    static const size_t required = 44u;
     if (!symbols || current_count > capacity || capacity - current_count < required)
         return 0;
-    DynLibFunction entries[45] = {
+    DynLibFunction entries[44] = {
         {(char *)"setlocale", (uintptr_t)&guest_setlocale},
         {(char *)"newlocale", (uintptr_t)&guest_newlocale},
         {(char *)"freelocale", (uintptr_t)&guest_freelocale},
         {(char *)"uselocale", (uintptr_t)&guest_uselocale},
         {(char *)"localeconv", (uintptr_t)&guest_localeconv},
-        {(char *)"__ctype_get_mb_cur_max", (uintptr_t)&guest_ctype_get_mb_cur_max},
         {(char *)"iswalpha_l", (uintptr_t)&guest_iswalpha_l},
         {(char *)"iswblank_l", (uintptr_t)&guest_iswblank_l},
         {(char *)"iswcntrl_l", (uintptr_t)&guest_iswcntrl_l},
