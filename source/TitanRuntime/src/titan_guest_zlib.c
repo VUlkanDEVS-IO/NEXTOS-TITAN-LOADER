@@ -180,6 +180,12 @@ size_t titan_guest_zlib_append_symbols(DynLibFunction *out,
     if (!out || offset > capacity || count > capacity - offset ||
         !zlibVersion() || zlibVersion()[0] != ZLIB_VERSION[0])
         return 0;
+#if UINTPTR_MAX == UINT32_MAX
+    /* The target app declares minSdk 29 (Android 10), whose platform zlib
+     * baseline is 1.2.11. A different host version may change z_stream
+     * details; omit these exports rather than risk a false ABI match. */
+    if (strcmp(zlibVersion(), "1.2.11") != 0) return 0;
+#endif
     memcpy(out + offset, entries, sizeof(entries));
     return count;
 }
