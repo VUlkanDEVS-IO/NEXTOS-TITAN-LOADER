@@ -58,9 +58,9 @@ static DynLibFunction *find_symbol(DynLibFunction *table, size_t count, const ch
 }
 
 int main(void) {
-    DynLibFunction table[45] = {{0}};
-    if (titan_guest_locale_append_symbols(table, 45u, 0u) != 45u) return 1;
-#define FN(name, type) ((type)find_symbol(table, 45u, name)->func)
+    DynLibFunction table[44] = {{0}};
+    if (titan_guest_locale_append_symbols(table, 44u, 0u) != 44u) return 1;
+#define FN(name, type) ((type)find_symbol(table, 44u, name)->func)
     GuestSetlocale setlocale_guest = FN("setlocale", GuestSetlocale);
     GuestNewlocale newlocale_guest = FN("newlocale", GuestNewlocale);
     GuestFreelocale freelocale_guest = FN("freelocale", GuestFreelocale);

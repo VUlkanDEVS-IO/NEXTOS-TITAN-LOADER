@@ -575,7 +575,7 @@ DynLibFunction *titan_platform_base_symbols(size_t *count) {
                                             g_all_symbol_count += stdio_added;
                                             size_t locale_added = titan_guest_locale_append_symbols(
                                                 k_all_symbols, TITAN_PLATFORM_MAX_SYMBOLS, g_all_symbol_count);
-                                            if (locale_added != 45u ||
+                                            if (locale_added != 44u ||
                                                 locale_added > TITAN_PLATFORM_MAX_SYMBOLS - g_all_symbol_count) {
                                                 g_symbol_table_failed = 1;
                                             } else {
