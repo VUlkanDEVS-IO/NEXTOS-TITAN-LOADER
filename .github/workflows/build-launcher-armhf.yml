@@ -55,7 +55,7 @@ jobs:
           cc -std=c11 -Wall -Wextra -Werror -O2 -pthread -Isource/TitanRuntime/include source/TitanRuntime/src/titan_guest_looper.c source/TitanRuntime/src/titan_guest_fortify.c source/TitanRuntime/src/titan_guest_stdio.c source/TitanRuntime/src/titan_guest_fs.c source/TitanRuntime/src/titan_guest_looper_test.c -o /tmp/titan-guest-looper-test
           /tmp/titan-guest-looper-test
           cc -std=c11 -Wall -Wextra -Werror -O2 -pthread -Isource/TitanRuntime/include source/TitanRuntime/src/titan_guest_fortify.c source/TitanRuntime/src/titan_guest_stdio.c source/TitanRuntime/src/titan_guest_fs.c source/TitanRuntime/src/titan_guest_fortify_test.c -o /tmp/titan-guest-fortify-test
-/tmp/titan-guest-fortify-test
+          /tmp/titan-guest-fortify-test
           cc -std=c11 -Wall -Wextra -Werror -O2 -pthread -Isource/TitanRuntime/include source/TitanRuntime/src/titan_guest_stdio.c source/TitanRuntime/src/titan_guest_fs.c source/TitanRuntime/src/titan_guest_stdio_test.c -o /tmp/titan-guest-stdio-test
           /tmp/titan-guest-stdio-test
       - name: ARM32 ELF linker map, symbols, TLS and loader self-test
