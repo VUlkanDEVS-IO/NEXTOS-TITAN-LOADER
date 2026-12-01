@@ -107,7 +107,7 @@ int main(void) {
 #undef FN
 
     if (!setlocale_guest(LC_CTYPE, "C.UTF-8") || mb_cur_max_guest() != 4u) return 2;
-    TestGuestLocale *locale = newlocale_guest(LC_CTYPE_MASK, "C.UTF-8", NULL);
+    TestGuestLocale *locale = newlocale_guest(LC_ALL_MASK, "C.UTF-8", NULL);
     if (!locale || locale->mb_cur_max != 4u) return 3;
     TestGuestLocale *old = uselocale_guest(locale);
     if (old != (TestGuestLocale *)(intptr_t)-1 || mb_cur_max_guest() != 4u) return 4;
@@ -182,7 +182,7 @@ int main(void) {
 
     freelocale_guest(locale);
     if (!setlocale_guest(LC_CTYPE, "C") || mb_cur_max_guest() != 1u) return 21;
-    if (newlocale_guest(LC_CTYPE_MASK, "xx_YY", NULL) != NULL) return 22;
+    if (newlocale_guest(LC_ALL_MASK, "xx_YY", NULL) != NULL) return 22;
     puts("Titan Bionic locale/UTF-8 provider test: PASS");
     return 0;
 }
