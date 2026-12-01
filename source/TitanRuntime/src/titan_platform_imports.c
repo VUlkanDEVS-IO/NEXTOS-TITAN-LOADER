@@ -512,10 +512,11 @@ DynLibFunction *titan_platform_base_symbols(size_t *count) {
                     g_all_symbol_count += pthread_added;
                     size_t zlib_added = titan_guest_zlib_append_symbols(
                         k_all_symbols, TITAN_PLATFORM_MAX_SYMBOLS, g_all_symbol_count);
-                    if (zlib_added == 0 ||
-                        zlib_added > TITAN_PLATFORM_MAX_SYMBOLS - g_all_symbol_count) {
+                    if (zlib_added > TITAN_PLATFORM_MAX_SYMBOLS - g_all_symbol_count) {
                         g_symbol_table_failed = 1;
                     } else {
+                        /* A mismatched host zlib is omitted, leaving its imports
+                         * unresolved so the native loader fails closed. */
                         g_all_symbol_count += zlib_added;
                         if (!platform_symbols_are_unique(k_all_symbols, g_all_symbol_count))
                             g_symbol_table_failed = 1;
