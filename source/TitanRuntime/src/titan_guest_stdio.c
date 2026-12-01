@@ -253,6 +253,7 @@ static TitanBionicFile *TITAN_GUEST_ABI guest_fdopen(int fd, const char *mode) {
     int access = actual_flags & O_ACCMODE;
     if ((stream_flags & TITAN_FILE_SRD) && access == O_WRONLY) { errno = EINVAL; return NULL; }
     if ((stream_flags & TITAN_FILE_SWR) && access == O_RDONLY) { errno = EINVAL; return NULL; }
+    if ((stream_flags & TITAN_FILE_SRW) && access != O_RDWR) { errno = EINVAL; return NULL; }
     return allocate_stream(fd, stream_flags);
 }
 
@@ -290,6 +291,7 @@ static size_t TITAN_GUEST_ABI guest_fread(void *buffer, size_t size, size_t coun
     size_t total = size * count;
     stream_lock(stream);
     ssize_t n = read_stream_unlocked(stream, buffer, total);
+    if (n >= 0 && (size_t)n < total) stream->flags = (int16_t)(stream->flags | TITAN_FILE_EOF);
     stream_unlock(stream);
     return n > 0 ? (size_t)n / size : 0;
 }
