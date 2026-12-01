@@ -45,7 +45,7 @@ typedef struct TitanBionicStack {
 } TitanBionicStack;
 typedef struct TitanBionicTimeval { int32_t tv_sec, tv_usec; } TitanBionicTimeval;
 typedef struct TitanKernelSigaction {
-    TitanBionicSigHandler sa_handler;
+    TitanBionicSigHandler handler_union;
     unsigned long sa_flags;
     void (*sa_restorer)(void);
     uint32_t sa_mask[2];
@@ -153,7 +153,7 @@ static int TITAN_GUEST_ABI guest_sigaction(int signal_number,
         for (int s = 1; s <= 31; ++s)
             if ((action->sa_mask >> (unsigned)(s - 1)) & 1u) (void)sigaddset(&host_new.sa_mask, s);
         host_new.sa_flags = action->sa_flags & ~SA_RESTORER;
-        if (action->sa_flags & SA_SIGINFO) host_new.sa_sigaction = action->sa_handler.sigaction;
+        if (action->sa_flags & SA_SIGINFO) host_new.sa_sigaction = action->handler_union.sigaction;
         else host_new.sa_handler = action->sa_handler.handler;
         new_ptr = &host_new;
     }
@@ -165,7 +165,7 @@ static int TITAN_GUEST_ABI guest_sigaction(int signal_number,
             if (sigismember(&host_old.sa_mask, s) == 1)
                 old_action->sa_mask |= (uint32_t)1u << (unsigned)(s - 1);
         old_action->sa_flags = host_old.sa_flags;
-        if (host_old.sa_flags & SA_SIGINFO) old_action->sa_handler.sigaction = host_old.sa_sigaction;
+        if (host_old.sa_flags & SA_SIGINFO) old_action->handler_union.sigaction = host_old.sa_sigaction;
         else old_action->sa_handler.handler = host_old.sa_handler;
     }
     return result;
