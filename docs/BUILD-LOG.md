@@ -1,3 +1,12 @@
+## Build 693 — tabela de imports Android sem duplicatas e validação completa
+
+- Build 692 revelou um wrapper estático `guest_sched_yield` sem referências após a remoção do export repetido; a Build 693 removeu essa função órfã.
+- A tabela de imports agora reúne 353 exports únicos entre os provedores base, filesystem e pthread. Inicialização falha fechado se algum provedor não couber, houver endereço nulo/nome vazio ou nomes repetidos.
+- O teste host percorre a tabela completa (353 entradas), valida nomes/endereço únicos e verifica rejeição de backend que tenta sobrescrever `memcpy` ou `__cxa_atexit`.
+- CI run 46544786625: self-tests do inventário APK/ELF/runtime, linker ARM32 host, Android host probe, JNI attach/local refs, ART preflight, native loader/provider order, dependências ELF, relocations, providers guest-PCS, filesystem sandbox, pthread/TLS e callbacks; compilação ARMHF e testes ARM32 executados por QEMU. Geração de capturas e validação do ZIP também passaram.
+- Artefatos: `darklauncher-r36s-armhf` ID `15438186996`; `nextos-launcher-screenshots` ID `15438636383`. Retenção do Actions: 90 dias, até 2027-03-01.
+- Resultado: CI e pacote de desenvolvimento aprovados. Não equivale a teste físico no R36S, não valida o inventário ELF da versão atual do jogo e não significa que o Clash Royale esteja executando.
+
 - Build 106: o auditor rejeita sobreposição entre `DT_REL` e `DT_JMPREL`, evitando que a mesma região de registros seja interpretada/aplicada duas vezes. Fixture válida usa tabelas separadas; teste negativo cobre sobreposição. É validação estrutural, não aplicação de relocations.
 - Build 105 (em validação): o auditor ELF ARM32 agora verifica se cada `r_offset` de `DT_REL`/`DT_JMPREL` aponta para uma região coberta por `PT_LOAD`, considerando largura de 1, 2 ou 4 bytes para relocations estreitas/conservadoras. Teste negativo para alvo fora do mapeamento incluído; isso endurece a validação, mas ainda não substitui a aplicação real das relocations pelo backend `so_util`.\n## Build 103/100 — Grafo recursivo de dependências ELF
 

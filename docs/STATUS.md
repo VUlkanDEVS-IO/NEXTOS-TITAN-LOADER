@@ -1,15 +1,25 @@
 # Estado do projeto
 
-Atualizado em 2026-12-01. A Build 690 do GitHub Actions foi concluída com sucesso. O caminho novo do linker passou pelos testes host e ARMHF/QEMU, a regressão JNI/native-loader passou e o pacote SD-card foi montado e validado.
+Atualizado em 2026-12-01. A Build 693 do GitHub Actions foi concluída com sucesso no run [46544786625](https://github.com/VUlkanDEVS-IO/NEXTOS-TITAN-LOADER/actions/runs/46544786625), commit `ee011797367ee6328f885b7470fe0421b0b7cde4`. A correção da tabela de imports Android deixou os 353 exports únicos e válidos, e a compilação, testes host/ARMHF/QEMU e validação do pacote SD concluíram sem falhas.
 
 ## Estado real do pacote
 
-- Artefato: darklauncher-r36s-armhf.zip (Actions run 46537727491).
-- Conteúdo: launcher SDL2 ARMHF, probe Android-host, scripts de importação/diagnóstico, perfis e documentação.
-- Testado em CI: ELF ARMHF, compilação cruzada, testes host e ARMHF/QEMU selecionados, geração de screenshots e staging de fixtures APK, XAPK e APKM, integridade do ZIP e presença dos arquivos obrigatórios no arquivo final. A Build 683 atualizou a navegação do seletor e o plano de linker com o inventário do APK 160402017. A Build 684 acrescentou e aprovou fixtures de staging para APK, XAPK e APKM, incluindo extração e validação de APK interno, além do teste de integridade do ZIP.
+- Artefato mais recente: `darklauncher-r36s-armhf.zip`, Actions artifact ID `15438186996` (expira em 2027-03-01).
+- Capturas da interface: `nextos-launcher-screenshots`, artifact ID `15438636383` (expira em 2027-03-01).
+- Conteúdo: launcher SDL2 ARMHF, probe Android-host, scripts de importação/diagnóstico, perfis, documentação e fontes experimentais do linker.
+- Testado na Build 693: auditoria dos APKs/runtime, parser e grafo de dependências ELF, linker ARM32 (mapa, símbolos, TLS/EXIDX), JNI/ART preflight, providers guest-PCS, sandbox filesystem/virtual-FD, pthread/TLS, ABI ARMHF host ↔ ARM32 softfp guest, compilação cruzada ARMHF, execução de testes ARM32 sob QEMU, capturas, montagem e integridade do ZIP.
 - Ainda não testado no R36S físico: boot pelo firmware, presença/versão de SDL2, controles reais, áudio, rede, EGL/GLES ou memória disponível.
-- Limite funcional: o launcher não executa o Clash Royale. O adaptador de runtime continua bloqueando o launch porque ART, Bionic e Android Framework não estão implementados como um guest Android funcional.
-- O estado exibido pela interface é PREPARADO: significa somente que o arquivo foi extraído/preparado no cartão SD; não significa instalação Android.
+- Limite funcional: o launcher não executa o Clash Royale. O adaptador continua bloqueando o launch porque ART, Bionic e Android Framework não formam ainda um guest Android funcional.
+- O estado `PREPARADO` significa somente que o arquivo foi extraído/preparado no cartão SD; não significa instalação Android nem execução do jogo.
+
+## Build 693 — tabela de imports Android sem duplicatas
+
+- Build 692 identificou que o wrapper antigo `guest_sched_yield` ficou sem referência depois da remoção da exportação duplicada. A Build 693 removeu o wrapper órfão.
+- Os exports redundantes `sched_yield`, `__cxa_atexit` e `__cxa_finalize` foram removidos do provedor base; as implementações permanecem no provedor pthread, que já possui os caminhos de thread/destrutor.
+- A tabela agregada agora exige 353 exports com nomes únicos, símbolo não vazio e endereço não nulo. Erro de capacidade ou tabela inválida falha fechado, retornando ausência da tabela.
+- O teste verifica os 353 nomes, rejeita duplicatas e confirma que uma tabela backend não pode sobrescrever símbolos existentes.
+- Build 693 passou no host, compilação ARMHF, testes QEMU, geração de capturas, montagem do ZIP e validador de pacote.
+- Isso valida os provedores e fixtures de CI; não prova import closure dos binários oficiais do jogo nem execução no hardware R36S.
 
 ## Build 690 — validação do linker ARM32 em host e ARMHF/QEMU
 
