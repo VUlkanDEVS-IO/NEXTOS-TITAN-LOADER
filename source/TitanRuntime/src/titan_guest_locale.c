@@ -279,9 +279,6 @@ static struct lconv g_c_localeconv = {
 static struct lconv *TITAN_GUEST_ABI guest_localeconv(void) {
     return &g_c_localeconv;
 }
-static size_t TITAN_GUEST_ABI guest_ctype_get_mb_cur_max(void) {
-    return current_mb_cur_max();
-}
 
 static int TITAN_GUEST_ABI guest_iswalpha_l(wint_t wc, TitanGuestLocale *locale) {
     locale_t host = host_locale_for_guest(locale);
