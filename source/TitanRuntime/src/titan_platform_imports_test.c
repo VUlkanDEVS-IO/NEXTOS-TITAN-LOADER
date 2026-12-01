@@ -1,7 +1,9 @@
 #include "titan_platform_imports.h"
 #include "titan_abi_bridge.h"
+#include "titan_guest_properties.h"
 #include <math.h>
 #include <stdio.h>
+#include <stdarg.h>
 #include <stdlib.h>
 #include <string.h>
 #include <stdint.h>
@@ -14,6 +16,9 @@ typedef size_t (TITAN_GUEST_ABI *GuestStrlen)(const char *);
 typedef double (TITAN_GUEST_ABI *GuestPow)(double, double);
 typedef float (TITAN_GUEST_ABI *GuestSinf)(float);
 typedef int (TITAN_GUEST_ABI *GuestLogWrite)(int, const char *, const char *);
+typedef int (TITAN_GUEST_ABI *GuestLogVPrint)(int, const char *, const char *, va_list);
+typedef int (TITAN_GUEST_ABI *GuestPropertyGet)(const char *, char *);
+typedef const void *(TITAN_GUEST_ABI *GuestPropertyFind)(const char *);
 typedef void (TITAN_GUEST_ABI *GuestAeabiMemset)(void *, size_t, int);
 typedef void *(TITAN_GUEST_ABI *GuestMemcpyChk)(void *, const void *, size_t, size_t);
 typedef char *(TITAN_GUEST_ABI *GuestStrcpyChk)(char *, const char *, size_t);
@@ -28,13 +33,22 @@ typedef int (TITAN_GUEST_ABI *GuestSchedYield)(void);
 static int TITAN_GUEST_ABI test_backend_symbol(int value) { return value + 7; }
 typedef int (TITAN_GUEST_ABI *GuestBackendFn)(int);
 static int destructor_sum;
+static int invoke_guest_log_vprint(GuestLogVPrint fn, const char *tag, const char *format, ...) {
+    va_list arguments;
+    va_start(arguments, format);
+    int result = fn(4, tag, format, arguments);
+    va_end(arguments);
+    return result;
+}
 static void TITAN_GUEST_ABI test_destructor(void *value) {
     destructor_sum += (int)(intptr_t)value;
 }
 
 int main(void) {
+    const TitanGuestProperty initial_properties[] = { {"ro.titan.test", "ready"} };
+    if (titan_guest_properties_init(initial_properties, 1u) != 0) return 27;
     size_t n=0; DynLibFunction *t=titan_platform_base_symbols(&n);
-    if (!t || n != 422u || n > 448u) return 21;
+    if (!t || n != 425u || n > 448u) return 21;
     for (size_t i = 0; i < n; ++i) {
         if (!t[i].symbol || !t[i].symbol[0] || t[i].func == 0) return 22;
         for (size_t j = 0; j < i; ++j) {
@@ -42,7 +56,8 @@ int main(void) {
         }
     }
     GuestMemcpy cp=NULL; GuestStrlen sl=NULL; GuestPow pw=NULL;
-    GuestSinf sf=NULL; GuestLogWrite lw=NULL;
+    GuestSinf sf=NULL; GuestLogWrite lw=NULL; GuestLogVPrint lv=NULL;
+    GuestPropertyGet property_get=NULL; GuestPropertyFind property_find=NULL;
     GuestAeabiMemset ams=NULL; GuestCxaAtexit ca=NULL; GuestCxaFinalize cf=NULL;
     GuestMemcpyChk mchk=NULL; GuestStrcpyChk cchk=NULL; GuestStrlenChk lchk=NULL;
     GuestClockGettime cgt=NULL; GuestGettimeofday gtv=NULL; GuestGetuid guid=NULL;
@@ -55,6 +70,9 @@ int main(void) {
         if(!strcmp(t[i].symbol,"pow")) pw=(GuestPow)t[i].func;
         if(!strcmp(t[i].symbol,"sinf")) sf=(GuestSinf)t[i].func;
         if(!strcmp(t[i].symbol,"__android_log_write")) lw=(GuestLogWrite)t[i].func;
+        if(!strcmp(t[i].symbol,"__android_log_vprint")) lv=(GuestLogVPrint)t[i].func;
+        if(!strcmp(t[i].symbol,"__system_property_get")) property_get=(GuestPropertyGet)t[i].func;
+        if(!strcmp(t[i].symbol,"__system_property_find")) property_find=(GuestPropertyFind)t[i].func;
         if(!strcmp(t[i].symbol,"__aeabi_memset")) ams=(GuestAeabiMemset)t[i].func;
         if(!strcmp(t[i].symbol,"__cxa_atexit")) ca=(GuestCxaAtexit)t[i].func;
         if(!strcmp(t[i].symbol,"__cxa_finalize")) cf=(GuestCxaFinalize)t[i].func;
@@ -72,7 +90,7 @@ int main(void) {
         if(!strcmp(t[i].symbol,"deflateInit2_") || !strcmp(t[i].symbol,"crc32")) has_zlib++;
         if(!strcmp(t[i].symbol,"__stack_chk_guard")) stack_guard=(uint32_t *)t[i].func;
     }
-    if(!cp||!sl||!pw||!sf||!lw||!ams||!ca||!cf||!mchk||!cchk||!lchk||!cgt||!gtv||!guid||!sy) return 1;
+    if(!cp||!sl||!pw||!sf||!lw||!lv||!property_get||!property_find||!ams||!ca||!cf||!mchk||!cchk||!lchk||!cgt||!gtv||!guid||!sy) return 1;
     if(!has_strdup||!has_qsort||!has_bsearch||!has_acosf||has_zlib!=2||!stack_guard||
        *stack_guard==0||(*stack_guard&0xffu)!=0) return 26;
     {
@@ -94,6 +112,10 @@ int main(void) {
     if(fabs(pw(2.0,3.0)-8.0)>1e-9) return 3;
     if(fabsf(sf(0.0f))>1e-6f) return 4;
     if(lw(4,"TitanPlatform","provider test")!=1) return 5;
+    if(invoke_guest_log_vprint(lv,"TitanPlatform","vprint=%d",42)!=1) return 28;
+    char property_value[TITAN_GUEST_PROPERTY_VALUE_MAX]={0};
+    if(property_get("ro.titan.test",property_value)!=5||strcmp(property_value,"ready")!=0) return 29;
+    if(!property_find("ro.titan.test")||property_find("ro.titan.missing")) return 30;
     unsigned char bytes[4]={1,1,1,1};
     ams(bytes, sizeof(bytes), 0x2a);
     for(size_t i=0;i<sizeof(bytes);i++) if(bytes[i]!=0x2a) return 6;
@@ -124,6 +146,6 @@ int main(void) {
             return 24;
         if (combined != NULL || combined_count != 0) return 25;
     }
-    puts("Titan platform guest-PCS libc/libm/log provider test (422 entries): PASS");
+    puts("Titan platform guest-PCS libc/libm/Android provider test (425 entries): PASS");
     return 0;
 }
