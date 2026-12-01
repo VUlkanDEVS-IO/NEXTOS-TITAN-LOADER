@@ -80,6 +80,14 @@ No unresolved names beginning with \`_Z\`, \`__cxa\`, \`__gxx\` or \`__cxx\` rem
 
 Build 702's eight fortified-libc exports are being tested separately. The next major unresolved groups are Bionic \`FILE\`/stdio and locale/wide-character APIs, followed by EGL/GLES and Android window/bitmap integration.
 
+## Build 702 coverage refresh
+
+After adding eight fortified-libc exports, the same name-only comparison against the 14 ARM32 libraries now reports 452 provider exports, 952 provider name matches after peer resolution, and 550 unmatched occurrences across 316 unique names. The eight new providers account for 21 additional import occurrences.
+
+The remaining high-priority cluster is Bionic \`FILE\`/stdio (including the \`__sF\` data symbol) and locale/wide-character APIs. EGL/GLES, ANativeWindow, AndroidBitmap, process/signal and additional platform imports remain. The next build therefore targets the Bionic FILE ABI rather than adding C++ ABI stubs; the post-peer audit contains no unresolved \`_Z\`, \`__cxa\`, \`__gxx\` or \`__cxx\` names.
+
+Report: [Build 702 — Bionic fortify](BUILD-702-BIONIC-FORTIFY.md).
+
 ## Next implementation order
 
 1. **Build 699 — Android logging and system properties:** implement the actually imported Android log/property entry points with correct data structures and behavior.
