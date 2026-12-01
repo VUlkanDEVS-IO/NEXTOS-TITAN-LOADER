@@ -1,0 +1,77 @@
+# Build 698 — fresh ARM32 provider coverage audit
+
+Date: 2026-12-01  
+Input: official `clash-royale-160402017.xapk`, split `config.armeabi_v7a.apk`  
+Runtime export source: Build 697 ARMHF/QEMU-generated `titan-platform-symbols-arm32.txt` (422 unique names).
+
+## Method
+
+The 14 ARM32 ELF shared libraries were re-audited directly from the supplied XAPK split using `scripts/audit-native-libs.py`. The auditor now preserves both the unique undefined-symbol list and the full undefined-symbol occurrence list.
+
+`scripts/compare-native-provider-coverage.py` then performs a two-stage static comparison:
+1. Remove imports that can be resolved by exports from the other native libraries bundled in the same APK split.
+2. Compare the remaining imports against the actual 422-name Build 697 Titan provider table.
+
+The comparison is deliberately name-only. It does not prove symbol-version compatibility, ABI/layout compatibility, correct function semantics, relocation success, constructors, JNI registration, or runtime execution. Version requirements must still be checked by the version-aware linker/audit path.
+
+## Aggregate results
+
+| Metric | Result |
+|---|---:|
+| ARM32 shared libraries | 14 |
+| Undefined import occurrences | 2,022 |
+| Unique imported names across the split | 1,092 |
+| Peer-library resolved occurrences | 520 |
+| Build 697 provider name matches after peer resolution | 902 |
+| Still unmatched occurrences | 600 |
+| Still unmatched unique names | 346 |
+| Build 697 provider exports | 422 |
+
+The 902 provider matches are static name matches only, not a claim that those imports are safely callable yet.
+
+## Per-library results
+
+| Library | Undefined occurrences | Peer resolved | Provider name matches | Still unmatched |
+|---|---:|---:|---:|---:|
+| `libQuagoTool.so` | 7 | 0 | 5 | 2 |
+| `libandroidx.graphics.path.so` | 8 | 0 | 7 | 1 |
+| `libapp.so` | 0 | 0 | 0 | 0 |
+| `libc++_shared.so` | 161 | 0 | 74 | 87 |
+| `libdatastore_shared_counter.so` | 8 | 0 | 8 | 0 |
+| `libflutter.so` | 492 | 0 | 243 | 249 |
+| `libfmod.so` | 115 | 4 | 93 | 18 |
+| `libfmodstudio.so` | 208 | 139 | 53 | 16 |
+| `libg.so` | 499 | 225 | 195 | 79 |
+| `libimage_processing_util_jni.so` | 23 | 0 | 13 | 10 |
+| `libscid_sdk.so` | 138 | 99 | 29 | 10 |
+| `libsentry-android.so` | 62 | 53 | 7 | 2 |
+| `libsentry.so` | 129 | 0 | 87 | 42 |
+| `libsupercell_clashroyale.so` | 172 | 0 | 88 | 84 |
+| **Total** | **2,022** | **520** | **902** | **600** |
+
+## Main remaining groups
+
+The following buckets are heuristic classifications of the 600 per-library unmatched import appearances; they are useful for prioritization, not an ABI classification:
+
+- EGL/OpenGL ES: 138
+- Bionic stdio/FILE and locale: 135
+- Bionic libc, process and fortified APIs: 56
+- Android NDK assets, ALooper, ANativeWindow and bitmap: 41
+- Android logging and system properties: 7
+- Thread/synchronization APIs: 7
+- Zstandard trace hooks: 4
+- Other native/platform APIs: 212
+
+The largest remaining consumers are `libflutter.so` (249), `libc++_shared.so` (87), `libsupercell_clashroyale.so` (84), `libg.so` (79), and `libsentry.so` (42).
+
+## Next implementation order
+
+1. **Build 699 — Android logging and system properties:** implement the actually imported Android log/property entry points with correct data structures and behavior.
+2. **Build 700 — NDK assets and ALooper:** create real guest handles, asset reads/seeks, FD registration and poll/wake lifecycle.
+3. **Build 701 — C++ ABI and libc++:** resolve the real remaining C++ ABI surface; do not forward Bionic objects to host GLIBC.
+4. **Build 702 — external native dependencies:** address the exact FMOD, Sentry, Zstandard and other imports based on their official exports/versions.
+5. Continue with Bionic/loader integration, ART/framework, graphics, audio, input and physical-device execution as documented in the project roadmap.
+
+## Build 698 safety boundary
+
+No fake success stubs were added for EGL/GLES, ANativeWindow, assets, FILE streams, Binder, or ART. The launcher still blocks game launch. CI and static import coverage do not establish that Clash Royale runs on the R36S.
