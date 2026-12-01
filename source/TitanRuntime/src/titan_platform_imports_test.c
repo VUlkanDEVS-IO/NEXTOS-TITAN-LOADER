@@ -3,6 +3,7 @@
 #include "titan_guest_properties.h"
 #include "titan_guest_assets.h"
 #include "titan_guest_looper.h"
+#include "titan_guest_fortify.h"
 #include <math.h>
 #include <stdio.h>
 #include <stdarg.h>
@@ -50,7 +51,7 @@ int main(void) {
     const TitanGuestProperty initial_properties[] = { {"ro.titan.test", "ready"} };
     if (titan_guest_properties_init(initial_properties, 1u) != 0) return 27;
     size_t n=0; DynLibFunction *t=titan_platform_base_symbols(&n);
-    if (!t || n != 444u || n > 448u) return 21;
+    if (!t || n != 452u || n > 512u) return 21;
     for (size_t i = 0; i < n; ++i) {
         if (!t[i].symbol || !t[i].symbol[0] || t[i].func == 0) return 22;
         for (size_t j = 0; j < i; ++j) {
@@ -66,7 +67,7 @@ int main(void) {
     GuestSchedYield sy=NULL;
     uint32_t *stack_guard = NULL;
     unsigned has_strdup=0, has_qsort=0, has_bsearch=0, has_acosf=0, has_zlib=0;
-    size_t asset_exports=0, looper_exports=0;
+    size_t asset_exports=0, looper_exports=0, fortify_exports=0;
     for(size_t i=0;i<n;i++){
         if(!strcmp(t[i].symbol,"memcpy")) cp=(GuestMemcpy)t[i].func;
         if(!strcmp(t[i].symbol,"strlen")) sl=(GuestStrlen)t[i].func;
@@ -78,6 +79,14 @@ int main(void) {
         if(!strcmp(t[i].symbol,"__system_property_find")) property_find=(GuestPropertyFind)t[i].func;
         if(!strncmp(t[i].symbol,"AAsset",6)) ++asset_exports;
         if(!strncmp(t[i].symbol,"ALooper",7)) ++looper_exports;
+        if(!strcmp(t[i].symbol,"__vsnprintf_chk")) ++fortify_exports;
+        if(!strcmp(t[i].symbol,"__vsprintf_chk")) ++fortify_exports;
+        if(!strcmp(t[i].symbol,"__strncpy_chk2")) ++fortify_exports;
+        if(!strcmp(t[i].symbol,"__strchr_chk")) ++fortify_exports;
+        if(!strcmp(t[i].symbol,"__strrchr_chk")) ++fortify_exports;
+        if(!strcmp(t[i].symbol,"__read_chk")) ++fortify_exports;
+        if(!strcmp(t[i].symbol,"__write_chk")) ++fortify_exports;
+        if(!strcmp(t[i].symbol,"__openat_2")) ++fortify_exports;
         if(!strcmp(t[i].symbol,"__aeabi_memset")) ams=(GuestAeabiMemset)t[i].func;
         if(!strcmp(t[i].symbol,"__cxa_atexit")) ca=(GuestCxaAtexit)t[i].func;
         if(!strcmp(t[i].symbol,"__cxa_finalize")) cf=(GuestCxaFinalize)t[i].func;
@@ -95,7 +104,7 @@ int main(void) {
         if(!strcmp(t[i].symbol,"deflateInit2_") || !strcmp(t[i].symbol,"crc32")) has_zlib++;
         if(!strcmp(t[i].symbol,"__stack_chk_guard")) stack_guard=(uint32_t *)t[i].func;
     }
-    if(!cp||!sl||!pw||!sf||!lw||!lv||!property_get||!property_find||!ams||!ca||!cf||!mchk||!cchk||!lchk||!cgt||!gtv||!guid||!sy||asset_exports!=11u||looper_exports!=8u) return 1;
+    if(!cp||!sl||!pw||!sf||!lw||!lv||!property_get||!property_find||!ams||!ca||!cf||!mchk||!cchk||!lchk||!cgt||!gtv||!guid||!sy||asset_exports!=11u||looper_exports!=8u||fortify_exports!=8u) return 1;
     if(!has_strdup||!has_qsort||!has_bsearch||!has_acosf||has_zlib!=2||!stack_guard||
        *stack_guard==0||(*stack_guard&0xffu)!=0) return 26;
     {
@@ -151,6 +160,6 @@ int main(void) {
             return 24;
         if (combined != NULL || combined_count != 0) return 25;
     }
-    puts("Titan platform guest-PCS libc/libm/Android provider test (444 entries): PASS");
+    puts("Titan platform guest-PCS libc/libm/Android provider test (452 entries): PASS");
     return 0;
 }
