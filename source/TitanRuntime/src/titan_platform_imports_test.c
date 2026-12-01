@@ -52,7 +52,7 @@ int main(void) {
     const TitanGuestProperty initial_properties[] = { {"ro.titan.test", "ready"} };
     if (titan_guest_properties_init(initial_properties, 1u) != 0) return 27;
     size_t n=0; DynLibFunction *t=titan_platform_base_symbols(&n);
-    if (!t || n != 489u || n > 512u) return 21;
+    if (!t || n != 538u || n > 576u) return 21;
     for (size_t i = 0; i < n; ++i) {
         if (!t[i].symbol || !t[i].symbol[0] || t[i].func == 0) return 22;
         for (size_t j = 0; j < i; ++j) {
@@ -68,7 +68,7 @@ int main(void) {
     GuestSchedYield sy=NULL;
     uint32_t *stack_guard = NULL;
     unsigned has_strdup=0, has_qsort=0, has_bsearch=0, has_acosf=0, has_zlib=0;
-    size_t asset_exports=0, looper_exports=0, fortify_exports=0, stdio_exports=0;
+    size_t asset_exports=0, looper_exports=0, fortify_exports=0, stdio_exports=0, locale_exports=0;
     for(size_t i=0;i<n;i++){
         if(!strcmp(t[i].symbol,"memcpy")) cp=(GuestMemcpy)t[i].func;
         if(!strcmp(t[i].symbol,"strlen")) sl=(GuestStrlen)t[i].func;
@@ -125,6 +125,51 @@ int main(void) {
         if(!strcmp(t[i].symbol,"__fgets_chk")) ++stdio_exports;
         if(!strcmp(t[i].symbol,"__fwrite_chk")) ++stdio_exports;
         if(!strcmp(t[i].symbol,"setbuf")) ++stdio_exports;
+        if(!strcmp(t[i].symbol,"setlocale")) ++locale_exports;
+        if(!strcmp(t[i].symbol,"newlocale")) ++locale_exports;
+        if(!strcmp(t[i].symbol,"freelocale")) ++locale_exports;
+        if(!strcmp(t[i].symbol,"uselocale")) ++locale_exports;
+        if(!strcmp(t[i].symbol,"localeconv")) ++locale_exports;
+        if(!strcmp(t[i].symbol,"__ctype_get_mb_cur_max")) ++locale_exports;
+        if(!strcmp(t[i].symbol,"iswalpha_l")) ++locale_exports;
+        if(!strcmp(t[i].symbol,"iswblank_l")) ++locale_exports;
+        if(!strcmp(t[i].symbol,"iswcntrl_l")) ++locale_exports;
+        if(!strcmp(t[i].symbol,"iswdigit_l")) ++locale_exports;
+        if(!strcmp(t[i].symbol,"iswlower_l")) ++locale_exports;
+        if(!strcmp(t[i].symbol,"iswprint_l")) ++locale_exports;
+        if(!strcmp(t[i].symbol,"iswpunct_l")) ++locale_exports;
+        if(!strcmp(t[i].symbol,"iswspace_l")) ++locale_exports;
+        if(!strcmp(t[i].symbol,"iswupper_l")) ++locale_exports;
+        if(!strcmp(t[i].symbol,"iswxdigit_l")) ++locale_exports;
+        if(!strcmp(t[i].symbol,"mbrlen")) ++locale_exports;
+        if(!strcmp(t[i].symbol,"mbrtowc")) ++locale_exports;
+        if(!strcmp(t[i].symbol,"mbsnrtowcs")) ++locale_exports;
+        if(!strcmp(t[i].symbol,"mbsrtowcs")) ++locale_exports;
+        if(!strcmp(t[i].symbol,"mbtowc")) ++locale_exports;
+        if(!strcmp(t[i].symbol,"strcoll_l")) ++locale_exports;
+        if(!strcmp(t[i].symbol,"strftime_l")) ++locale_exports;
+        if(!strcmp(t[i].symbol,"strtold_l")) ++locale_exports;
+        if(!strcmp(t[i].symbol,"strtoll_l")) ++locale_exports;
+        if(!strcmp(t[i].symbol,"strtoull_l")) ++locale_exports;
+        if(!strcmp(t[i].symbol,"strxfrm_l")) ++locale_exports;
+        if(!strcmp(t[i].symbol,"towlower_l")) ++locale_exports;
+        if(!strcmp(t[i].symbol,"towupper_l")) ++locale_exports;
+        if(!strcmp(t[i].symbol,"wcrtomb")) ++locale_exports;
+        if(!strcmp(t[i].symbol,"wcscoll_l")) ++locale_exports;
+        if(!strcmp(t[i].symbol,"wcslen")) ++locale_exports;
+        if(!strcmp(t[i].symbol,"wcsnrtombs")) ++locale_exports;
+        if(!strcmp(t[i].symbol,"wcstod")) ++locale_exports;
+        if(!strcmp(t[i].symbol,"wcstof")) ++locale_exports;
+        if(!strcmp(t[i].symbol,"wcstol")) ++locale_exports;
+        if(!strcmp(t[i].symbol,"wcstold")) ++locale_exports;
+        if(!strcmp(t[i].symbol,"wcstoll")) ++locale_exports;
+        if(!strcmp(t[i].symbol,"wcstoul")) ++locale_exports;
+        if(!strcmp(t[i].symbol,"wcstoull")) ++locale_exports;
+        if(!strcmp(t[i].symbol,"wcsxfrm_l")) ++locale_exports;
+        if(!strcmp(t[i].symbol,"wctob")) ++locale_exports;
+        if(!strcmp(t[i].symbol,"wmemcmp")) ++locale_exports;
+        if(!strcmp(t[i].symbol,"btowc")) ++locale_exports;
+        if(!strcmp(t[i].symbol,"mbsinit")) ++locale_exports;
         if(!strcmp(t[i].symbol,"__aeabi_memset")) ams=(GuestAeabiMemset)t[i].func;
         if(!strcmp(t[i].symbol,"__cxa_atexit")) ca=(GuestCxaAtexit)t[i].func;
         if(!strcmp(t[i].symbol,"__cxa_finalize")) cf=(GuestCxaFinalize)t[i].func;
@@ -142,7 +187,7 @@ int main(void) {
         if(!strcmp(t[i].symbol,"deflateInit2_") || !strcmp(t[i].symbol,"crc32")) has_zlib++;
         if(!strcmp(t[i].symbol,"__stack_chk_guard")) stack_guard=(uint32_t *)t[i].func;
     }
-    if(!cp||!sl||!pw||!sf||!lw||!lv||!property_get||!property_find||!ams||!ca||!cf||!mchk||!cchk||!lchk||!cgt||!gtv||!guid||!sy||asset_exports!=11u||looper_exports!=8u||fortify_exports!=8u||stdio_exports!=37u) return 1;
+    if(!cp||!sl||!pw||!sf||!lw||!lv||!property_get||!property_find||!ams||!ca||!cf||!mchk||!cchk||!lchk||!cgt||!gtv||!guid||!sy||asset_exports!=11u||looper_exports!=8u||fortify_exports!=8u||stdio_exports!=41u||locale_exports!=45u) return 1;
     if(!has_strdup||!has_qsort||!has_bsearch||!has_acosf||has_zlib!=2||!stack_guard||
        *stack_guard==0||(*stack_guard&0xffu)!=0) return 26;
     {
@@ -198,6 +243,6 @@ int main(void) {
             return 24;
         if (combined != NULL || combined_count != 0) return 25;
     }
-    puts("Titan platform guest-PCS libc/libm/Android provider test (489 entries): PASS");
+    puts("Titan platform guest-PCS libc/libm/Android provider test (538 entries): PASS");
     return 0;
 }
