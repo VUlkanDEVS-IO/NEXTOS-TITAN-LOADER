@@ -11,6 +11,7 @@
 #include <string.h>
 #include <sys/types.h>
 #include <unistd.h>
+#include <wchar.h>
 
 typedef struct TestBionicSbuf { unsigned char *base; int32_t size; } TestBionicSbuf;
 typedef struct TestBionicFile {
@@ -44,6 +45,10 @@ typedef long (TITAN_GUEST_ABI *GuestFtell)(TestBionicFile *);
 typedef char *(TITAN_GUEST_ABI *GuestFgets)(char *, int, TestBionicFile *);
 typedef int (TITAN_GUEST_ABI *GuestFputs)(const char *, TestBionicFile *);
 typedef int (TITAN_GUEST_ABI *GuestFputc)(int, TestBionicFile *);
+typedef wint_t (TITAN_GUEST_ABI *GuestFgetwc)(TestBionicFile *);
+typedef wint_t (TITAN_GUEST_ABI *GuestFputwc)(wchar_t, TestBionicFile *);
+typedef wint_t (TITAN_GUEST_ABI *GuestGetwc)(TestBionicFile *);
+typedef wint_t (TITAN_GUEST_ABI *GuestUngetwc)(wint_t, TestBionicFile *);
 typedef int (TITAN_GUEST_ABI *GuestGetc)(TestBionicFile *);
 typedef int (TITAN_GUEST_ABI *GuestUngetc)(int, TestBionicFile *);
 typedef int (TITAN_GUEST_ABI *GuestFileFlag)(TestBionicFile *);
@@ -87,12 +92,12 @@ static int call_vsscanf(GuestVsscanf fn, const char *input,
 }
 
 int main(void) {
-    DynLibFunction table[37] = {{0}};
-    if (titan_guest_stdio_append_symbols(table, 37u, 0u) != 37u) return 1;
-    DynLibFunction *sF_symbol = find_symbol(table, 37u, "__sF");
-    DynLibFunction *stdin_symbol = find_symbol(table, 37u, "stdin");
-    DynLibFunction *stdout_symbol = find_symbol(table, 37u, "stdout");
-    DynLibFunction *stderr_symbol = find_symbol(table, 37u, "stderr");
+    DynLibFunction table[41] = {{0}};
+    if (titan_guest_stdio_append_symbols(table, 41u, 0u) != 41u) return 1;
+    DynLibFunction *sF_symbol = find_symbol(table, 41u, "__sF");
+    DynLibFunction *stdin_symbol = find_symbol(table, 41u, "stdin");
+    DynLibFunction *stdout_symbol = find_symbol(table, 41u, "stdout");
+    DynLibFunction *stderr_symbol = find_symbol(table, 41u, "stderr");
     if (!sF_symbol || !stdin_symbol || !stdout_symbol || !stderr_symbol) return 2;
     TestBionicFile *standard = (TestBionicFile *)sF_symbol->func;
     if (*(TestBionicFile **)stdin_symbol->func != &standard[0] ||
@@ -100,7 +105,7 @@ int main(void) {
         *(TestBionicFile **)stderr_symbol->func != &standard[2] ||
         standard[0].file != 0 || standard[1].file != 1 || standard[2].file != 2) return 3;
 
-#define FN(name, type) ((type)find_symbol(table, 37u, name)->func)
+#define FN(name, type) ((type)find_symbol(table, 41u, name)->func)
     GuestFopen fopen_guest = FN("fopen", GuestFopen);
     GuestFdopen fdopen_guest = FN("fdopen", GuestFdopen);
     GuestFclose fclose_guest = FN("fclose", GuestFclose);
@@ -112,6 +117,10 @@ int main(void) {
     GuestFgets fgets_guest = FN("fgets", GuestFgets);
     GuestFputs fputs_guest = FN("fputs", GuestFputs);
     GuestFputc fputc_guest = FN("fputc", GuestFputc);
+    GuestFgetwc fgetwc_guest = FN("fgetwc", GuestFgetwc);
+    GuestFputwc fputwc_guest = FN("fputwc", GuestFputwc);
+    GuestGetwc getwc_guest = FN("getwc", GuestGetwc);
+    GuestUngetwc ungetwc_guest = FN("ungetwc", GuestUngetwc);
     GuestGetc getc_guest = FN("getc", GuestGetc);
     GuestUngetc ungetc_guest = FN("ungetc", GuestUngetc);
     GuestFileFlag feof_guest = FN("feof", GuestFileFlag);
@@ -150,35 +159,40 @@ int main(void) {
     if (fseek_guest(stream, 0, SEEK_END) != 0 ||
         call_vfprintf(vfprintf_guest, stream, "-%d", 42) != 3 ||
         ftell_guest(stream) != 14) return 13;
-    if (fclose_guest(stream) != 0) return 14;
+    if (fputwc_guest((wchar_t)0x20acu, stream) != (wint_t)0x20acu ||
+        fseek_guest(stream, 14, SEEK_SET) != 0 ||
+        fgetwc_guest(stream) != (wint_t)0x20acu ||
+        ungetwc_guest((wint_t)0x03a9u, stream) != (wint_t)0x03a9u ||
+        getwc_guest(stream) != (wint_t)0x03a9u) return 14;
+    if (fclose_guest(stream) != 0) return 19;
 
     int fd = titan_guest_fs_openat_guest(AT_FDCWD, path, O_RDONLY, 0u);
-    if (fd < 0) return 15;
+    if (fd < 0) return 20;
     stream = fdopen_guest(fd, "r");
-    if (!stream || fileno_guest(stream) != fd) return 16;
+    if (!stream || fileno_guest(stream) != fd) return 21;
     memset(line, 0, sizeof(line));
     if (fgets_chk(line, 8, stream, sizeof(line)) != line ||
-        strcmp(line, "hello\n") != 0) return 17;
-    if (fclose_guest(stream) != 0) return 18;
+        strcmp(line, "hello\n") != 0) return 22;
+    if (fclose_guest(stream) != 0) return 23;
 
     stream = fopen_guest(path, "a");
-    if (!stream) return 19;
+    if (!stream) return 24;
     if (fwrite_chk("++", 1u, 2u, stream, 2u) != 2u ||
         fputs_guest("!", stream) != 0 || fputc_guest('\n', stream) != '\n')
-        return 20;
-    if (fclose_guest(stream) != 0) return 21;
+        return 25;
+    if (fclose_guest(stream) != 0) return 26;
 
     char formatted[32] = {0};
     if (call_vsnprintf(vsnprintf_guest, formatted, sizeof(formatted),
                        "%s-%d", "stdio", 7) != 7 ||
-        strcmp(formatted, "stdio-7") != 0) return 22;
+        strcmp(formatted, "stdio-7") != 0) return 27;
     char *allocated = NULL;
     if (call_vasprintf(vasprintf_guest, &allocated, "alloc-%d", 9) != 7 ||
-        strcmp(allocated, "alloc-9") != 0) return 23;
+        strcmp(allocated, "alloc-9") != 0) return 28;
     free(allocated);
     int parsed = 0;
     if (call_vsscanf(vsscanf_guest, "value=31", "value=%d", &parsed) != 1 ||
-        parsed != 31) return 24;
+        parsed != 31) return 29;
 
     char host_path[128];
     snprintf(host_path, sizeof(host_path), "/tmp/%s", path);
