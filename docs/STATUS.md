@@ -1,5 +1,19 @@
 # Estado do projeto
 
+Atualizado em 2026-12-01. Build 697 foi aprovada em host, ARMHF/QEMU e na validação do pacote DarkLauncher. A expansão adicionou um provider zlib guest-PCS real, sem ativar o launch do jogo.
+
+## Build 697 — provider zlib guest-PCS (CI aprovado)
+
+- Adicionado `titan_guest_zlib.c` com 30 exports funcionais baseados na biblioteca zlib: versionamento, compressão/descompressão, streaming deflate/inflate, CRC32, Adler32, cópia/reset de streams e parâmetros.
+- `deflateInit_/` e `inflateInit_/` validam versão principal e tamanho de `z_stream`; no alvo ARM32, o código exige layout de 56 bytes com offsets de campos conferidos em compilação.
+- O provider só é anexado no ARM32 quando a zlib ligada é exatamente 1.2.11, correspondente à baseline documentada para Android API 28+ / minSdk 29. Se a versão ou ABI não corresponder, os exports zlib são omitidos e os imports continuam sem resolução.
+- O CI usa a biblioteca zlib ARMHF estática 1.2.11 nos testes QEMU, além de self-tests host para compressão, descompressão, streaming, callbacks de alocação, CRC32 e Adler32.
+- Tabela Titan: 422 exports quando zlib é compatível (392 anteriores + 30 zlib). O limite permanece 448.
+- CI aprovado: [Build 697 — Actions](https://github.com/VUlkanDEVS-IO/NEXTOS-TITAN-LOADER/actions/runs/46756787204), commit `822d58964755eb0aaec4736e2c9b149eec87f725`.
+- Artefato `darklauncher-r36s-armhf`, ID `15545399626` (97.300 bytes); screenshots `nextos-launcher-screenshots`, ID `15545444578` (19.113 bytes). Retenção até 2027-03-01.
+- A auditoria estática dos 14 ELF oficiais ainda não foi reexecutada contra a nova tabela: os 353 nomes/607 ocorrências da Build 696 permanecem uma contagem antiga, não uma métrica atualizada. Não subtraímos imports zlib sem confrontar os nomes exatos.
+- Nenhum ELF oficial foi carregado/relocado e nenhum APK foi executado. ART, Binder/Framework, JNI real, NDK asset/window lifecycle, EGL/GLES, FMOD e o teste físico continuam pendentes.
+
 Atualizado em 2026-11-30. Build 695 foi aprovada na CI. A Build 696 ampliou providers libc/libm orientados pela auditoria oficial do XAPK e foi aprovada na CI.
 
 ## Build 696 — providers libc/libm guiados pelo APK (CI aprovado)
@@ -9,7 +23,7 @@ Atualizado em 2026-11-30. Build 695 foi aprovada na CI. A Build 696 ampliou prov
 - `qsort/bsearch` usam trampoline de callback AAPCS por thread; o canary usa `getrandom(GRND_NONBLOCK)` e fallback.
 - Capacidade da tabela de 384 para 448; total esperado 392 exports entre base/filesystem/pthread.
 - Testes host e ARMHF/QEMU passaram, incluindo tabela com 392 exports, helpers ARM EABI, busca/ordenação, matemática e canary.
-- O cruzamento nominal remanescente fica em 353 nomes/607 ocorrências. Não são expostos wrappers falsos para stdio/FILE, EGL/GLES ou serviços Android.
+- O cruzamento nominal remanescente de 353 nomes/607 ocorrências é a fotografia pré-Build 697 e não foi recalculada. Não são expostos wrappers falsos para stdio/FILE, EGL/GLES ou serviços Android.
 - Run CI aprovado: [Build 696 — Actions](https://github.com/VUlkanDEVS-IO/NEXTOS-TITAN-LOADER/actions/runs/46552434125). Commit de código `11a60f99ca06c8aa698c6d61d0ccfc1638ca0aa4`.
 - Artefato `darklauncher-r36s-armhf`, ID `15441259665` (97.215 bytes); screenshots `nextos-launcher-screenshots`, ID `15441487482` (19.113 bytes). Retenção até 2027-03-01.
 
@@ -28,10 +42,10 @@ Atualizado em 2026-11-30. Build 695 foi aprovada na CI. A Build 696 ampliou prov
 
 ## Estado real do pacote
 
-- Artefato mais recente: `darklauncher-r36s-armhf.zip`, Actions artifact ID `15438186996` (expira em 2027-03-01).
-- Capturas da interface: `nextos-launcher-screenshots`, artifact ID `15438636383` (expira em 2027-03-01).
+- Artefato mais recente: `darklauncher-r36s-armhf.zip`, Actions artifact ID `15545399626` (expira em 2027-03-01).
+- Capturas da interface: `nextos-launcher-screenshots`, artifact ID `15545444578` (expira em 2027-03-01).
 - Conteúdo: launcher SDL2 ARMHF, probe Android-host, scripts de importação/diagnóstico, perfis, documentação e fontes experimentais do linker.
-- Testado na Build 693: auditoria dos APKs/runtime, parser e grafo de dependências ELF, linker ARM32 (mapa, símbolos, TLS/EXIDX), JNI/ART preflight, providers guest-PCS, sandbox filesystem/virtual-FD, pthread/TLS, ABI ARMHF host ↔ ARM32 softfp guest, compilação cruzada ARMHF, execução de testes ARM32 sob QEMU, capturas, montagem e integridade do ZIP.
+- Testado na Build 697: self-tests da auditoria APK/runtime, parser e grafo ELF, linker ARM32, JNI/ART preflight, provider zlib guest-PCS e demais providers, sandbox filesystem/virtual-FD, pthread/TLS, ABI ARMHF host ↔ ARM32 softfp guest, compilação ARMHF, testes ARM32 sob QEMU, capturas, montagem e integridade do ZIP.
 - Ainda não testado no R36S físico: boot pelo firmware, presença/versão de SDL2, controles reais, áudio, rede, EGL/GLES ou memória disponível.
 - Limite funcional: o launcher não executa o Clash Royale. O adaptador continua bloqueando o launch porque ART, Bionic e Android Framework não formam ainda um guest Android funcional.
 - O estado `PREPARADO` significa somente que o arquivo foi extraído/preparado no cartão SD; não significa instalação Android nem execução do jogo.

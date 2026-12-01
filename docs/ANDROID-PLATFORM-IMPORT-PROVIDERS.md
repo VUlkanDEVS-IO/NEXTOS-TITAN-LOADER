@@ -4,7 +4,7 @@
 
 `titan_platform_imports.c` exposes a guest AAPCS symbol table. Each exported function has an explicit `TITAN_GUEST_ABI` entrypoint and calls the normal ARMHF host libc/libm internally.
 
-Build 696 is CI-approved: 39 new guest-PCS entries were added over the previously validated 353-entry table, for 392 uniquely named exported entries.
+Build 697 is CI-approved: the validated 392-entry base/filesystem/pthread table is extended by 30 real zlib guest-PCS exports, for 422 uniquely named entries when the ARM32 zlib 1.2.11 ABI gate passes. The table capacity remains 448.
 
 - libc memory/string: existing memory and common string operations plus `strdup`, `strndup`, `memmem`, `strcasestr`, `strsep` and `strtok_r`
 - allocation: `malloc`, `calloc`, `realloc`, `free`, `posix_memalign`
@@ -19,6 +19,7 @@ Build 696 is CI-approved: 39 new guest-PCS entries were added over the previousl
 - process/search helpers: `gettid`, `qsort` and `bsearch`; sort/search callbacks are invoked through a thread-local AAPCS trampoline
 - locale probe: `__ctype_get_mb_cur_max` currently reports host `MB_CUR_MAX`; locale object/state APIs remain unsupported
 - errno accessor: `__errno`, mapped to the host thread's errno slot
+- zlib: 30 wrappers call the real host zlib implementation for version queries, DEFLATE/INFLATE streams, one-shot compression/decompression, CRC32 and Adler32. Initialization validates the zlib major version and `sizeof(z_stream)`; ARM32 builds statically test against zlib 1.2.11 and assert the 56-byte 32-bit structure offsets. The ARM32 provider is omitted if the linked zlib version is not exactly 1.2.11, leaving imports unresolved instead of pretending compatibility.
 
 The loader convenience entrypoint `titan_native_loader_init_clash_royale_platform()` now supplies this table automatically. Additional verified guest-PCS platform functions can still be passed through the lower-level API.
 The backend hook is `titan_platform_compose_symbols()` plus `titan_native_loader_init_clash_royale_with_backend()`. It merges the built-in table with an explicitly supplied guest-PCS backend table and rejects duplicate symbol names. This is the extension point for a future Android Native, EGL, or GLES backend; it does not itself provide those APIs.
@@ -45,12 +46,12 @@ CI compiles and runs the provider self-test on the host and as ARMHF under QEMU.
 
 ## Next implementation order
 
-1. Expand the filesystem sandbox with stat/fstat translation, directory enumeration, cwd, openat, mmap and virtual-FD poll/select.
-2. Expand and harden the first Bionic pthread bridge: attribute translation, cancellation/cleanup and concurrent stress tests.
-3. Improve the guest dynamic-loader scope to honor per-handle dependency visibility, add `dladdr` and ARM EHABI `dl_unwind_find_exidx`, and track handle references.
-4. Connect Android assets and native window calls to a real JNI/surface bridge.
+1. Re-run the exact official ARM32 import resolution audit against the Build 697 table; do not infer coverage from names alone.
+2. Continue Android NDK work from exact imports and signatures. `AAsset*` requires a real JNI-to-asset-manager handle bridge; `ANativeWindow_*` requires the surface lifecycle. Keep both unresolved until those backends exist.
+3. Complete Bionic TLS/TCB, process/signal and locale semantics only with verified layouts and lifecycle tests.
+4. Expand C++ ABI providers needed by libc++/FMOD and validate against the actual official ELF modules.
 5. Add EGL/GLES only after the R36S GPU driver and surface path are measured on device.
-6. Validate the actual official FMOD and libc++ ELF modules only after their C++ ABI, pthread, TLS and filesystem dependencies are available.
+6. Integrate the provider catalog into the real ARM32 guest loader and test all 14 official modules before any constructors or JNI_OnLoad.
 
 ## Additional official-XAPK import classification
 

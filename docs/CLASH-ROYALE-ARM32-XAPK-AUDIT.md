@@ -87,3 +87,8 @@ A compilação e os novos fixtures host/ARMHF/QEMU ainda precisam passar na CI a
 6. Testar em hardware R36S.
 
 **Conclusão:** o XAPK oficial foi inventariado e o bloqueio de metadados de versão ELF está sendo tratado no linker. A etapa ainda não inicia o Clash Royale: runtime Android, providers, APIs gráficas e validação física continuam pendentes.
+
+
+## Nota posterior à auditoria — Build 697
+
+A Build 697 adicionou 30 exports guest-PCS reais para a API zlib, com teste ARMHF/QEMU e gate ARM32 para zlib 1.2.11 e layout `z_stream` de 56 bytes. O relatório estático acima foi gerado antes dessa alteração e ainda não foi reexecutado contra a tabela Build 697. Portanto, os totais de imports/resolução desta auditoria permanecem históricos; nenhum símbolo ou ocorrência foi subtraído sem confrontar o arquivo `symbol-resolution-audit.json` exato. A nova implementação não carrega nem executa os ELF oficiais.

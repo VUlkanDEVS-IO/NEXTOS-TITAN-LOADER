@@ -1,3 +1,14 @@
+## Build 697 — provider zlib guest-PCS (CI aprovado)
+
+- Adicionado `titan_guest_zlib.c` e o header `titan_guest_zlib.h`, com 30 exports funcionais sobre zlib: `zlibVersion`, `deflateInit_`/`deflateInit2_`, `deflate`/end/reset/copy/params/dictionary/bound, equivalentes principais de inflate, `compress`/`compress2`/`uncompress`/`uncompress2`, CRC32, Adler32 e funções auxiliares.
+- A ABI ARM32 é verificada em compilação: `z_stream` de 56 bytes e offsets dos 14 campos. O provider só é anexado ao catálogo ARM32 quando `zlibVersion()` é exatamente 1.2.11; em caso de incompatibilidade, a tabela base continua disponível, mas símbolos zlib ficam ausentes e o linker deve falhar fechado.
+- Os wrappers de inicialização validam versão principal e tamanho do stream antes de chamar a implementação zlib real; nenhuma função de sucesso artificial foi adicionada.
+- Testes exercitam compressão/descompressão real, streaming deflate/inflate, callbacks guest de alocação/liberação, CRC32 conhecido, Adler32 e rejeição de versão/tamanho incompatíveis.
+- CI run 46756787204: host tests, cross-compile ARMHF, testes QEMU com libz.a ARMHF 1.2.11, capturas SDL, montagem do ZIP e validador do pacote concluíram com sucesso.
+- Artefatos: `darklauncher-r36s-armhf` ID `15545399626` (97.300 bytes) e `nextos-launcher-screenshots` ID `15545444578` (19.113 bytes), expiração em 2027-03-01.
+- O catálogo tem 422 exports no ambiente compatível (392 anteriores + 30 zlib; limite 448). O cruzamento com `symbol-resolution-audit.json` ainda precisa ser reexecutado; por isso não atribuímos redução numérica aos 353 nomes/607 ocorrências ainda registrados após Build 696.
+- Não carregou nenhum ELF oficial nem iniciou o APK. Android NDK asset/window, Binder/Framework/ART, EGL/GLES, FMOD, input e teste físico continuam bloqueadores.
+
 ## Build 696 — expansão conservadora dos providers ARM32 (CI aprovado)
 
 - Adicionados 39 exports selecionados diretamente dos 392 nomes sem correspondência estática após a Build 695; os novos nomes correspondem a 70 ocorrências de imports no split oficial.

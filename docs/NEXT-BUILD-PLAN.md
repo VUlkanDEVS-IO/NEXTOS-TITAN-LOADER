@@ -1,3 +1,11 @@
+## Build 697 — zlib e validação guest-PCS (CI aprovado)
+
+- 30 funções zlib reais adicionadas à tabela guest-PCS; total 422 exports quando o zlib ARM32 1.2.11 compatível está presente (limite 448).
+- ARMHF/QEMU testou a implementação zlib estática 1.2.11, incluindo compressão, streaming, checksums, callbacks e layout `z_stream` de 56 bytes.
+- O provider é omitido se a versão ARM32 não for 1.2.11; a dependência não é marcada como resolvida.
+- CI run 46756787204 aprovou host, ARMHF/QEMU e validação do pacote DarkLauncher.
+- Próxima prioridade: reexecutar `symbol-resolution-audit.json` contra a tabela Build697 e selecionar os imports NDK pelo nome/signatura real. Não criar stubs para `AAsset*`, `ANativeWindow_*`, EGL/GLES, ART ou Binder.
+
 ## Build 696 — prioridade após a expansão inicial
 
 - CI aprovou 392 exports únicos na tabela e os novos wrappers; dos 392 nomes pendentes do cruzamento anterior, 39 foram selecionados e cobrem 70 ocorrências.
