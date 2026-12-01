@@ -14,7 +14,7 @@
 #include <unistd.h>
 #include <zlib.h>
 
-#define TITAN_ASSET_MAX_APKS 64u
+#define TITAN_ASSET_MAX_APKS 128u
 #define TITAN_ZIP_EOCD_MAX 65557u
 #define TITAN_ZIP_NAME_MAX 4096u
 #define TITAN_ASSET_BUFFER_LIMIT (128u * 1024u * 1024u)
