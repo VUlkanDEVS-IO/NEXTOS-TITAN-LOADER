@@ -95,8 +95,15 @@ int main(void) {
         snprintf(path, sizeof(path), "%s/%s", dir, expected[i]);
         if (write_minimal_elf(path, 0x05000200u) != 0) return 2;
     }
-    if (titan_native_loader_init_clash_royale_platform(&loader, dir) != 0) {
-        fprintf(stderr, "constructor-deferred provider loader failed\n");
+    size_t provider_count = 0;
+    DynLibFunction *provider_symbols = titan_platform_base_symbols(&provider_count);
+    fprintf(stderr, "native-loader provider table: ptr=%p count=%zu\\n",
+            (void *)provider_symbols, provider_count);
+    if (!provider_symbols || provider_count != 538u) return 30;
+    int loader_result = titan_native_loader_init_clash_royale_platform(&loader, dir);
+    if (loader_result != 0) {
+        fprintf(stderr, "constructor-deferred provider loader failed (rc=%d)\\n",
+                loader_result);
         return 3;
     }
     if (loader.module_count != 7 || loader.initialized != 1) return 4;
