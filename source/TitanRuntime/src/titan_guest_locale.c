@@ -27,6 +27,7 @@ _Static_assert(sizeof(TitanGuestLocale) == 4, "Bionic ARM32 locale_t object is o
 _Static_assert(sizeof(TitanBionicMbState) == 4, "Bionic ARM32 mbstate_t is four bytes");
 _Static_assert(sizeof(struct lconv) == 56, "Bionic ARM32 lconv layout size");
 _Static_assert(offsetof(struct lconv, int_p_cs_precedes) == 48, "Bionic lconv international fields offset");
+_Static_assert(offsetof(struct lconv, int_n_sign_posn) == 53, "Bionic lconv final field offset");
 #endif
 
 #define TITAN_BIONIC_LC_ALL_MASK 0x1fbf
@@ -38,7 +39,10 @@ _Static_assert(offsetof(struct lconv, int_p_cs_precedes) == 48, "Bionic lconv in
 static int g_global_utf8 = 1;
 static pthread_mutex_t g_locale_lock = PTHREAD_MUTEX_INITIALIZER;
 static __thread TitanGuestLocale *g_thread_locale;
-static __thread TitanBionicMbState g_private_mbstate;
+static __thread TitanBionicMbState g_private_mbrtowc_state;
+static __thread TitanBionicMbState g_private_wcrtomb_state;
+static __thread TitanBionicMbState g_private_mbsrtowcs_state;
+static __thread TitanBionicMbState g_private_wcsnrtombs_state;
 static locale_t g_host_utf8_locale;
 static pthread_once_t g_host_locale_once = PTHREAD_ONCE_INIT;
 
@@ -81,7 +85,7 @@ static size_t state_reset_illegal(TitanBionicMbState *state, int error) {
 
 static size_t guest_mbrtowc_impl(wchar_t *output, const char *input,
                                   size_t input_size, TitanBionicMbState *state) {
-    if (!state) state = &g_private_mbstate;
+    if (!state) state = &g_private_mbrtowc_state;
     if (state->seq[3] != 0) return state_reset_illegal(state, EINVAL);
     if (!input) {
         input = "";
@@ -138,7 +142,7 @@ static size_t guest_mbrtowc_impl(wchar_t *output, const char *input,
 
 static size_t guest_wcrtomb_impl(char *output, wchar_t value,
                                   TitanBionicMbState *state) {
-    if (!state) state = &g_private_mbstate;
+    if (!state) state = &g_private_wcrtomb_state;
     if (!output) return state_reset_return(state, 1u);
     if (value == L'\0') {
         output[0] = '\0';
@@ -319,7 +323,7 @@ static size_t TITAN_GUEST_ABI guest_mbrlen(const char *s, size_t n,
 static size_t TITAN_GUEST_ABI guest_mbsnrtowcs(wchar_t *dst, const char **src,
                                                 size_t nmc, size_t len,
                                                 TitanBionicMbState *state) {
-    if (!state) state = &g_private_mbstate;
+    if (!state) state = &g_private_mbsrtowcs_state;
     if (nmc > 0 && state_bytes_so_far(state) > 0 && (uint8_t)(*src)[0] < 0x80u)
         return state_reset_illegal(state, EILSEQ);
 
@@ -387,7 +391,7 @@ static size_t TITAN_GUEST_ABI guest_wcrtomb(char *s, wchar_t wc,
 static size_t TITAN_GUEST_ABI guest_wcsnrtombs(char *dst, const wchar_t **src,
                                                 size_t nwc, size_t len,
                                                 TitanBionicMbState *state) {
-    if (!state) state = &g_private_mbstate;
+    if (!state) state = &g_private_wcsnrtombs_state;
     if (!state_is_initial(state)) return state_reset_illegal(state, EILSEQ);
     char temporary[TITAN_BIONIC_MB_LEN_MAX];
     size_t i, out, count;
