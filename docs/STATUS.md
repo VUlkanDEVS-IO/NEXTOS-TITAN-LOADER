@@ -1,6 +1,19 @@
 # Estado do projeto
 
-Atualizado em 2026-12-01. Builds 697 a 700 aprovadas na CI. Build 698 reexecutou a auditoria dos 14 ELF ARM32 oficiais contra a tabela real de 422 exports; após resolução peer, 902 ocorrências tiveram correspondência nominal e 600 ocorrências/346 nomes continuaram pendentes. Build 699 adicionou logging Android e APIs Bionic de propriedades (425 exports). Build 700 adicionou o provider NDK de assets baseado nos ZIPs dos APKs (436 exports). A ligação com o JNI/ART real ainda falta; nenhuma dessas aprovações comprova execução do jogo, e o launch continua bloqueado.
+Atualizado em 2026-12-01. Builds 697 a 701 aprovadas na CI. Build 698 reexecutou a auditoria dos 14 ELF ARM32 oficiais contra a tabela real de 422 exports; após resolução peer, 902 ocorrências tiveram correspondência nominal e 600 ocorrências/346 nomes continuaram pendentes. Build 699 adicionou logging Android e APIs Bionic de propriedades (425 exports). Build 700 adicionou assets NDK baseados nos ZIPs dos APKs (436 exports). Build 701 adicionou ALooper com epoll/eventfd e tradução de FDs virtuais (444 exports). A ligação com JNI/ART real ainda falta; nenhuma aprovação comprova execução do jogo, e o launch continua bloqueado.
+
+## Build 701 — Android ALooper e virtual FDs (CI aprovado)
+
+- Adicionadas oito APIs guest AAPCS: ALooper_prepare/forThread/acquire/release/addFd/removeFd/pollOnce/wake.
+- Cada thread recebe um looper epoll/eventfd próprio; implementados IDs, callbacks guest-PCS, timeout, wake entre threads, refcount e remoção de descritores.
+- ALooper_addFd duplica o host FD por meio de titan_guest_fs_duplicate_host_fd, mas devolve o guest FD nos callbacks e em outFd. Isso mantém o isolamento do sandbox.
+- O bridge do filesystem agora oferece titan_guest_fs_adopt_host_fd e titan_guest_fs_duplicate_host_fd. AAsset_openFileDescriptor64 foi corrigido para devolver um FD virtual, não um host FD bruto.
+- Host, ARMHF e QEMU passaram: callbacks, timeout, wake/refcount cross-thread e fluxo de FDs virtuais.
+- Tabela: 444 exports únicos.
+- CI: [Build 701 — Actions](https://github.com/VUlkanDEVS-IO/NEXTOS-TITAN-LOADER/actions/runs/46766263721).
+- Artefato darklauncher-r36s-armhf ID 15549277634 (139.215 bytes); screenshots ID 15550148227. Retenção até 2027-03-01.
+- Limites: o looper precisa ser preparado na thread guest real; AssetManager ainda depende de ligação JNI/ART. ALooper_pollAll não está no import set e não foi implementado.
+- Relatório: [Build 701 — ALooper](BUILD-701-ALOOPER.md).
 
 ## Build 700 — Android NDK assets com APK ZIP backend (CI aprovado)
 
@@ -71,10 +84,10 @@ Atualizado em 2026-11-30. Build 695 foi aprovada na CI. A Build 696 ampliou prov
 
 ## Estado real do pacote
 
-- Artefato mais recente: `darklauncher-r36s-armhf.zip`, Actions artifact ID `15549532430` (expira em 2027-03-01).
-- Capturas da interface: `nextos-launcher-screenshots`, artifact ID `15550146905` (expira em 2027-03-01).
-- Conteúdo: launcher SDL2 ARMHF, probe Android-host, scripts de importação/diagnóstico, perfis, documentação, fontes experimentais do linker e provider Bionic de propriedades e provider NDK APK-backed de assets.
-- Testado até a Build 700: self-tests da auditoria APK/runtime, parser e grafo ELF, linker ARM32, JNI/ART preflight, provider zlib guest-PCS, logging/propriedades Bionic, assets NDK via ZIP, sandbox filesystem/virtual-FD, pthread/TLS, ABI ARMHF host ↔ ARM32 softfp guest, compilação ARMHF, testes ARM32 sob QEMU, capturas, montagem e integridade do ZIP.
+- Artefato mais recente: `darklauncher-r36s-armhf.zip`, Actions artifact ID `15549277634` (expira em 2027-03-01).
+- Capturas da interface: `nextos-launcher-screenshots`, artifact ID `15550148227` (expira em 2027-03-01).
+- Conteúdo: launcher SDL2 ARMHF, probe Android-host, scripts de importação/diagnóstico, perfis, documentação, fontes experimentais do linker e provider Bionic de propriedades e provider NDK APK-backed de assets, ALooper epoll/eventfd e ponte de FDs virtuais.
+- Testado até a Build 701: self-tests da auditoria APK/runtime, parser e grafo ELF, linker ARM32, JNI/ART preflight, provider zlib guest-PCS, logging/propriedades Bionic, assets NDK via ZIP, sandbox filesystem/virtual-FD, pthread/TLS, ABI ARMHF host ↔ ARM32 softfp guest, compilação ARMHF, testes ARM32 sob QEMU, capturas, montagem e integridade do ZIP.
 - Ainda não testado no R36S físico: boot pelo firmware, presença/versão de SDL2, controles reais, áudio, rede, EGL/GLES ou memória disponível.
 - Limite funcional: o launcher não executa o Clash Royale. O adaptador continua bloqueando o launch porque ART, Bionic e Android Framework não formam ainda um guest Android funcional.
 - O estado `PREPARADO` significa somente que o arquivo foi extraído/preparado no cartão SD; não significa instalação Android nem execução do jogo.
