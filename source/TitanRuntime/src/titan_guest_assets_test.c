@@ -2,6 +2,7 @@
 #define _FILE_OFFSET_BITS 64
 #include "titan_guest_assets.h"
 #include "titan_abi_bridge.h"
+#include "titan_guest_fs.h"
 
 #include <fcntl.h>
 #include <stdint.h>
@@ -103,10 +104,11 @@ int main(void) {
     close(temp);
     if (make_zip(path, "assets/hello.txt", payload, sizeof(payload) - 1u) != 0) return 2;
     const char *paths[] = {path};
-    if (titan_guest_assets_init(paths, 1u) != 0) return 3;
+    if (titan_guest_fs_init("/tmp") != 0) return 3;
+    if (titan_guest_assets_init(paths, 1u) != 0) return 4;
 
     DynLibFunction table[11] = {{0}};
-    if (titan_guest_assets_append_symbols(table, 11u, 0u) != 11u) return 4;
+    if (titan_guest_assets_append_symbols(table, 11u, 0u) != 11u) return 5;
     GuestFromJava from_java = (GuestFromJava)table[0].func;
     GuestAssetOpen open_asset = (GuestAssetOpen)table[1].func;
     GuestAssetClose close_asset = (GuestAssetClose)table[2].func;
@@ -119,12 +121,12 @@ int main(void) {
     GuestAssetGetRemaining64 remaining64 = (GuestAssetGetRemaining64)table[9].func;
     GuestAssetRead read_asset = (GuestAssetRead)table[10].func;
     int token = 7;
-    if (titan_guest_assets_bind_java_manager(&token) != 0) return 5;
+    if (titan_guest_assets_bind_java_manager(&token) != 0) return 6;
     void *manager = from_java(NULL, &token);
-    if (!manager || from_java(NULL, (void *)0x1234) != NULL) return 6;
+    if (!manager || from_java(NULL, (void *)0x1234) != NULL) return 7;
 
     void *asset = open_asset(manager, "hello.txt", 2);
-    if (!asset) return 7;
+    if (!asset) return 10;
     size_t payload_size = sizeof(payload) - 1u;
     if (get_length(asset) != (int32_t)payload_size ||
         get_length64(asset) != (int64_t)payload_size ||
@@ -146,14 +148,17 @@ int main(void) {
     int asset_fd = open_fd(asset, &start, &length);
     if (asset_fd < 0 || start != 0 || length != (int64_t)payload_size) return 16;
     unsigned char fd_data[sizeof(payload)] = {0};
-    if (pread(asset_fd, fd_data, payload_size, start) != (ssize_t)payload_size ||
-        memcmp(fd_data, payload, payload_size) != 0) return 17;
-    close(asset_fd);
+    int host_asset_fd = titan_guest_fs_duplicate_host_fd(asset_fd);
+    if (host_asset_fd < 0) return 17;
+    if (pread(host_asset_fd, fd_data, payload_size, start) != (ssize_t)payload_size ||
+        memcmp(fd_data, payload, payload_size) != 0) return 18;
+    close(host_asset_fd);
 
     close_asset(asset);
-    if (open_asset(manager, "missing.bin", 0) != NULL) return 18;
-    if (open_asset(manager, "../outside", 0) != NULL) return 19;
+    if (open_asset(manager, "missing.bin", 0) != NULL) return 19;
+    if (open_asset(manager, "../outside", 0) != NULL) return 20;
     titan_guest_assets_reset();
+    titan_guest_fs_shutdown();
     unlink(path);
     puts("Titan APK-backed Android NDK asset provider test: PASS");
     return 0;
