@@ -93,4 +93,4 @@ Build 702's eight fortified-libc exports are being tested separately. The next m
 
 ## Build 698 safety boundary
 
-No fake success stubs were added for EGL/GLES, ANativeWindow, assets, FILE streams, Binder, or ART. The launcher still blocks game launch. CI and static import coverage do not establish that Clash Royale runs on the R36S.
+No fake success stubs were added for EGL/GLES, ANativeWindow, FILE streams, Binder, or ART. Assets and ALooper now have partial real providers, but their JNI/ART startup integration is still pending. The launcher still blocks game launch. CI and static import coverage do not establish that Clash Royale runs on the R36S.
