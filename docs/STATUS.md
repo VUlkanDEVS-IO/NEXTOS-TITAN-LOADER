@@ -23,7 +23,7 @@ Atualizado em 2026-12-01. Builds 697, 698 e 699 aprovadas na CI. Build 698 reexe
 - O CI usa a biblioteca zlib ARMHF estática 1.2.11 nos testes QEMU, além de self-tests host para compressão, descompressão, streaming, callbacks de alocação, CRC32 e Adler32.
 - Tabela Titan: 422 exports quando zlib é compatível (392 anteriores + 30 zlib). O limite permanece 448.
 - CI aprovado: [Build 697 — Actions](https://github.com/VUlkanDEVS-IO/NEXTOS-TITAN-LOADER/actions/runs/46756787204), commit `822d58964755eb0aaec4736e2c9b149eec87f725`.
-- Artefato `darklauncher-r36s-armhf`, ID `15547972911` (97.300 bytes); screenshots `nextos-launcher-screenshots`, ID `15547684122` (19.113 bytes). Retenção até 2027-03-01.
+- Artefato `darklauncher-r36s-armhf`, ID `15545399626` (97.300 bytes); screenshots `nextos-launcher-screenshots`, ID `15545444578` (19.113 bytes). Retenção até 2027-03-01.
 - A auditoria foi reexecutada na Build 698: 14 ELF, 2.022 imports indefinidos, 520 ocorrências resolvidas entre bibliotecas peer, 902 correspondências nominais na tabela de 422 exports e 600 ocorrências/346 nomes ainda sem correspondência. Detalhes e limites em [Build 698 — provider coverage](BUILD-698-PROVIDER-COVERAGE.md).
 - Nenhum ELF oficial foi carregado/relocado e nenhum APK foi executado. ART, Binder/Framework, JNI real, NDK asset/window lifecycle, EGL/GLES, FMOD e o teste físico continuam pendentes.
 
@@ -55,9 +55,9 @@ Atualizado em 2026-11-30. Build 695 foi aprovada na CI. A Build 696 ampliou prov
 
 ## Estado real do pacote
 
-- Artefato mais recente: `darklauncher-r36s-armhf.zip`, Actions artifact ID `15545399626` (expira em 2027-03-01).
-- Capturas da interface: `nextos-launcher-screenshots`, artifact ID `15545444578` (expira em 2027-03-01).
-- Conteúdo: launcher SDL2 ARMHF, probe Android-host, scripts de importação/diagnóstico, perfis, documentação e fontes experimentais do linker.
+- Artefato mais recente: `darklauncher-r36s-armhf.zip`, Actions artifact ID `15547972911` (expira em 2027-03-01).
+- Capturas da interface: `nextos-launcher-screenshots`, artifact ID `15547684122` (expira em 2027-03-01).
+- Conteúdo: launcher SDL2 ARMHF, probe Android-host, scripts de importação/diagnóstico, perfis, documentação, fontes experimentais do linker e provider Bionic de propriedades.
 - Testado até a Build 699: self-tests da auditoria APK/runtime, parser e grafo ELF, linker ARM32, JNI/ART preflight, provider zlib guest-PCS e demais providers, sandbox filesystem/virtual-FD, pthread/TLS, ABI ARMHF host ↔ ARM32 softfp guest, compilação ARMHF, testes ARM32 sob QEMU, capturas, montagem e integridade do ZIP.
 - Ainda não testado no R36S físico: boot pelo firmware, presença/versão de SDL2, controles reais, áudio, rede, EGL/GLES ou memória disponível.
 - Limite funcional: o launcher não executa o Clash Royale. O adaptador continua bloqueando o launch porque ART, Bionic e Android Framework não formam ainda um guest Android funcional.
