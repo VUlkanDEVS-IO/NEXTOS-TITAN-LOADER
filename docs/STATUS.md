@@ -1,6 +1,18 @@
 # Estado do projeto
 
-Atualizado em 2026-12-01. Builds 697, 698 e 699 aprovadas na CI. Build 698 reexecutou a auditoria dos 14 ELF ARM32 oficiais contra a tabela real de 422 exports; após resolução peer, 902 ocorrências tiveram correspondência nominal e 600 ocorrências/346 nomes continuaram pendentes. Build 699 adicionou logging Android e APIs Bionic de propriedades, ampliando a tabela para 425 exports. Nenhuma dessas aprovações comprova execução do jogo; o launch continua bloqueado.
+Atualizado em 2026-12-01. Builds 697 a 700 aprovadas na CI. Build 698 reexecutou a auditoria dos 14 ELF ARM32 oficiais contra a tabela real de 422 exports; após resolução peer, 902 ocorrências tiveram correspondência nominal e 600 ocorrências/346 nomes continuaram pendentes. Build 699 adicionou logging Android e APIs Bionic de propriedades (425 exports). Build 700 adicionou o provider NDK de assets baseado nos ZIPs dos APKs (436 exports). A ligação com o JNI/ART real ainda falta; nenhuma dessas aprovações comprova execução do jogo, e o launch continua bloqueado.
+
+## Build 700 — Android NDK assets com APK ZIP backend (CI aprovado)
+
+- Adicionadas 11 APIs guest AAPCS: AAssetManager_fromJava/open, AAsset_close/read/seek64/getBuffer/getLength/getLength64/getRemainingLength64/isAllocated/openFileDescriptor64.
+- O backend procura entradas assets/ nos diretórios centrais ZIP dos APKs staged, suporta stored e deflate via zlib, faz leitura streaming, seek, buffer e descritor de arquivo; CRC é verificado ao materializar o buffer.
+- Proteção contra caminhos absolutos e ..; limite atual de 128 APKs por manager e 128 MiB para AAsset_getBuffer. Zip64 não está suportado.
+- AAssetManager_fromJava só aceita o jobject que o futuro JNI bridge registrar explicitamente com titan_guest_assets_bind_java_manager. A criação do objeto Java e essa ligação ainda não estão integradas ao ART/JNI.
+- Host e ARMHF/QEMU passaram com APK sintético comprimido, incluindo open/read/seek/buffer/FD, entrada ausente e path traversal. A tabela passou a 436 exports únicos.
+- CI principal: [Build 700 — Actions](https://github.com/VUlkanDEVS-IO/NEXTOS-TITAN-LOADER/actions/runs/46765079102); validação da capacidade 128 APKs: [Actions run 46765198260](https://github.com/VUlkanDEVS-IO/NEXTOS-TITAN-LOADER/actions/runs/46765198260).
+- Artefato da validação: darklauncher-r36s-armhf, ID 15549532430 (116.674 bytes); screenshots ID 15550146905. Retenção até 2027-03-01.
+- ALooper foi separado para Build 701 para implementar e testar epoll/eventfd, wake, callbacks e descritores por thread de forma independente.
+- Relatório: [Build 700 — APK-backed Android NDK assets](BUILD-700-APK-ASSETS.md).
 
 ## Build 699 — Android logging e propriedades Bionic (CI aprovado)
 
@@ -59,10 +71,10 @@ Atualizado em 2026-11-30. Build 695 foi aprovada na CI. A Build 696 ampliou prov
 
 ## Estado real do pacote
 
-- Artefato mais recente: `darklauncher-r36s-armhf.zip`, Actions artifact ID `15547972911` (expira em 2027-03-01).
-- Capturas da interface: `nextos-launcher-screenshots`, artifact ID `15547684122` (expira em 2027-03-01).
-- Conteúdo: launcher SDL2 ARMHF, probe Android-host, scripts de importação/diagnóstico, perfis, documentação, fontes experimentais do linker e provider Bionic de propriedades.
-- Testado até a Build 699: self-tests da auditoria APK/runtime, parser e grafo ELF, linker ARM32, JNI/ART preflight, provider zlib guest-PCS e demais providers, sandbox filesystem/virtual-FD, pthread/TLS, ABI ARMHF host ↔ ARM32 softfp guest, compilação ARMHF, testes ARM32 sob QEMU, capturas, montagem e integridade do ZIP.
+- Artefato mais recente: `darklauncher-r36s-armhf.zip`, Actions artifact ID `15549532430` (expira em 2027-03-01).
+- Capturas da interface: `nextos-launcher-screenshots`, artifact ID `15550146905` (expira em 2027-03-01).
+- Conteúdo: launcher SDL2 ARMHF, probe Android-host, scripts de importação/diagnóstico, perfis, documentação, fontes experimentais do linker e provider Bionic de propriedades e provider NDK APK-backed de assets.
+- Testado até a Build 700: self-tests da auditoria APK/runtime, parser e grafo ELF, linker ARM32, JNI/ART preflight, provider zlib guest-PCS, logging/propriedades Bionic, assets NDK via ZIP, sandbox filesystem/virtual-FD, pthread/TLS, ABI ARMHF host ↔ ARM32 softfp guest, compilação ARMHF, testes ARM32 sob QEMU, capturas, montagem e integridade do ZIP.
 - Ainda não testado no R36S físico: boot pelo firmware, presença/versão de SDL2, controles reais, áudio, rede, EGL/GLES ou memória disponível.
 - Limite funcional: o launcher não executa o Clash Royale. O adaptador continua bloqueando o launch porque ART, Bionic e Android Framework não formam ainda um guest Android funcional.
 - O estado `PREPARADO` significa somente que o arquivo foi extraído/preparado no cartão SD; não significa instalação Android nem execução do jogo.
