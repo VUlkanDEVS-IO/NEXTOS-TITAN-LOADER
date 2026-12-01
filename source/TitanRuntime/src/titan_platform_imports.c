@@ -636,7 +636,8 @@ const char *titan_platform_imports_status(void) {
            "get/find, errno, sandboxed virtual-FD filesystem subset, Bionic pthread "
            "mutex/condition/thread/once/TLS subset, zlib streaming/compression, and "
            "APK ZIP-backed NDK AAssetManager/AAsset read/seek/buffer/file-descriptor APIs, "
-           "and per-thread ALooper epoll/eventfd poll, wake, callback and guest-FD APIs. "
+           "per-thread ALooper epoll/eventfd poll, wake, callback and guest-FD APIs, "
+           "and Bionic fortified formatting/string/read/write/openat checks. "
            "The AssetManager jobject must be explicitly bound by the future JNI bridge. "
            "Remaining stdio/Bionic FILE ABI, locale state, process/signal APIs, "
            "ANativeWindow, Android bitmap, and EGL/GLES remain unresolved.";
