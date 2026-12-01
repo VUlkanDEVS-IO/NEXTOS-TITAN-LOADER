@@ -5,6 +5,7 @@
 
 #include <errno.h>
 #include <fcntl.h>
+#include <limits.h>
 #include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
@@ -216,7 +217,8 @@ static int zip_find_asset(TitanZipArchive *archive, const char *entry_name,
         if (!name) return -1;
         int read_name = pread_exact(archive->fd, name, name_length, offset + 46u);
         name[name_length] = '\0';
-        int matches = read_name == 0 && strcmp(name, entry_name) == 0;
+        int matches = read_name == 0 && name_length == strlen(entry_name) &&
+                      memcmp(name, entry_name, name_length) == 0;
         free(name);
         if (matches) {
             if ((flags & 1u) != 0 || (method != 0u && method != 8u)) return -1;
@@ -303,6 +305,7 @@ static int asset_read_stream(TitanGuestAsset *asset, void *buffer, size_t count)
 static int asset_read_internal(TitanGuestAsset *asset, void *buffer, size_t count) {
     if (!asset || (!buffer && count != 0)) { errno = EINVAL; return -1; }
     if (count == 0 || asset->position >= asset->metadata.uncompressed_size) return 0;
+    if (count > INT_MAX) count = INT_MAX;
     uint64_t remaining = asset->metadata.uncompressed_size - asset->position;
     if ((uint64_t)count > remaining) count = (size_t)remaining;
     if (asset->buffer) {
@@ -311,10 +314,11 @@ static int asset_read_internal(TitanGuestAsset *asset, void *buffer, size_t coun
         return (int)count;
     }
     if (asset->metadata.method == 0u) {
-        ssize_t n = pread(asset->metadata.archive->fd, buffer, count,
-                          (off_t)(asset->metadata.data_offset + asset->position));
-        if (n < 0 && errno == EINTR)
-            return asset_read_internal(asset, buffer, count);
+        ssize_t n;
+        do {
+            n = pread(asset->metadata.archive->fd, buffer, count,
+                      (off_t)(asset->metadata.data_offset + asset->position));
+        } while (n < 0 && errno == EINTR);
         if (n < 0) return -1;
         asset->position += (uint64_t)n;
         return (int)n;
@@ -456,7 +460,7 @@ static int TITAN_GUEST_ABI guest_asset_is_allocated(void *asset_ptr) {
     TitanGuestAsset *asset = (TitanGuestAsset *)asset_ptr;
     return asset && asset->buffer != NULL;
 }
-static int64_t TITAN_GUEST_ABI guest_asset_open_file_descriptor64(void *asset_ptr,
+static int TITAN_GUEST_ABI guest_asset_open_file_descriptor64(void *asset_ptr,
                                                                    int64_t *start,
                                                                    int64_t *length) {
     TitanGuestAsset *asset = (TitanGuestAsset *)asset_ptr;
