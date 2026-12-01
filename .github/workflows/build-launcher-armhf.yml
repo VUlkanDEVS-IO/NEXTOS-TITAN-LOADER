@@ -49,7 +49,7 @@ jobs:
           /tmp/titan-guest-properties-test
           cc -std=c11 -Wall -Wextra -Werror -O2 -Isource/TitanRuntime/include source/TitanRuntime/src/titan_guest_assets.c source/TitanRuntime/src/titan_guest_fs.c source/TitanRuntime/src/titan_guest_assets_test.c -pthread -lz -o /tmp/titan-guest-assets-test
           /tmp/titan-guest-assets-test
-          cc -std=c11 -Wall -Wextra -Werror -O2 -pthread -Isource/TitanRuntime/include source/TitanRuntime/src/titan_guest_looper.c source/TitanRuntime/src/titan_guest_looper_test.c -o /tmp/titan-guest-looper-test
+          cc -std=c11 -Wall -Wextra -Werror -O2 -pthread -Isource/TitanRuntime/include source/TitanRuntime/src/titan_guest_looper.c source/TitanRuntime/src/titan_guest_fs.c source/TitanRuntime/src/titan_guest_looper_test.c -o /tmp/titan-guest-looper-test
           /tmp/titan-guest-looper-test
       - name: ARM32 ELF linker map, symbols, TLS and loader self-test
         run: |
@@ -147,7 +147,7 @@ jobs:
             qemu-arm -L /usr/arm-linux-gnueabihf /tmp/titan-guest-zlib-armhf-test
             arm-linux-gnueabihf-gcc $CFLAGS -Isource/TitanRuntime/include source/TitanRuntime/src/titan_guest_assets.c source/TitanRuntime/src/titan_guest_fs.c source/TitanRuntime/src/titan_guest_assets_test.c -pthread -Wl,-Bstatic -lz -Wl,-Bdynamic -o /tmp/titan-guest-assets-armhf-test
             qemu-arm -L /usr/arm-linux-gnueabihf /tmp/titan-guest-assets-armhf-test
-            arm-linux-gnueabihf-gcc $CFLAGS -pthread -Isource/TitanRuntime/include source/TitanRuntime/src/titan_guest_looper.c source/TitanRuntime/src/titan_guest_looper_test.c -o /tmp/titan-guest-looper-armhf-test
+            arm-linux-gnueabihf-gcc $CFLAGS -pthread -Isource/TitanRuntime/include source/TitanRuntime/src/titan_guest_looper.c source/TitanRuntime/src/titan_guest_fs.c source/TitanRuntime/src/titan_guest_looper_test.c -o /tmp/titan-guest-looper-armhf-test
             qemu-arm -L /usr/arm-linux-gnueabihf /tmp/titan-guest-looper-armhf-test
             arm-linux-gnueabihf-gcc $CFLAGS -Isource/TitanRuntime/include source/TitanRuntime/src/titan_platform_imports.c source/TitanRuntime/src/titan_guest_properties.c source/TitanRuntime/src/titan_guest_assets.c source/TitanRuntime/src/titan_guest_looper.c source/TitanRuntime/src/titan_guest_fs.c source/TitanRuntime/src/titan_guest_pthread.c source/TitanRuntime/src/titan_guest_zlib.c source/TitanRuntime/src/titan_guest_fs_test.c -lm -pthread -Wl,-Bstatic -lz -Wl,-Bdynamic -o /tmp/titan-guest-fs-armhf-test
             qemu-arm -L /usr/arm-linux-gnueabihf /tmp/titan-guest-fs-armhf-test
