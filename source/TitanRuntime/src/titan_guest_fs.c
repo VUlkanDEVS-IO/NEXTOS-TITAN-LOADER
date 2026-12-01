@@ -410,6 +410,23 @@ int titan_guest_fs_duplicate_host_fd(int guest_fd) {
     return duplicate_guest_fd(guest_fd);
 }
 
+int titan_guest_fs_openat_guest(int guest_dirfd, const char *path, int flags,
+                                unsigned int mode) {
+    return guest_openat_impl(guest_dirfd, path, flags, (mode_t)mode);
+}
+long titan_guest_fs_read_guest(int guest_fd, void *buffer, size_t count) {
+    return (long)guest_read(guest_fd, buffer, count);
+}
+long titan_guest_fs_write_guest(int guest_fd, const void *buffer, size_t count) {
+    return (long)guest_write(guest_fd, buffer, count);
+}
+long long titan_guest_fs_lseek_guest(int guest_fd, long long offset, int whence) {
+    return (long long)guest_lseek(guest_fd, (off_t)offset, whence);
+}
+int titan_guest_fs_close_guest(int guest_fd) {
+    return guest_close(guest_fd);
+}
+
 static int TITAN_GUEST_ABI guest_inotify_init1(int flags) {
     int host_fd;
     if (flags & ~(IN_CLOEXEC | IN_NONBLOCK)) { errno = EINVAL; return -1; }
@@ -875,21 +892,74 @@ static ssize_t TITAN_GUEST_ABI guest_recvfrom(int fd, void *buffer,
     return result;
 }
 
-static int TITAN_GUEST_ABI guest_open_impl(const char *path, int flags,
-                                           mode_t mode) {
+static int resolve_parent_at(int guest_dirfd, const char *path,
+                             int *parent_out, char leaf[PATH_MAX]) {
+    if (guest_dirfd == AT_FDCWD || (path && path[0] == '/'))
+        return resolve_parent(path, parent_out, leaf);
+    char copy[PATH_MAX];
+    char *save = NULL, *part, *next;
+    size_t length;
+    if (!path || !parent_out || !leaf) { errno = EINVAL; return -1; }
+    length = strnlen(path, sizeof(copy));
+    if (length == 0 || length >= sizeof(copy)) {
+        errno = length ? ENAMETOOLONG : EINVAL;
+        return -1;
+    }
+    if (path[length - 1u] == '/') { errno = EINVAL; return -1; }
+    memcpy(copy, path, length + 1u);
+    int current = duplicate_guest_fd(guest_dirfd);
+    if (current < 0) return -1;
+    part = strtok_r(copy, "/", &save);
+    if (!part) { close(current); errno = EINVAL; return -1; }
+    for (;;) {
+        next = strtok_r(NULL, "/", &save);
+        if (!strcmp(part, ".") || !strcmp(part, "..")) {
+            close(current); errno = EACCES; return -1;
+        }
+        if (!next) {
+            size_t n = strlen(part);
+            if (n == 0 || n >= PATH_MAX) {
+                close(current); errno = ENAMETOOLONG; return -1;
+            }
+            memcpy(leaf, part, n + 1u);
+            *parent_out = current;
+            return 0;
+        }
+        int child = openat(current, part,
+                           O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC);
+        if (child < 0) {
+            int saved_errno = errno;
+            close(current);
+            errno = saved_errno;
+            return -1;
+        }
+        close(current);
+        current = child;
+        part = next;
+    }
+}
+
+static int guest_openat_impl(int guest_dirfd, const char *path, int flags,
+                             mode_t mode) {
     char leaf[PATH_MAX];
     int parent = -1, host_fd, saved_errno;
-    if (resolve_parent(path, &parent, leaf) != 0) return -1;
+    if (resolve_parent_at(guest_dirfd, path, &parent, leaf) != 0) return -1;
 #ifdef O_TMPFILE
-    if ((flags & O_TMPFILE) == O_TMPFILE) { close(parent); errno = EOPNOTSUPP; return -1; }
+    if ((flags & O_TMPFILE) == O_TMPFILE) {
+        close(parent); errno = EOPNOTSUPP; return -1;
+    }
 #endif
-    /* Never follow a final symlink. The host descriptor never escapes. */
     host_fd = openat(parent, leaf, flags | O_NOFOLLOW | O_CLOEXEC, mode);
     saved_errno = errno;
     close(parent);
     errno = saved_errno;
     if (host_fd < 0) return -1;
     return allocate_guest_fd(host_fd);
+}
+
+static int TITAN_GUEST_ABI guest_open_impl(const char *path, int flags,
+                                           mode_t mode) {
+    return guest_openat_impl(AT_FDCWD, path, flags, mode);
 }
 static int TITAN_GUEST_ABI guest_open(const char *path, int flags, ...) {
     mode_t mode = 0;
