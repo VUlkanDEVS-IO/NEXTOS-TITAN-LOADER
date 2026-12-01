@@ -77,9 +77,11 @@ static void TITAN_GUEST_ABI guest_vsyslog(int priority, const char *format, va_l
     char message[2048];
     char ident[sizeof(g_syslog_ident)];
     int options;
+    int facility;
     pthread_mutex_lock(&g_syslog_lock);
     memcpy(ident, g_syslog_ident, sizeof(ident));
     options = g_syslog_options;
+    facility = g_syslog_facility;
     pthread_mutex_unlock(&g_syslog_lock);
 
     va_list copy;
@@ -90,12 +92,12 @@ static void TITAN_GUEST_ABI guest_vsyslog(int priority, const char *format, va_l
     message[sizeof(message) - 1u] = '\0';
 
     if (options & LOG_PID) {
-        fprintf(stderr, "[syslog/%s] %s[%ld]: %s\n",
-                syslog_priority_name(priority), ident[0] ? ident : "Titan",
+        fprintf(stderr, "[syslog/%s/%d] %s[%ld]: %s\n",
+                syslog_priority_name(priority), facility, ident[0] ? ident : "Titan",
                 (long)getpid(), message);
     } else {
-        fprintf(stderr, "[syslog/%s] %s: %s\n",
-                syslog_priority_name(priority), ident[0] ? ident : "Titan", message);
+        fprintf(stderr, "[syslog/%s/%d] %s: %s\n",
+                syslog_priority_name(priority), facility, ident[0] ? ident : "Titan", message);
     }
 }
 
@@ -189,8 +191,10 @@ static uint32_t TITAN_GUEST_ABI guest_arc4random_uniform(uint32_t upper_bound) {
 }
 
 static int TITAN_GUEST_ABI guest_cacheflush(long start, long end, long flags) {
-    if (start < 0 || end < start || flags != 0) { errno = EINVAL; return -1; }
-    __builtin___clear_cache((char *)(uintptr_t)start, (char *)(uintptr_t)end);
+    uintptr_t begin = (uintptr_t)(unsigned long)start;
+    uintptr_t finish = (uintptr_t)(unsigned long)end;
+    if (finish < begin || flags != 0) { errno = EINVAL; return -1; }
+    __builtin___clear_cache((char *)begin, (char *)finish);
     return 0;
 }
 
