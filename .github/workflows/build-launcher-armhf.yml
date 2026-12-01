@@ -196,6 +196,7 @@ jobs:
           cp source/TitanRuntime/include/titan_guest_properties.h source/TitanRuntime/src/titan_guest_properties.c source/TitanRuntime/src/titan_guest_properties_test.c dist/darklauncher/
           cp source/TitanRuntime/include/titan_guest_assets.h source/TitanRuntime/src/titan_guest_assets.c source/TitanRuntime/src/titan_guest_assets_test.c dist/darklauncher/
           cp source/TitanRuntime/include/titan_guest_looper.h source/TitanRuntime/src/titan_guest_looper.c source/TitanRuntime/src/titan_guest_looper_test.c dist/darklauncher/
+          cp source/TitanRuntime/include/titan_abi_bridge.h source/TitanRuntime/include/nextos_so_util_api.h source/TitanRuntime/include/titan_platform_imports.h source/TitanRuntime/include/titan_guest_fs.h source/TitanRuntime/src/titan_guest_fs.c dist/darklauncher/
           cp source/TitanRuntime/include/titan_elf32_linker.h source/TitanRuntime/src/titan_elf32_linker.c source/TitanRuntime/src/titan_elf32_linker_test.c dist/darklauncher/
           cp source/TitanRuntime/docs/art-runtime-preflight.md dist/darklauncher/
           cp source/TitanRuntime/clash-royale-arm32-modules.json dist/darklauncher/
