@@ -169,7 +169,7 @@ int main(void) {
         GuestBsearchFn guest_bsearch = NULL;
         GuestAcosfFn guest_acosf = NULL;
         uint32_t *guest_guard = NULL;
-        if (!symbols || count < 390u || count > 512u) return 30;
+        if (!symbols || count != 538u || count > 576u) return 30;
         for (size_t i = 0; i < count; ++i) {
             if (!strcmp(symbols[i].symbol, "__aeabi_memcpy8"))
                 aeabi_memcpy8 = (GuestMemFn)symbols[i].func;
