@@ -184,7 +184,13 @@ int main(void) {
 
     freelocale_guest(locale);
     if (!setlocale_guest(LC_CTYPE, "C") || mb_cur_max_guest() != 1u) return 21;
-    if (newlocale_guest(TEST_BIONIC_LC_ALL_MASK, "xx_YY", NULL) != NULL) return 22;
+    errno = 0;
+    if (mbrtowc_guest(&wc, "\xc2\xa3", 2u, &state) != (size_t)-1 ||
+        errno != EILSEQ) return 22;
+    errno = 0;
+    if (wcrtomb_guest(encoded, (wchar_t)0x20acu, &state) != (size_t)-1 ||
+        errno != EILSEQ) return 23;
+    if (newlocale_guest(TEST_BIONIC_LC_ALL_MASK, "xx_YY", NULL) != NULL) return 24;
     puts("Titan Bionic locale/UTF-8 provider test: PASS");
     return 0;
 }

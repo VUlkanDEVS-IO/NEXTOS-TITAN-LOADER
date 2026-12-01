@@ -44,19 +44,31 @@ static __thread TitanBionicMbState g_private_wcrtomb_state;
 static __thread TitanBionicMbState g_private_mbsrtowcs_state;
 static __thread TitanBionicMbState g_private_wcsnrtombs_state;
 static locale_t g_host_utf8_locale;
+static locale_t g_host_c_locale;
 static pthread_once_t g_host_locale_once = PTHREAD_ONCE_INIT;
 
 static void initialize_host_locale(void) {
+    g_host_c_locale = newlocale(LC_ALL_MASK, "C", (locale_t)0);
     g_host_utf8_locale = newlocale(LC_ALL_MASK, "C.UTF-8", (locale_t)0);
-    if (!g_host_utf8_locale)
-        g_host_utf8_locale = newlocale(LC_ALL_MASK, "C", (locale_t)0);
+    if (!g_host_utf8_locale) g_host_utf8_locale = g_host_c_locale;
+    if (!g_host_c_locale) g_host_c_locale = g_host_utf8_locale;
+}
+
+static locale_t host_locale_for_guest(TitanGuestLocale *locale) {
+    (void)pthread_once(&g_host_locale_once, initialize_host_locale);
+    size_t max_bytes = locale && locale != TITAN_BIONIC_GLOBAL_LOCALE
+        ? locale->mb_cur_max : current_mb_cur_max();
+    return max_bytes == 1u ? g_host_c_locale : g_host_utf8_locale;
 }
 
 static size_t current_mb_cur_max(void) {
     TitanGuestLocale *locale = g_thread_locale;
     if (locale == TITAN_BIONIC_GLOBAL_LOCALE) locale = NULL;
     if (locale) return locale->mb_cur_max;
-    return g_global_utf8 ? 4u : 1u;
+    (void)pthread_mutex_lock(&g_locale_lock);
+    size_t result = g_global_utf8 ? 4u : 1u;
+    (void)pthread_mutex_unlock(&g_locale_lock);
+    return result;
 }
 
 static size_t state_bytes_so_far(const TitanBionicMbState *state) {
@@ -92,7 +104,7 @@ static size_t guest_mbrtowc_impl(wchar_t *output, const char *input,
         input_size = 1u;
         output = NULL;
     }
-    if (input_size == 0) return 0;
+    if (input_size == 0) return TITAN_BIONIC_MB_ERR_INCOMPLETE;
 
     uint8_t first;
     if (state_is_initial(state) &&
@@ -106,6 +118,8 @@ static size_t guest_mbrtowc_impl(wchar_t *output, const char *input,
     uint32_t lower_bound;
     size_t have = state_bytes_so_far(state);
     first = have > 0 ? state->seq[0] : (uint8_t)input[0];
+    if (current_mb_cur_max() == 1u && first >= 0x80u)
+        return state_reset_illegal(state, EILSEQ);
     if ((first & 0x80u) == 0) {
         mask = 0x7fu; length = 1u; lower_bound = 0u;
     } else if ((first & 0xe0u) == 0xc0u) {
@@ -151,6 +165,10 @@ static size_t guest_wcrtomb_impl(char *output, wchar_t value,
     if (!state_is_initial(state)) return state_reset_illegal(state, EILSEQ);
 
     uint32_t codepoint = (uint32_t)value;
+    if (codepoint > 0x10ffffu ||
+        (codepoint >= 0xd800u && codepoint <= 0xdfffu) ||
+        (current_mb_cur_max() == 1u && codepoint > 0x7fu))
+        return state_reset_illegal(state, EILSEQ);
     uint8_t lead;
     size_t length;
     if ((codepoint & ~0x7fu) == 0) { output[0] = (char)codepoint; return 1u; }
@@ -264,52 +282,52 @@ static size_t TITAN_GUEST_ABI guest_ctype_get_mb_cur_max(void) {
 }
 
 static int TITAN_GUEST_ABI guest_iswalpha_l(wint_t wc, TitanGuestLocale *locale) {
-    (void)locale; (void)pthread_once(&g_host_locale_once, initialize_host_locale);
-    return g_host_utf8_locale ? iswalpha_l(wc, g_host_utf8_locale) : iswalpha(wc);
+    locale_t host = host_locale_for_guest(locale);
+    return host ? iswalpha_l(wc, host) : iswalpha(wc);
 }
 static int TITAN_GUEST_ABI guest_iswblank_l(wint_t wc, TitanGuestLocale *locale) {
-    (void)locale; (void)pthread_once(&g_host_locale_once, initialize_host_locale);
-    return g_host_utf8_locale ? iswblank_l(wc, g_host_utf8_locale) : iswblank(wc);
+    locale_t host = host_locale_for_guest(locale);
+    return host ? iswblank_l(wc, host) : iswblank(wc);
 }
 static int TITAN_GUEST_ABI guest_iswcntrl_l(wint_t wc, TitanGuestLocale *locale) {
-    (void)locale; (void)pthread_once(&g_host_locale_once, initialize_host_locale);
-    return g_host_utf8_locale ? iswcntrl_l(wc, g_host_utf8_locale) : iswcntrl(wc);
+    locale_t host = host_locale_for_guest(locale);
+    return host ? iswcntrl_l(wc, host) : iswcntrl(wc);
 }
 static int TITAN_GUEST_ABI guest_iswdigit_l(wint_t wc, TitanGuestLocale *locale) {
-    (void)locale; (void)pthread_once(&g_host_locale_once, initialize_host_locale);
-    return g_host_utf8_locale ? iswdigit_l(wc, g_host_utf8_locale) : iswdigit(wc);
+    locale_t host = host_locale_for_guest(locale);
+    return host ? iswdigit_l(wc, host) : iswdigit(wc);
 }
 static int TITAN_GUEST_ABI guest_iswlower_l(wint_t wc, TitanGuestLocale *locale) {
-    (void)locale; (void)pthread_once(&g_host_locale_once, initialize_host_locale);
-    return g_host_utf8_locale ? iswlower_l(wc, g_host_utf8_locale) : iswlower(wc);
+    locale_t host = host_locale_for_guest(locale);
+    return host ? iswlower_l(wc, host) : iswlower(wc);
 }
 static int TITAN_GUEST_ABI guest_iswprint_l(wint_t wc, TitanGuestLocale *locale) {
-    (void)locale; (void)pthread_once(&g_host_locale_once, initialize_host_locale);
-    return g_host_utf8_locale ? iswprint_l(wc, g_host_utf8_locale) : iswprint(wc);
+    locale_t host = host_locale_for_guest(locale);
+    return host ? iswprint_l(wc, host) : iswprint(wc);
 }
 static int TITAN_GUEST_ABI guest_iswpunct_l(wint_t wc, TitanGuestLocale *locale) {
-    (void)locale; (void)pthread_once(&g_host_locale_once, initialize_host_locale);
-    return g_host_utf8_locale ? iswpunct_l(wc, g_host_utf8_locale) : iswpunct(wc);
+    locale_t host = host_locale_for_guest(locale);
+    return host ? iswpunct_l(wc, host) : iswpunct(wc);
 }
 static int TITAN_GUEST_ABI guest_iswspace_l(wint_t wc, TitanGuestLocale *locale) {
-    (void)locale; (void)pthread_once(&g_host_locale_once, initialize_host_locale);
-    return g_host_utf8_locale ? iswspace_l(wc, g_host_utf8_locale) : iswspace(wc);
+    locale_t host = host_locale_for_guest(locale);
+    return host ? iswspace_l(wc, host) : iswspace(wc);
 }
 static int TITAN_GUEST_ABI guest_iswupper_l(wint_t wc, TitanGuestLocale *locale) {
-    (void)locale; (void)pthread_once(&g_host_locale_once, initialize_host_locale);
-    return g_host_utf8_locale ? iswupper_l(wc, g_host_utf8_locale) : iswupper(wc);
+    locale_t host = host_locale_for_guest(locale);
+    return host ? iswupper_l(wc, host) : iswupper(wc);
 }
 static int TITAN_GUEST_ABI guest_iswxdigit_l(wint_t wc, TitanGuestLocale *locale) {
-    (void)locale; (void)pthread_once(&g_host_locale_once, initialize_host_locale);
-    return g_host_utf8_locale ? iswxdigit_l(wc, g_host_utf8_locale) : iswxdigit(wc);
+    locale_t host = host_locale_for_guest(locale);
+    return host ? iswxdigit_l(wc, host) : iswxdigit(wc);
 }
 static wint_t TITAN_GUEST_ABI guest_towlower_l(wint_t wc, TitanGuestLocale *locale) {
-    (void)locale; (void)pthread_once(&g_host_locale_once, initialize_host_locale);
-    return g_host_utf8_locale ? towlower_l(wc, g_host_utf8_locale) : towlower(wc);
+    locale_t host = host_locale_for_guest(locale);
+    return host ? towlower_l(wc, host) : towlower(wc);
 }
 static wint_t TITAN_GUEST_ABI guest_towupper_l(wint_t wc, TitanGuestLocale *locale) {
-    (void)locale; (void)pthread_once(&g_host_locale_once, initialize_host_locale);
-    return g_host_utf8_locale ? towupper_l(wc, g_host_utf8_locale) : towupper(wc);
+    locale_t host = host_locale_for_guest(locale);
+    return host ? towupper_l(wc, host) : towupper(wc);
 }
 
 static size_t TITAN_GUEST_ABI guest_mbrtowc(wchar_t *out, const char *s,
@@ -324,6 +342,7 @@ static size_t TITAN_GUEST_ABI guest_mbsnrtowcs(wchar_t *dst, const char **src,
                                                 size_t nmc, size_t len,
                                                 TitanBionicMbState *state) {
     if (!state) state = &g_private_mbsrtowcs_state;
+    if (!src || !*src) { errno = EINVAL; return TITAN_BIONIC_MB_ERR_ILLEGAL; }
     if (nmc > 0 && state_bytes_so_far(state) > 0 && (uint8_t)(*src)[0] < 0x80u)
         return state_reset_illegal(state, EILSEQ);
 
@@ -392,6 +411,7 @@ static size_t TITAN_GUEST_ABI guest_wcsnrtombs(char *dst, const wchar_t **src,
                                                 size_t nwc, size_t len,
                                                 TitanBionicMbState *state) {
     if (!state) state = &g_private_wcsnrtombs_state;
+    if (!src || !*src) { errno = EINVAL; return TITAN_BIONIC_MB_ERR_ILLEGAL; }
     if (!state_is_initial(state)) return state_reset_illegal(state, EILSEQ);
     char temporary[TITAN_BIONIC_MB_LEN_MAX];
     size_t i, out, count;
@@ -456,37 +476,37 @@ static int TITAN_GUEST_ABI guest_wmemcmp(const wchar_t *a, const wchar_t *b, siz
 
 static int TITAN_GUEST_ABI guest_strcoll_l(const char *a, const char *b,
                                             TitanGuestLocale *locale) {
-    (void)locale; return strcoll(a, b);
+    locale_t host = host_locale_for_guest(locale); return host ? strcoll_l(a, b, host) : strcoll(a, b);
 }
 static size_t TITAN_GUEST_ABI guest_strftime_l(char *dst, size_t size,
                                                 const char *format,
                                                 const struct tm *time_value,
                                                 TitanGuestLocale *locale) {
-    (void)locale; return strftime(dst, size, format, time_value);
+    locale_t host = host_locale_for_guest(locale); return host ? strftime_l(dst, size, format, time_value, host) : strftime(dst, size, format, time_value);
 }
 static long double TITAN_GUEST_ABI guest_strtold_l(const char *s, char **end,
                                                     TitanGuestLocale *locale) {
-    (void)locale; return strtold(s, end);
+    locale_t host = host_locale_for_guest(locale); return host ? strtold_l(s, end, host) : strtold(s, end);
 }
 static long long TITAN_GUEST_ABI guest_strtoll_l(const char *s, char **end,
                                                   int base, TitanGuestLocale *locale) {
-    (void)locale; return strtoll(s, end, base);
+    locale_t host = host_locale_for_guest(locale); return host ? strtoll_l(s, end, base, host) : strtoll(s, end, base);
 }
 static unsigned long long TITAN_GUEST_ABI guest_strtoull_l(const char *s, char **end,
                                                             int base, TitanGuestLocale *locale) {
-    (void)locale; return strtoull(s, end, base);
+    locale_t host = host_locale_for_guest(locale); return host ? strtoull_l(s, end, base, host) : strtoull(s, end, base);
 }
 static size_t TITAN_GUEST_ABI guest_strxfrm_l(char *dst, const char *src,
                                                size_t n, TitanGuestLocale *locale) {
-    (void)locale; return strxfrm(dst, src, n);
+    locale_t host = host_locale_for_guest(locale); return host ? strxfrm_l(dst, src, n, host) : strxfrm(dst, src, n);
 }
 static int TITAN_GUEST_ABI guest_wcscoll_l(const wchar_t *a, const wchar_t *b,
                                             TitanGuestLocale *locale) {
-    (void)locale; return wcscoll(a, b);
+    locale_t host = host_locale_for_guest(locale); return host ? wcscoll_l(a, b, host) : wcscoll(a, b);
 }
 static size_t TITAN_GUEST_ABI guest_wcsxfrm_l(wchar_t *dst, const wchar_t *src,
                                                size_t n, TitanGuestLocale *locale) {
-    (void)locale; return wcsxfrm(dst, src, n);
+    locale_t host = host_locale_for_guest(locale); return host ? wcsxfrm_l(dst, src, n, host) : wcsxfrm(dst, src, n);
 }
 static double TITAN_GUEST_ABI guest_wcstod(const wchar_t *s, wchar_t **end) {
     return wcstod(s, end);
