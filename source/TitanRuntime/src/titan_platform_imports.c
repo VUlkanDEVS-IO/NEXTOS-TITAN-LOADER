@@ -23,6 +23,7 @@
 #include <unistd.h>
 #include <wchar.h>
 #include <sys/random.h>
+#include <sys/syscall.h>
 
 static void *g_dl_opaque;
 static TitanHostDlOpen g_dl_open;
@@ -120,7 +121,14 @@ GUEST_RET(strcasestr, char *, (const char *h, const char *n), (h,n))
 GUEST_RET(strsep, char *, (char **s, const char *d), (s,d))
 GUEST_RET(strtok_r, char *, (char *s, const char *d, char **save), (s,d,save))
 GUEST_RET(wmemchr, wchar_t *, (const wchar_t *s, wchar_t c, size_t n), (s,c,n))
-GUEST_RET(gettid, pid_t, (void), ())
+static pid_t TITAN_GUEST_ABI guest_gettid(void) {
+#ifdef SYS_gettid
+    return (pid_t)syscall(SYS_gettid);
+#else
+    errno = ENOSYS;
+    return (pid_t)-1;
+#endif
+}
 typedef int (TITAN_GUEST_ABI *TitanGuestCompareFn)(const void *, const void *);
 static _Thread_local TitanGuestCompareFn g_guest_compare_callback;
 static size_t TITAN_GUEST_ABI guest___ctype_get_mb_cur_max(void) {
