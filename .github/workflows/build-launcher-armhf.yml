@@ -1,4 +1,7 @@
 name: Build NEXTOS Titan Loader (R36S ARMHF)
+concurrency:
+  group: nextos-titan-loader-${{ github.ref }}
+  cancel-in-progress: true
 on:
   workflow_dispatch:
   push:
