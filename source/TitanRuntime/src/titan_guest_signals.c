@@ -34,8 +34,8 @@ typedef union TitanBionicSigHandler {
 } TitanBionicSigHandler;
 typedef struct TitanBionicSigaction {
     TitanBionicSigHandler handler_union;
-    TitanBionicSigset sa_mask;
-    int32_t sa_flags;
+    TitanBionicSigset mask;
+    int32_t flags;
     void (TITAN_GUEST_ABI *sa_restorer)(void);
 } TitanBionicSigaction;
 typedef struct TitanBionicStack {
@@ -46,9 +46,9 @@ typedef struct TitanBionicStack {
 typedef struct TitanBionicTimeval { int32_t tv_sec, tv_usec; } TitanBionicTimeval;
 typedef struct TitanKernelSigaction {
     TitanBionicSigHandler handler_union;
-    unsigned long sa_flags;
-    void (*sa_restorer)(void);
-    uint32_t sa_mask[2];
+    unsigned long flags;
+    void (*restorer)(void);
+    uint32_t mask[2];
 } TitanKernelSigaction;
 
 #if defined(__arm__) && !defined(__aarch64__)
@@ -104,13 +104,13 @@ static int TITAN_GUEST_ABI guest_sigaction(int signal_number,
     TitanKernelSigaction *new_ptr = NULL, *old_ptr = NULL;
     if (action) {
         kernel_new.handler_union = action->handler_union;
-        kernel_new.sa_flags = (unsigned long)(uint32_t)action->sa_flags;
-        kernel_new.sa_restorer = action->sa_restorer;
-        kernel_new.sa_mask[0] = action->sa_mask;
-        kernel_new.sa_mask[1] = 0u;
-        if (!(kernel_new.sa_flags & SA_RESTORER)) {
-            kernel_new.sa_flags |= SA_RESTORER;
-            kernel_new.sa_restorer = (kernel_new.sa_flags & SA_SIGINFO)
+        kernel_new.flags = (unsigned long)(uint32_t)action->flags;
+        kernel_new.restorer = action->restorer;
+        kernel_new.mask[0] = action->mask;
+        kernel_new.mask[1] = 0u;
+        if (!(kernel_new.flags & SA_RESTORER)) {
+            kernel_new.flags |= SA_RESTORER;
+            kernel_new.restorer = (kernel_new.flags & SA_SIGINFO)
                 ? titan_rt_sigreturn : titan_sigreturn;
         }
         new_ptr = &kernel_new;
@@ -120,9 +120,9 @@ static int TITAN_GUEST_ABI guest_sigaction(int signal_number,
     if (result < 0) return -1;
     if (old_action) {
         old_action->handler_union = kernel_old.handler_union;
-        old_action->sa_mask = kernel_old.sa_mask[0];
-        old_action->sa_flags = (int32_t)kernel_old.sa_flags;
-        old_action->sa_restorer = (void (TITAN_GUEST_ABI *)(void))kernel_old.sa_restorer;
+        old_action->mask = kernel_old.mask[0];
+        old_action->flags = (int32_t)kernel_old.flags;
+        old_action->restorer = (void (TITAN_GUEST_ABI *)(void))kernel_old.restorer;
     }
     return 0;
 }
@@ -151,10 +151,10 @@ static int TITAN_GUEST_ABI guest_sigaction(int signal_number,
         memset(&host_new, 0, sizeof(host_new));
         sigemptyset(&host_new.sa_mask);
         for (int s = 1; s <= 31; ++s)
-            if ((action->sa_mask >> (unsigned)(s - 1)) & 1u) (void)sigaddset(&host_new.sa_mask, s);
-        host_new.sa_flags = action->sa_flags & ~SA_RESTORER;
-        if (action->sa_flags & SA_SIGINFO) host_new.sa_sigaction = action->handler_union.sigaction;
-        else host_new.sa_handler = action->sa_handler.handler;
+            if ((action->mask >> (unsigned)(s - 1)) & 1u) (void)sigaddset(&host_new.sa_mask, s);
+        host_new.sa_flags = action->flags & ~SA_RESTORER;
+        if (action->flags & SA_SIGINFO) host_new.sa_sigaction = action->handler_union.sigaction;
+        else host_new.sa_handler = action->handler.handler;
         new_ptr = &host_new;
     }
     if (old_action) old_ptr = &host_old;
@@ -163,10 +163,10 @@ static int TITAN_GUEST_ABI guest_sigaction(int signal_number,
         memset(old_action, 0, sizeof(*old_action));
         for (int s = 1; s <= 31; ++s)
             if (sigismember(&host_old.sa_mask, s) == 1)
-                old_action->sa_mask |= (uint32_t)1u << (unsigned)(s - 1);
-        old_action->sa_flags = host_old.sa_flags;
+                old_action->mask |= (uint32_t)1u << (unsigned)(s - 1);
+        old_action->flags = host_old.sa_flags;
         if (host_old.sa_flags & SA_SIGINFO) old_action->handler_union.sigaction = host_old.sa_sigaction;
-        else old_action->sa_handler.handler = host_old.sa_handler;
+        else old_action->handler.handler = host_old.sa_handler;
     }
     return result;
 }
