@@ -21,6 +21,11 @@ size_t titan_guest_fs_virtual_fd_count(void);
  * ownership of host_fd; duplicate returns a caller-owned host descriptor. */
 int titan_guest_fs_adopt_host_fd(int host_fd);
 int titan_guest_fs_duplicate_host_fd(int guest_fd);
+int titan_guest_fs_openat_guest(int guest_dirfd, const char *path, int flags, unsigned int mode);
+long titan_guest_fs_read_guest(int guest_fd, void *buffer, size_t count);
+long titan_guest_fs_write_guest(int guest_fd, const void *buffer, size_t count);
+long long titan_guest_fs_lseek_guest(int guest_fd, long long offset, int whence);
+int titan_guest_fs_close_guest(int guest_fd);
 
 /* Android Bionic 32-bit ARM stat ABI. This is deliberately distinct from
  * the host libc struct stat; guest pointers must use this exact layout. */
