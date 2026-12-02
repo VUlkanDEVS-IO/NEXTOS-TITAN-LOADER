@@ -52,7 +52,7 @@ int main(void) {
     const TitanGuestProperty initial_properties[] = { {"ro.titan.test", "ready"} };
     if (titan_guest_properties_init(initial_properties, 1u) != 0) return 27;
     size_t n=0; DynLibFunction *t=titan_platform_base_symbols(&n);
-    if (!t || n != 602u || n > 640u) return 21;
+    if (!t || n != 604u || n > 640u) return 21;
     for (size_t i = 0; i < n; ++i) {
         if (!t[i].symbol || !t[i].symbol[0] || t[i].func == 0) return 22;
         for (size_t j = 0; j < i; ++j) {
