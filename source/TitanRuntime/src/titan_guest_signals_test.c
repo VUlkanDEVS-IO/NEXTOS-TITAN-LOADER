@@ -111,7 +111,7 @@ int main(void) {
     if(raise_g(SIGUSR1)||g_usr1_seen)return 8;
     if(mask_g(SIG_UNBLOCK,&(GuestSigset){(uint32_t)1u<<(SIGUSR1-1)},&old)||g_usr1_seen!=SIGUSR1)return 9;
 
-    act.handler.handler=handler_usr2;act.flags=0;
+    act.handler_union.handler=handler_usr2;act.flags=0;
     if(sigaction_g(SIGUSR2,&act,NULL))return 10;
     GuestSigset usr2=(uint32_t)1u<<(SIGUSR2-1);
     if(pthread_mask_g(SIG_BLOCK,&usr2,&old))return 11;
