@@ -278,23 +278,6 @@ static void check_magic_any(TitanArtProbeResult *r, const char *root,
 }
 
 TitanArtProbeResult titan_art_runtime_probe(const char *root) {
-    static const char *const runtime_bin_prefixes[] = {
-        "system/bin/", "system/apex/com.android.runtime/bin/",
-        "apex/com.android.runtime/bin/", "system/apex/com.android.art/bin/",
-        "apex/com.android.art/bin/"
-    };
-    static const char *const art_lib_prefixes[] = {
-        "system/lib/", "system/apex/com.android.runtime/lib/",
-        "apex/com.android.runtime/lib/", "system/apex/com.android.art/lib/",
-        "apex/com.android.art/lib/"
-    };
-    static const char *const bionic_lib_prefixes[] = {
-        "system/lib/", "system/lib/bootstrap/",
-        "system/apex/com.android.runtime/lib/bionic/",
-        "apex/com.android.runtime/lib/bionic/",
-        "system/apex/com.android.runtime/lib/",
-        "apex/com.android.runtime/lib/"
-    };
     static const char *const dex2oat_paths[] = {
         "system/bin/dex2oat", "system/bin/dex2oat32",
         "system/apex/com.android.runtime/bin/dex2oat",
