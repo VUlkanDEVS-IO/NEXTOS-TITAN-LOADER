@@ -13,7 +13,7 @@ Launcher nativo experimental para o R36S (RK3326), com perfis separados para os 
 ## Estrutura
 - `launcher/`: interface SDL2 e adaptador de runtime
 - `profiles/`: perfis dos jogos, runtime e controles
-- `docs/`: arquitetura, compatibilidade e estado
+- `docs/`: arquitetura, compatibilidade, estado e screenshots
 - `scripts/`: build, diagnóstico do R36S e inventário ELF ARM32
 - `source/`: checkout do protótipo TitanRuntime anterior
 - `.github/workflows/`: build ARMHF automatizado
@@ -25,7 +25,13 @@ Launcher nativo experimental para o R36S (RK3326), com perfis separados para os 
 - Adaptador de runtime que bloqueia a inicialização com uma mensagem clara.
 - Perfis iniciais de controles, ainda sem injeção de toque.
 - Script de diagnóstico read-only para o R36S.
-- Build 707: filesystem guest sandbox com `openat`/`openat64`, testes ARMHF/QEMU e pacote SD validado. Build 708 (em validação CI) acrescenta sondas reais de Binder UAPI, EGL/GLES2 (contexto pbuffer + `glReadPixels`) e preflight estrutural mais rigoroso de uma imagem Android 10 ARM32. Isso ainda não executa ART, Zygote ou o Clash Royale; Launch permanece bloqueado.
+- Build 707: filesystem guest sandbox com `openat`/`openat64`, testes ARMHF/QEMU e pacote SD validado.
+- Build 708: sondas de Binder UAPI, EGL/GLES2 (contexto pbuffer + `glReadPixels`) e preflight estrutural de imagem Android 10 ARM32. A Build 910 concluiu com sucesso a pipeline de compilação, testes host + ARMHF/QEMU e validação do pacote.
+
+**Isso ainda não executa ART, Zygote, serviços Android ou Clash Royale.** A inspeção estrutural da imagem Android não equivale a iniciar o runtime; as sondas Binder/GLES também não implementam o framework Android nem a superfície do jogo. O botão Launch permanece bloqueado.
+
+## Screenshots
+A galeria das quatro telas SDL2 do launcher (640×480) está em [`docs/screenshots/`](docs/screenshots/README.md). São prévias visuais da interface, não capturas do jogo em execução nem prova de teste físico no R36S.
 
 ## Inventário para o linker ARM32
 
@@ -45,6 +51,6 @@ O R36S usa Linux ARMHF. APKs Android oficiais não iniciam diretamente no Linux.
 O projeto não modifica APKs, não contorna autenticação, não burla anti-cheat e não interfere nos servidores da Supercell. O botão de iniciar fica bloqueado até existir um runtime comprovado.
 
 ## Build
-O pacote darklauncher-r36s-armhf.zip é montado e validado pelo GitHub Actions. Ele contém o launcher SDL2 ARMHF, probe de diagnóstico, scripts, perfis e documentação. Não inclui APKs de jogos, ART, Bionic ou Android Framework. Requer as bibliotecas SDL2/ARMHF disponíveis no firmware do aparelho. O arquivo ZIP pode ser baixado na aba Actions do repositório.
+O pacote `darklauncher-r36s-armhf.zip` é montado e validado pelo GitHub Actions. Ele contém o launcher SDL2 ARMHF, probes de diagnóstico, scripts, perfis e documentação. Não inclui APKs de jogos, ART, Bionic ou Android Framework. Requer as bibliotecas SDL2/ARMHF disponíveis no firmware do aparelho. O artefato pode ser baixado na aba Actions do repositório.
 
 Consulte `docs/STATUS.md`, `docs/OFFICIAL-APK-COMPATIBILITY.md` e `docs/ARM32-LINKER-PLAN.md` antes de instalar ou avançar no runtime. O linker ELF32 ARM novo é experimental e opt-in; não torna o APK executável por si só.
