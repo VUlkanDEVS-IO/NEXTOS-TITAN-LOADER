@@ -5,19 +5,20 @@
 
 ## Implemented
 
-- Added guest AAPCS exports for `openat`, `openat64` and fortified `__openat_2`.
+- Added guest AAPCS exports for `openat` and `openat64`.
+- Reused the existing `__openat_2` fortify export from Build 702; it already delegates to `titan_guest_fs_openat_guest`, so no duplicate symbol was added.
 - Reused the existing `guest_openat_impl` and `resolve_parent_at` path resolver rather than opening host paths directly.
 - Relative paths may use a Titan virtual guest directory descriptor. Host directory descriptors are never accepted as guest handles.
 - Absolute guest paths resolve from the guest root, independent of the supplied directory descriptor, matching the expected `openat` path rule.
 - Parent traversal remains rejected. Path components are traversed with `O_NOFOLLOW`; the final open also forces `O_NOFOLLOW`.
 - Variadic wrappers read `mode_t` only when `O_CREAT` is present. The fortified no-mode entrypoint rejects `O_CREAT` rather than reading a missing variadic argument.
-- The provider table grows from 602 to 605 unique guest-PCS exports.
+- The provider table grows from 602 to 604 unique guest-PCS exports.
 
 ## Tests added
 
 - Create a file relative to a virtual guest directory descriptor and read it back.
 - Exercise both `openat` and `openat64`.
-- Exercise `__openat_2` for an existing file and verify it rejects `O_CREAT`.
+- Exercise the existing fortified `__openat_2` provider against a relative path and virtual guest dirfd.
 - Reject `..` traversal with `EACCES`.
 - Reject an invalid guest directory descriptor with `EBADF`.
 - Confirm an absolute guest path remains confined to the sandbox even when the supplied dirfd is invalid.

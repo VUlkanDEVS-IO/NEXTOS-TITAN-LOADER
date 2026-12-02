@@ -99,7 +99,7 @@ int main(void) {
     DynLibFunction *provider_symbols = titan_platform_base_symbols(&provider_count);
     fprintf(stderr, "native-loader provider table: ptr=%p count=%zu\n",
             (void *)provider_symbols, provider_count);
-    if (!provider_symbols || provider_count != 605u || provider_count > 640u) return 30;
+    if (!provider_symbols || provider_count != 604u || provider_count > 640u) return 30;
     int loader_result = titan_native_loader_init_clash_royale_platform(&loader, dir);
     if (loader_result != 0) {
         fprintf(stderr, "constructor-deferred provider loader failed (rc=%d)\n",

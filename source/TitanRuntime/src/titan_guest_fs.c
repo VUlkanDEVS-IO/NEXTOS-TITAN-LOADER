@@ -1004,12 +1004,6 @@ static int TITAN_GUEST_ABI guest_openat64(int guest_dirfd, const char *path,
     }
     return guest_openat_impl(guest_dirfd, path, flags, mode);
 }
-static int TITAN_GUEST_ABI guest_openat_2(int guest_dirfd, const char *path,
-                                          int flags) {
-    if (flags & O_CREAT) { errno = EINVAL; return -1; }
-    return guest_openat_impl(guest_dirfd, path, flags, 0);
-}
-
 static int TITAN_GUEST_ABI guest_open_2(const char *path, int flags) {
     if (flags & O_CREAT) { errno = EINVAL; return -1; }
     return guest_open_impl(path, flags, 0);
@@ -1921,7 +1915,6 @@ size_t titan_guest_fs_append_symbols(DynLibFunction *symbols, size_t capacity,
         { (char *)"__open_2", (uintptr_t)&guest_open_2 },
         { (char *)"openat", (uintptr_t)&guest_openat },
         { (char *)"openat64", (uintptr_t)&guest_openat64 },
-        { (char *)"__openat_2", (uintptr_t)&guest_openat_2 },
         { (char *)"read", (uintptr_t)&guest_read },
         { (char *)"write", (uintptr_t)&guest_write },
         { (char *)"readv", (uintptr_t)&guest_readv },

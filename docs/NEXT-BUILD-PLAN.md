@@ -15,7 +15,8 @@ Details: [Build 706 report](BUILD-706-SIGNAL-PROCESS.md) and [coverage JSON](aud
 ## Build 707 — extended sandbox filesystem (openat checkpoint)
 
 The first Build 707 checkpoint exposes the existing sandbox-safe resolver as guest-PCS
-`openat`, `openat64` and fortified `__openat_2`. Relative paths can use a virtual guest
+`openat` and `openat64`; it reuses the already-exported fortified `__openat_2` provider.
+Relative paths can use a virtual guest
 directory descriptor; absolute paths remain rooted at the guest filesystem root. The resolver
 rejects parent traversal and does not follow symlinks. Host and ARMHF/QEMU tests cover creation,
 readback, guest dirfds, absolute-path behavior, invalid dirfds, traversal and fortified flags.
@@ -23,7 +24,7 @@ This does not complete the remaining filesystem API group.
 
 Prioritize the remaining imported filesystem APIs, based on the Build 706 audit:
 
-- `chdir`, `getcwd`, `fdopendir`, `pathconf`, `realpath`, `remove`, `fchown` (`openat/openat64/__openat_2` covered by the Build 707 checkpoint).
+- `chdir`, `getcwd`, `fdopendir`, `pathconf`, `realpath`, `remove`, `fchown` (`openat/openat64` added in Build 707; the existing `__openat_2` fortify export now reaches the same sandbox resolver).
 - `statvfs`, `utimensat`, `utimes`, `sendfile`/`sendfile64`, `close_range`.
 - Path helpers `basename` and `dirname`, plus `fscanf` only if its actual import ABI is confirmed.
 - Keep every path and descriptor beneath the Titan guest root. Preserve `O_NOFOLLOW`, virtual-FD ownership, symlink protections and correct errno behavior.

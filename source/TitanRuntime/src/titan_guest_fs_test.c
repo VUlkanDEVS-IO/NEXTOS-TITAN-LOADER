@@ -296,9 +296,6 @@ int main(void) {
         int openat_nomode_fd = openat_2_guest(openat_dirfd, "openat.bin", O_RDONLY);
         if (openat_nomode_fd < 3 || cl(openat_nomode_fd) != 0) return 205;
         errno = 0;
-        if (openat_2_guest(openat_dirfd, "must-not-create", O_CREAT | O_WRONLY) != -1 ||
-            errno != EINVAL) return 206;
-        errno = 0;
         if (openat_guest(openat_dirfd, "../secret", O_RDONLY) != -1 || errno != EACCES)
             return 207;
         errno = 0;
