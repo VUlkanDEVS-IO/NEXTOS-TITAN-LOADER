@@ -158,7 +158,7 @@ static int TITAN_GUEST_ABI guest_sigaction(int signal_number,
             if ((action->mask >> (unsigned)(s - 1)) & 1u) (void)sigaddset(&host_new.sa_mask, s);
         host_new.sa_flags = action->flags & ~SA_RESTORER;
         if (action->flags & SA_SIGINFO) host_new.sa_sigaction = action->handler_union.sigaction;
-        else host_new.sa_handler = action->handler.handler;
+        else host_new.sa_handler = action->handler_union.handler;
         new_ptr = &host_new;
     }
     if (old_action) old_ptr = &host_old;
@@ -170,7 +170,7 @@ static int TITAN_GUEST_ABI guest_sigaction(int signal_number,
                 old_action->mask |= (uint32_t)1u << (unsigned)(s - 1);
         old_action->flags = host_old.sa_flags;
         if (host_old.sa_flags & SA_SIGINFO) old_action->handler_union.sigaction = host_old.sa_sigaction;
-        else old_action->handler.handler = host_old.sa_handler;
+        else old_action->handler_union.handler = host_old.sa_handler;
     }
     return result;
 }
