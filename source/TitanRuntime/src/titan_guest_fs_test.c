@@ -299,7 +299,7 @@ int main(void) {
         if (openat_guest(openat_dirfd, "../secret", O_RDONLY) != -1 || errno != EACCES)
             return 207;
         errno = 0;
-        if (openat_guest(0, "openat.bin", O_RDONLY) != -1 || errno != EBADF)
+        if (openat_guest(-1, "openat.bin", O_RDONLY) != -1 || errno != EBADF)
             return 208;
         /* Absolute guest paths remain rooted at the sandbox, independent of dirfd. */
         int absolute_fd = openat_guest(-1, "/data/openat.bin", O_RDONLY);
