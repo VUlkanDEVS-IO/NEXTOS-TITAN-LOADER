@@ -115,7 +115,7 @@ int main(void) {
     r=titan_art_runtime_probe(root);
     if(r.status!=TITAN_ART_PROBE_INCOMPLETE||
        !(r.invalid_components&TITAN_ART_NEED_LIBART))return 9;
-    if(zip_file(root,"system/framework/core-libart.jar")!=0)return 10;
+    if(zip_file(root,"apex/com.android.runtime/javalib/core-libart.jar")!=0)return 10;
     {
         char path[1024]; FILE *fp;
         snprintf(path,sizeof(path),"%s/apex/com.android.runtime/javalib/core-libart.jar",root);
