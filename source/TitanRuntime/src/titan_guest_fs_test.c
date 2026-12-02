@@ -34,6 +34,8 @@
 #endif
 
 typedef int (TITAN_GUEST_ABI *GuestOpen)(const char *, int, ...);
+typedef int (TITAN_GUEST_ABI *GuestOpenAt)(int, const char *, int, ...);
+typedef int (TITAN_GUEST_ABI *GuestOpenAtNoMode)(int, const char *, int);
 typedef ssize_t (TITAN_GUEST_ABI *GuestRead)(int, void *, size_t);
 typedef ssize_t (TITAN_GUEST_ABI *GuestWrite)(int, const void *, size_t);
 typedef ssize_t (TITAN_GUEST_ABI *GuestReadv)(int, const struct iovec *, int);
@@ -158,11 +160,14 @@ int main(void) {
 
     size_t n=0; DynLibFunction *symbols=titan_platform_base_symbols(&n);
     if(n < 18) return 6;
-    GuestOpen op=NULL; GuestRead rd=NULL; GuestWrite wr=NULL; GuestReadv rdv=NULL; GuestWritev wrv=NULL;
+    GuestOpen op=NULL; GuestOpenAt openat_guest=NULL, openat64_guest=NULL; GuestOpenAtNoMode openat_2_guest=NULL; GuestRead rd=NULL; GuestWrite wr=NULL; GuestReadv rdv=NULL; GuestWritev wrv=NULL;
     GuestClose cl=NULL; GuestPipe pipe_guest=NULL; GuestPipe2 pipe2_guest=NULL; GuestPoll poll_guest=NULL; GuestSocketpair socketpair_guest=NULL; GuestMemfdCreate memfd_create_guest=NULL; GuestEpollCreate epoll_create_guest=NULL; GuestEpollCreate1 epoll_create1_guest=NULL; GuestEpollCtl epoll_ctl_guest=NULL; GuestEpollWait epoll_wait_guest=NULL; GuestTimerfdCreate timerfd_create_guest=NULL; GuestTimerfdSettime timerfd_settime_guest=NULL; GuestTimerfdGettime timerfd_gettime_guest=NULL; GuestInotifyInit inotify_init_guest=NULL; GuestInotifyInit1 inotify_init1_guest=NULL; GuestInotifyAddWatch inotify_add_watch_guest=NULL; GuestInotifyRmWatch inotify_rm_watch_guest=NULL; GuestMlock mlock_guest=NULL; GuestMlock munlock_guest=NULL; GuestMincore mincore_guest=NULL; GuestMremap mremap_guest=NULL; GuestMmap mmap_guest=NULL; GuestMmap64 mmap64_guest=NULL; GuestMmap2 mmap2_guest=NULL; GuestMunmap munmap_guest=NULL; GuestMprotect mprotect_guest=NULL; GuestMsync msync_guest=NULL; GuestMadvise madvise_guest=NULL; GuestEventfd eventfd_guest=NULL; GuestSocket socket_guest=NULL; GuestBind bind_guest=NULL; GuestConnect connect_guest=NULL; GuestSend send_guest=NULL; GuestRecv recv_guest=NULL; GuestSendto sendto_guest=NULL; GuestRecvfrom recvfrom_guest=NULL; GuestSendmsg sendmsg_guest=NULL; GuestRecvmsg recvmsg_guest=NULL; GuestListen listen_guest=NULL; GuestAccept accept_guest=NULL; GuestAccept4 accept4_guest=NULL; GuestSocketName getsockname_guest=NULL; GuestSocketName getpeername_guest=NULL; GuestSetSockOpt setsockopt_guest=NULL; GuestGetSockOpt getsockopt_guest=NULL; GuestShutdown shutdown_guest=NULL; GuestGetAddrInfo getaddrinfo_guest=NULL; GuestFreeAddrInfo freeaddrinfo_guest=NULL; GuestGetNameInfo getnameinfo_guest=NULL; GuestGaiStrerror gai_strerror_guest=NULL; GuestGetRandom getrandom_guest=NULL; GuestSysconf sysconf_guest=NULL; GuestGetpagesize getpagesize_guest=NULL; GuestUname uname_guest=NULL; GuestGetHostname gethostname_guest=NULL; GuestGetIfAddrs getifaddrs_guest=NULL; GuestFreeIfAddrs freeifaddrs_guest=NULL; GuestIfNameToIndex if_nametoindex_guest=NULL; GuestIfIndexToName if_indextoname_guest=NULL; GuestInetPton inet_pton_guest=NULL; GuestInetNtop inet_ntop_guest=NULL; GuestFaccessat faccessat_guest=NULL; GuestReadlink readlink_guest=NULL; GuestReadlinkat readlinkat_guest=NULL; GuestSymlink symlink_guest=NULL; GuestSymlinkat symlinkat_guest=NULL; GuestFcntl fcntl_guest=NULL; GuestSeek sk=NULL; GuestAccess ac=NULL;
     GuestPread pr=NULL; GuestPwrite pw=NULL; GuestDup du=NULL; GuestDup2 du2=NULL; GuestFdOp fdsync=NULL; GuestFdOp fsync_guest=NULL; GuestFlock flock_guest=NULL; GuestIoctl ioctl_guest=NULL; GuestIsatty isatty_guest=NULL; GuestFchmod fchmod_guest=NULL; GuestChmod chmod_guest=NULL; GuestFchmodat fchmodat_guest=NULL; GuestStat stat_guest=NULL; GuestFstatat fstatat_guest=NULL; GuestFstat fstat_guest=NULL; GuestTruncate truncate_guest=NULL; GuestTruncate64 truncate64_guest=NULL; GuestFtruncate ftruncate_guest=NULL; GuestFtruncate64 ftruncate64_guest=NULL; GuestPathOp unlink_guest=NULL; GuestPathOp rmdir_guest=NULL; GuestMkdir mkdir_guest=NULL; GuestRename rename_guest=NULL; GuestMkdirat mkdirat_guest=NULL; GuestUnlinkat unlinkat_guest=NULL; GuestRenameat renameat_guest=NULL; GuestLink link_guest=NULL; GuestLinkat linkat_guest=NULL; GuestRenameat2 renameat2_guest=NULL; GuestOpendir dir_open=NULL; GuestReaddir dir_read=NULL; GuestClosedir dir_close=NULL; GuestTelldir dir_tell=NULL; GuestSeekdir dir_seek=NULL; GuestRewinddir dir_rewind=NULL;
     for(size_t i=0;i<n;i++){
         if(!strcmp(symbols[i].symbol,"open")) op=(GuestOpen)symbols[i].func;
+        if(!strcmp(symbols[i].symbol,"openat")) openat_guest=(GuestOpenAt)symbols[i].func;
+        if(!strcmp(symbols[i].symbol,"openat64")) openat64_guest=(GuestOpenAt)symbols[i].func;
+        if(!strcmp(symbols[i].symbol,"__openat_2")) openat_2_guest=(GuestOpenAtNoMode)symbols[i].func;
         if(!strcmp(symbols[i].symbol,"read")) rd=(GuestRead)symbols[i].func;
         if(!strcmp(symbols[i].symbol,"write")) wr=(GuestWrite)symbols[i].func;
         if(!strcmp(symbols[i].symbol,"readv")) rdv=(GuestReadv)symbols[i].func;
@@ -272,8 +277,38 @@ int main(void) {
         if(!strcmp(symbols[i].symbol,"seekdir")) dir_seek=(GuestSeekdir)symbols[i].func;
         if(!strcmp(symbols[i].symbol,"rewinddir")) dir_rewind=(GuestRewinddir)symbols[i].func;
     }
-    if(!op||!rd||!wr||!rdv||!wrv||!cl||!pipe_guest||!pipe2_guest||!poll_guest||!socketpair_guest||!memfd_create_guest||!epoll_create_guest||!epoll_create1_guest||!epoll_ctl_guest||!epoll_wait_guest||!timerfd_create_guest||!timerfd_settime_guest||!timerfd_gettime_guest||!inotify_init_guest||!inotify_init1_guest||!inotify_add_watch_guest||!inotify_rm_watch_guest||!mlock_guest||!munlock_guest||!mincore_guest||!mremap_guest||!mmap_guest||!mmap64_guest||!mmap2_guest||!munmap_guest||!mprotect_guest||!msync_guest||!madvise_guest||!eventfd_guest||!socket_guest||!bind_guest||!connect_guest||!send_guest||!recv_guest||!sendto_guest||!recvfrom_guest||!sendmsg_guest||!recvmsg_guest||!listen_guest||!accept_guest||!accept4_guest||!getsockname_guest||!getpeername_guest||!setsockopt_guest||!getsockopt_guest||!shutdown_guest||!getaddrinfo_guest||!freeaddrinfo_guest||!getnameinfo_guest||!gai_strerror_guest||!getrandom_guest||!sysconf_guest||!getpagesize_guest||!uname_guest||!gethostname_guest||!getifaddrs_guest||!freeifaddrs_guest||!if_nametoindex_guest||!if_indextoname_guest||!inet_pton_guest||!inet_ntop_guest||!faccessat_guest||!readlink_guest||!readlinkat_guest||!symlink_guest||!symlinkat_guest||!fcntl_guest||!sk||!ac||!pr||!pw||!du||!du2||!fdsync||!fsync_guest||!flock_guest||!ioctl_guest||!fchmod_guest||!chmod_guest||!fchmodat_guest||!stat_guest||!fstatat_guest||!fstat_guest||!truncate_guest||!truncate64_guest||!ftruncate_guest||!ftruncate64_guest||!unlink_guest||!rmdir_guest||!mkdir_guest||!rename_guest||!mkdirat_guest||!unlinkat_guest||!renameat_guest||!link_guest||!linkat_guest||!renameat2_guest||!dir_open||!dir_read||!dir_close||!dir_tell||!dir_seek||!dir_rewind) return 7;
+    if(!op||!openat_guest||!openat64_guest||!openat_2_guest||!rd||!wr||!rdv||!wrv||!cl||!pipe_guest||!pipe2_guest||!poll_guest||!socketpair_guest||!memfd_create_guest||!epoll_create_guest||!epoll_create1_guest||!epoll_ctl_guest||!epoll_wait_guest||!timerfd_create_guest||!timerfd_settime_guest||!timerfd_gettime_guest||!inotify_init_guest||!inotify_init1_guest||!inotify_add_watch_guest||!inotify_rm_watch_guest||!mlock_guest||!munlock_guest||!mincore_guest||!mremap_guest||!mmap_guest||!mmap64_guest||!mmap2_guest||!munmap_guest||!mprotect_guest||!msync_guest||!madvise_guest||!eventfd_guest||!socket_guest||!bind_guest||!connect_guest||!send_guest||!recv_guest||!sendto_guest||!recvfrom_guest||!sendmsg_guest||!recvmsg_guest||!listen_guest||!accept_guest||!accept4_guest||!getsockname_guest||!getpeername_guest||!setsockopt_guest||!getsockopt_guest||!shutdown_guest||!getaddrinfo_guest||!freeaddrinfo_guest||!getnameinfo_guest||!gai_strerror_guest||!getrandom_guest||!sysconf_guest||!getpagesize_guest||!uname_guest||!gethostname_guest||!getifaddrs_guest||!freeifaddrs_guest||!if_nametoindex_guest||!if_indextoname_guest||!inet_pton_guest||!inet_ntop_guest||!faccessat_guest||!readlink_guest||!readlinkat_guest||!symlink_guest||!symlinkat_guest||!fcntl_guest||!sk||!ac||!pr||!pw||!du||!du2||!fdsync||!fsync_guest||!flock_guest||!ioctl_guest||!fchmod_guest||!chmod_guest||!fchmodat_guest||!stat_guest||!fstatat_guest||!fstat_guest||!truncate_guest||!truncate64_guest||!ftruncate_guest||!ftruncate64_guest||!unlink_guest||!rmdir_guest||!mkdir_guest||!rename_guest||!mkdirat_guest||!unlinkat_guest||!renameat_guest||!link_guest||!linkat_guest||!renameat2_guest||!dir_open||!dir_read||!dir_close||!dir_tell||!dir_seek||!dir_rewind) return 7;
     TitanAndroidStat32 guest_st;
+    {
+        int openat_dirfd = op("/data", O_RDONLY | O_DIRECTORY);
+        if (openat_dirfd < 3) return 200;
+        int openat_fd = openat_guest(openat_dirfd, "openat.bin",
+                                     O_CREAT | O_RDWR | O_TRUNC, (mode_t)0600);
+        if (openat_fd < 3 || wr(openat_fd, "OPENAT", 6) != 6) return 201;
+        if (cl(openat_fd) != 0) return 202;
+
+        int openat64_fd = openat64_guest(openat_dirfd, "openat.bin", O_RDONLY);
+        char openat_buffer[8] = {0};
+        if (openat64_fd < 3 || rd(openat64_fd, openat_buffer, 6) != 6 ||
+            memcmp(openat_buffer, "OPENAT", 6) != 0) return 203;
+        if (cl(openat64_fd) != 0) return 204;
+
+        int openat_nomode_fd = openat_2_guest(openat_dirfd, "openat.bin", O_RDONLY);
+        if (openat_nomode_fd < 3 || cl(openat_nomode_fd) != 0) return 205;
+        errno = 0;
+        if (openat_2_guest(openat_dirfd, "must-not-create", O_CREAT | O_WRONLY) != -1 ||
+            errno != EINVAL) return 206;
+        errno = 0;
+        if (openat_guest(openat_dirfd, "../secret", O_RDONLY) != -1 || errno != EACCES)
+            return 207;
+        errno = 0;
+        if (openat_guest(0, "openat.bin", O_RDONLY) != -1 || errno != EBADF)
+            return 208;
+        /* Absolute guest paths remain rooted at the sandbox, independent of dirfd. */
+        int absolute_fd = openat_guest(-1, "/data/openat.bin", O_RDONLY);
+        if (absolute_fd < 3 || cl(absolute_fd) != 0) return 209;
+        if (cl(openat_dirfd) != 0) return 210;
+    }
     int fd=op("/data/save.bin",O_CREAT|O_RDWR|O_TRUNC,(mode_t)0600);
     if(fd<3||titan_guest_fs_virtual_fd_count()!=1) return 8;
     if(fchmod_guest(fd,0600)!=0) return 32;
@@ -1238,6 +1273,7 @@ int main(void) {
     if(titan_guest_fs_virtual_fd_count()!=0) return 14;
     titan_guest_fs_shutdown();
     unlink(outside_file); rmdir(outside); unlink(linkpath); unlink(final_link);
+    snprintf(path,sizeof(path),"%s/data/openat.bin",root); unlink(path);
     snprintf(path,sizeof(path),"%s/data/save.bin",root); unlink(path);
     snprintf(path,sizeof(path),"%s/data/replace.bin",root); unlink(path);
     snprintf(path,sizeof(path),"%s/data/save-hardlink",root); unlink(path);
