@@ -223,6 +223,30 @@ static void check_zip(TitanArtProbeResult *r, const char *root, uint32_t bit,
     }
 }
 
+static void check_elf_prefixed(TitanArtProbeResult *r, const char *root,
+                               uint32_t bit, const char *const *prefixes,
+                               size_t prefix_count, const char *filename,
+                               int shared) {
+    size_t i;
+    int found = 0;
+    for (i = 0; i < prefix_count; ++i) {
+        char relative[PATH_MAX];
+        char path[PATH_MAX];
+        struct stat st;
+        int n = snprintf(relative, sizeof(relative), "%s%s",
+                         prefixes[i], filename);
+        if (n < 0 || (size_t)n >= sizeof(relative) ||
+            path_for(path, sizeof(path), root, relative) != 0)
+            continue;
+        if (lstat(path, &st) == 0) {
+            found = 1;
+            if (valid_arm32_elf(root, relative, shared)) return;
+        }
+    }
+    if (found) r->invalid_components |= bit;
+    else r->missing_components |= bit;
+}
+
 static void check_zip_any(TitanArtProbeResult *r, const char *root,
                             uint32_t bit, const char *const *paths,
                             size_t count) {
