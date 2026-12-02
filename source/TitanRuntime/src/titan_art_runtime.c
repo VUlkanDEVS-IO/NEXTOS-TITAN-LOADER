@@ -241,6 +241,30 @@ static void check_elf_any(TitanArtProbeResult *r, const char *root,
     else r->missing_components |= bit;
 }
 
+static void check_elf_prefixed(TitanArtProbeResult *r, const char *root,
+                               uint32_t bit, const char *const *prefixes,
+                               size_t prefix_count, const char *filename,
+                               int shared) {
+    size_t i;
+    int found = 0;
+    for (i = 0; i < prefix_count; ++i) {
+        char relative[PATH_MAX];
+        char path[PATH_MAX];
+        struct stat st;
+        int n = snprintf(relative, sizeof(relative), "%s%s",
+                         prefixes[i], filename);
+        if (n < 0 || (size_t)n >= sizeof(relative) ||
+            path_for(path, sizeof(path), root, relative) != 0)
+            continue;
+        if (lstat(path, &st) == 0) {
+            found = 1;
+            if (valid_arm32_elf(root, relative, shared)) return;
+        }
+    }
+    if (found) r->invalid_components |= bit;
+    else r->missing_components |= bit;
+}
+
 static void check_zip_any(TitanArtProbeResult *r, const char *root,
                             uint32_t bit, const char *const *paths,
                             size_t count) {
@@ -278,33 +302,22 @@ static void check_magic_any(TitanArtProbeResult *r, const char *root,
 }
 
 TitanArtProbeResult titan_art_runtime_probe(const char *root) {
-    static const char *const dex2oat_paths[] = {
-        "system/bin/dex2oat", "system/bin/dex2oat32",
-        "system/apex/com.android.runtime/bin/dex2oat",
-        "apex/com.android.runtime/bin/dex2oat",
-        "system/apex/com.android.art/bin/dex2oat",
-        "apex/com.android.art/bin/dex2oat"
+    static const char *const runtime_bin_prefixes[] = {
+        "system/bin/", "system/apex/com.android.runtime/bin/",
+        "apex/com.android.runtime/bin/", "system/apex/com.android.art/bin/",
+        "apex/com.android.art/bin/"
     };
-    static const char *const dalvikvm_paths[] = {
-        "system/bin/dalvikvm", "system/bin/dalvikvm32",
-        "system/apex/com.android.runtime/bin/dalvikvm",
-        "apex/com.android.runtime/bin/dalvikvm",
-        "system/apex/com.android.art/bin/dalvikvm",
-        "apex/com.android.art/bin/dalvikvm"
+    static const char *const art_lib_prefixes[] = {
+        "system/lib/", "system/apex/com.android.runtime/lib/",
+        "apex/com.android.runtime/lib/", "system/apex/com.android.art/lib/",
+        "apex/com.android.art/lib/"
     };
-    static const char *const dexoptanalyzer_paths[] = {
-        "system/bin/dexoptanalyzer",
-        "system/apex/com.android.runtime/bin/dexoptanalyzer",
-        "apex/com.android.runtime/bin/dexoptanalyzer",
-        "system/apex/com.android.art/bin/dexoptanalyzer",
-        "apex/com.android.art/bin/dexoptanalyzer"
-    };
-    static const char *const profman_paths[] = {
-        "system/bin/profman",
-        "system/apex/com.android.runtime/bin/profman",
-        "apex/com.android.runtime/bin/profman",
-        "system/apex/com.android.art/bin/profman",
-        "apex/com.android.art/bin/profman"
+    static const char *const bionic_lib_prefixes[] = {
+        "system/lib/", "system/lib/bootstrap/",
+        "system/apex/com.android.runtime/lib/bionic/",
+        "apex/com.android.runtime/lib/bionic/",
+        "system/apex/com.android.runtime/lib/",
+        "apex/com.android.runtime/lib/"
     };
     static const char *const core_oj_paths[] = {
         "system/framework/core-oj.jar",
@@ -341,16 +354,6 @@ TitanArtProbeResult titan_art_runtime_probe(const char *root) {
         "system/apex/com.android.art/javalib/arm/boot.vdex",
         "apex/com.android.art/javalib/arm/boot.vdex"
     };
-    static const char *const libart_names[] = {"libart.so"};
-    static const char *const libart_compiler_names[] = {"libart-compiler.so"};
-    static const char *const libnativehelper_names[] = {"libnativehelper.so"};
-    static const char *const libopenjdkjvm_names[] = {"libopenjdkjvm.so"};
-    static const char *const libopenjdkjvmti_names[] = {"libopenjdkjvmti.so"};
-    static const char *const libadbconnection_names[] = {"libadbconnection.so"};
-    static const char *const libc_names[] = {"libc.so"};
-    static const char *const libm_names[] = {"libm.so"};
-    static const char *const libdl_names[] = {"libdl.so"};
-    static const char *const liblog_names[] = {"liblog.so"};
     const char art_magic[4] = {'a','r','t','\n'};
     const char oat_magic[4] = {'o','a','t','\n'};
     const char vdex_magic[4] = {'v','d','e','x'};
@@ -361,36 +364,50 @@ TitanArtProbeResult titan_art_runtime_probe(const char *root) {
     r.status = TITAN_ART_PROBE_INCOMPLETE;
     check_elf(&r,root,TITAN_ART_NEED_APP_PROCESS32,"system/bin/app_process32",0);
     check_elf(&r,root,TITAN_ART_NEED_LINKER,"system/bin/linker",0);
-    check_elf_any(&r,root,TITAN_ART_NEED_LIBART,libart_names,
-                  sizeof(libart_names)/sizeof(libart_names[0]),1);
-    check_elf_any(&r,root,TITAN_ART_NEED_LIBART_COMPILER,libart_compiler_names,
-                  sizeof(libart_compiler_names)/sizeof(libart_compiler_names[0]),1);
-    check_elf_any(&r,root,TITAN_ART_NEED_LIBNATIVEHELPER,libnativehelper_names,
-                  sizeof(libnativehelper_names)/sizeof(libnativehelper_names[0]),1);
-    check_elf_any(&r,root,TITAN_ART_NEED_LIBOPENJDKJVM,libopenjdkjvm_names,
-                  sizeof(libopenjdkjvm_names)/sizeof(libopenjdkjvm_names[0]),1);
-    check_elf_any(&r,root,TITAN_ART_NEED_LIBOPENJDKJVMTI,libopenjdkjvmti_names,
-                  sizeof(libopenjdkjvmti_names)/sizeof(libopenjdkjvmti_names[0]),1);
-    check_elf_any(&r,root,TITAN_ART_NEED_LIBADBCONNECTION,libadbconnection_names,
-                  sizeof(libadbconnection_names)/sizeof(libadbconnection_names[0]),1);
-    check_elf_any(&r,root,TITAN_ART_NEED_LIBC,libc_names,
-                  sizeof(libc_names)/sizeof(libc_names[0]),1);
-    check_elf_any(&r,root,TITAN_ART_NEED_LIBM,libm_names,
-                  sizeof(libm_names)/sizeof(libm_names[0]),1);
-    check_elf_any(&r,root,TITAN_ART_NEED_LIBDL,libdl_names,
-                  sizeof(libdl_names)/sizeof(libdl_names[0]),1);
-    check_elf_any(&r,root,TITAN_ART_NEED_LIBLOG,liblog_names,
-                  sizeof(liblog_names)/sizeof(liblog_names[0]),1);
+    check_elf_prefixed(&r,root,TITAN_ART_NEED_LIBART,art_lib_prefixes,
+                       sizeof(art_lib_prefixes)/sizeof(art_lib_prefixes[0]),
+                       "libart.so",1);
+    check_elf_prefixed(&r,root,TITAN_ART_NEED_LIBART_COMPILER,art_lib_prefixes,
+                       sizeof(art_lib_prefixes)/sizeof(art_lib_prefixes[0]),
+                       "libart-compiler.so",1);
+    check_elf_prefixed(&r,root,TITAN_ART_NEED_LIBNATIVEHELPER,art_lib_prefixes,
+                       sizeof(art_lib_prefixes)/sizeof(art_lib_prefixes[0]),
+                       "libnativehelper.so",1);
+    check_elf_prefixed(&r,root,TITAN_ART_NEED_LIBOPENJDKJVM,art_lib_prefixes,
+                       sizeof(art_lib_prefixes)/sizeof(art_lib_prefixes[0]),
+                       "libopenjdkjvm.so",1);
+    check_elf_prefixed(&r,root,TITAN_ART_NEED_LIBOPENJDKJVMTI,art_lib_prefixes,
+                       sizeof(art_lib_prefixes)/sizeof(art_lib_prefixes[0]),
+                       "libopenjdkjvmti.so",1);
+    check_elf_prefixed(&r,root,TITAN_ART_NEED_LIBADBCONNECTION,art_lib_prefixes,
+                       sizeof(art_lib_prefixes)/sizeof(art_lib_prefixes[0]),
+                       "libadbconnection.so",1);
+    check_elf_prefixed(&r,root,TITAN_ART_NEED_LIBC,bionic_lib_prefixes,
+                       sizeof(bionic_lib_prefixes)/sizeof(bionic_lib_prefixes[0]),
+                       "libc.so",1);
+    check_elf_prefixed(&r,root,TITAN_ART_NEED_LIBM,bionic_lib_prefixes,
+                       sizeof(bionic_lib_prefixes)/sizeof(bionic_lib_prefixes[0]),
+                       "libm.so",1);
+    check_elf_prefixed(&r,root,TITAN_ART_NEED_LIBDL,bionic_lib_prefixes,
+                       sizeof(bionic_lib_prefixes)/sizeof(bionic_lib_prefixes[0]),
+                       "libdl.so",1);
+    check_elf_prefixed(&r,root,TITAN_ART_NEED_LIBLOG,bionic_lib_prefixes,
+                       sizeof(bionic_lib_prefixes)/sizeof(bionic_lib_prefixes[0]),
+                       "liblog.so",1);
     check_elf(&r,root,TITAN_ART_NEED_LIBANDROID,"system/lib/libandroid.so",1);
     check_elf(&r,root,TITAN_ART_NEED_ANDROID_RUNTIME,"system/lib/libandroid_runtime.so",1);
-    check_elf_any(&r,root,TITAN_ART_NEED_DEX2OAT,dex2oat_paths,
-                  sizeof(dex2oat_paths)/sizeof(dex2oat_paths[0]),0);
-    check_elf_any(&r,root,TITAN_ART_NEED_DALVIKVM,dalvikvm_paths,
-                  sizeof(dalvikvm_paths)/sizeof(dalvikvm_paths[0]),0);
-    check_elf_any(&r,root,TITAN_ART_NEED_DEXOPTANALYZER,dexoptanalyzer_paths,
-                  sizeof(dexoptanalyzer_paths)/sizeof(dexoptanalyzer_paths[0]),0);
-    check_elf_any(&r,root,TITAN_ART_NEED_PROFMAN,profman_paths,
-                  sizeof(profman_paths)/sizeof(profman_paths[0]),0);
+    check_elf_prefixed(&r,root,TITAN_ART_NEED_DEX2OAT,runtime_bin_prefixes,
+                       sizeof(runtime_bin_prefixes)/sizeof(runtime_bin_prefixes[0]),
+                       "dex2oat",0);
+    check_elf_prefixed(&r,root,TITAN_ART_NEED_DALVIKVM,runtime_bin_prefixes,
+                       sizeof(runtime_bin_prefixes)/sizeof(runtime_bin_prefixes[0]),
+                       "dalvikvm",0);
+    check_elf_prefixed(&r,root,TITAN_ART_NEED_DEXOPTANALYZER,runtime_bin_prefixes,
+                       sizeof(runtime_bin_prefixes)/sizeof(runtime_bin_prefixes[0]),
+                       "dexoptanalyzer",0);
+    check_elf_prefixed(&r,root,TITAN_ART_NEED_PROFMAN,runtime_bin_prefixes,
+                       sizeof(runtime_bin_prefixes)/sizeof(runtime_bin_prefixes[0]),
+                       "profman",0);
     check_zip_any(&r,root,TITAN_ART_NEED_CORE_OJ,core_oj_paths,
                   sizeof(core_oj_paths)/sizeof(core_oj_paths[0]));
     check_zip_any(&r,root,TITAN_ART_NEED_CORE_LIBART,core_libart_paths,
