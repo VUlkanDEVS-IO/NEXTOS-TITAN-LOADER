@@ -216,7 +216,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          mkdir -p dist/darklauncher/imports dist/darklauncher/installed
+          mkdir -p dist/darklauncher/imports dist/darklauncher/installed dist/darklauncher/android-root
           cp builds/nextos-titan-loader dist/darklauncher/darklauncher
           cp builds/titan-android-host-probe dist/darklauncher/titan-android-host-probe
           cp builds/titan-graphics-probe dist/darklauncher/titan-graphics-probe
@@ -259,12 +259,12 @@ jobs:
           Este pacote NAO inclui uma imagem Android, ART pronto, Bionic guest, Android Framework ou APK do jogo.
           Os binarios titan-android-host-probe e titan-graphics-probe testam os drivers/recursos do host.
           O titan-art-image-probe apenas valida uma imagem Android 10 ARM32 colocada separadamente em ./android-root.
-          image-complete NAO executa ART, Zygote ou APK. O botao Launch permanece bloqueado.
+          O Android runtime is not included neste pacote; nenhum ART, Framework ou APK vai junto.\n          image-complete NAO executa ART, Zygote ou APK. O botao Launch permanece bloqueado.
 
           Requer SDL2 e userspace ARMHF compativeis fornecidos pelo firmware. A compilacao no Actions nao substitui teste no R36S fisico.
           EOF
           chmod 755 dist/darklauncher/DARKLAUNCHER.sh dist/darklauncher/install-game.sh dist/darklauncher/diagnose-r36s.sh dist/darklauncher/darklauncher dist/darklauncher/titan-android-host-probe dist/darklauncher/titan-graphics-probe dist/darklauncher/titan-art-image-probe
-          touch dist/darklauncher/imports/.keep dist/darklauncher/installed/.keep
+          touch dist/darklauncher/imports/.keep dist/darklauncher/installed/.keep dist/darklauncher/android-root/.keep
           cd dist
           zip -qr ../darklauncher-r36s-armhf.zip darklauncher
       - name: Validate assembled R36S package and installer staging
