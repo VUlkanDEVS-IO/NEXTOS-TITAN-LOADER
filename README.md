@@ -25,7 +25,7 @@ Launcher nativo experimental para o R36S (RK3326), com perfis separados para os 
 - Adaptador de runtime que bloqueia a inicialização com uma mensagem clara.
 - Perfis iniciais de controles, ainda sem injeção de toque.
 - Script de diagnóstico read-only para o R36S.
-- Baseline atual Build 706: 602 exports guest ARM32 e auditoria das 14 bibliotecas nativas do XAPK oficial. Build 707 amplia o filesystem sandbox com `openat`, `openat64` e `__openat_2`; a validação está no GitHub Actions. O pacote SD inclui o launcher, diagnóstico, documentação, fontes experimentais e o adaptador JASH PortFramework.
+- Build 707: filesystem guest sandbox com `openat`/`openat64`, testes ARMHF/QEMU e pacote SD validado. Build 708 (em validação CI) acrescenta sondas reais de Binder UAPI, EGL/GLES2 (contexto pbuffer + `glReadPixels`) e preflight estrutural mais rigoroso de uma imagem Android 10 ARM32. Isso ainda não executa ART, Zygote ou o Clash Royale; Launch permanece bloqueado.
 
 ## Inventário para o linker ARM32
 

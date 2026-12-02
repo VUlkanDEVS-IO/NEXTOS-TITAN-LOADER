@@ -8,6 +8,7 @@
 #include <string.h>
 #include <sys/stat.h>
 #include <sys/ioctl.h>
+#include <sys/mman.h>
 #include <sys/utsname.h>
 #include <sys/syscall.h>
 #include <unistd.h>
@@ -123,6 +124,11 @@ static void probe_namespaces(const char *root, TitanAndroidHostReport *out) {
 
 struct TitanBinderVersion { int protocol_version; };
 #define TITAN_BINDER_VERSION _IOWR('b', 9, struct TitanBinderVersion)
+#define TITAN_BINDER_SET_MAX_THREADS _IOW('b', 5, uint32_t)
+#define TITAN_BINDER_MAP_BYTES (1024u * 1024u)
+#ifndef MAP_NORESERVE
+#define MAP_NORESERVE 0
+#endif
 
 static void probe_binder_protocol(const char *root,
                                   TitanAndroidHostReport *out) {
@@ -142,11 +148,15 @@ static void probe_binder_protocol(const char *root,
     for (i = 0; i < sizeof(nodes) / sizeof(nodes[0]); ++i) {
         char path[1024];
         struct TitanBinderVersion version;
+        uint32_t max_threads = 1u;
+        void *mapping;
         int fd;
         if (!path_is_character_device(root, nodes[i].path) ||
             make_path(path, sizeof(path), root, nodes[i].path) != 0)
             continue;
-        fd = open(path, O_RDONLY | O_CLOEXEC);
+        /* Match libbinder's O_RDWR open before considering this a usable
+         * Android Binder endpoint. Character-device presence is not enough. */
+        fd = open(path, O_RDWR | O_CLOEXEC);
         if (fd < 0) continue;
         version.protocol_version = -1;
         if (ioctl(fd, TITAN_BINDER_VERSION, &version) == 0 &&
@@ -154,6 +164,21 @@ static void probe_binder_protocol(const char *root,
             out->binder_ioctl_devices |= nodes[i].bit;
             if (out->binder_protocol_version < 0)
                 out->binder_protocol_version = version.protocol_version;
+
+            /* Configure one Binder worker for this process/FD, as libbinder
+             * does. This does not register a context manager or start a
+             * service manager. */
+            if (ioctl(fd, TITAN_BINDER_SET_MAX_THREADS, &max_threads) == 0)
+                out->binder_set_threads_devices |= nodes[i].bit;
+
+            /* libbinder maps a read-only transaction buffer from the driver.
+             * Probe the same kernel contract, then immediately unmap it. */
+            mapping = mmap(NULL, TITAN_BINDER_MAP_BYTES, PROT_READ,
+                           MAP_PRIVATE | MAP_NORESERVE, fd, 0);
+            if (mapping != MAP_FAILED) {
+                out->binder_mmap_devices |= nodes[i].bit;
+                munmap(mapping, TITAN_BINDER_MAP_BYTES);
+            }
         }
         close(fd);
     }
@@ -464,6 +489,8 @@ int titan_android_host_probe(const char *root, const char *kernel_config,
           (TITAN_ANDROID_NS_MOUNT | TITAN_ANDROID_NS_PID)) ==
          (TITAN_ANDROID_NS_MOUNT | TITAN_ANDROID_NS_PID)) &&
         (out->binder_ioctl_devices & required_binder) == required_binder &&
+        (out->binder_set_threads_devices & required_binder) == required_binder &&
+        (out->binder_mmap_devices & required_binder) == required_binder &&
         out->binder_protocol_version > 0 &&
         out->mem_total_kib != 0u;
     }

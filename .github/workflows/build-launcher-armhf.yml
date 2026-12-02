@@ -76,6 +76,9 @@ jobs:
           set -euo pipefail
           cc -std=c11 -Wall -Wextra -Werror -O2 -Isource/AndroidHost source/AndroidHost/titan_android_host_probe.c source/AndroidHost/titan_android_host_probe_test.c -o /tmp/titan-android-host-probe-test
           /tmp/titan-android-host-probe-test
+          cc -std=c11 -Wall -Wextra -Werror -O2 -Isource/AndroidHost source/AndroidHost/titan_graphics_probe.c source/AndroidHost/titan_graphics_probe_test.c -ldl -o /tmp/titan-graphics-probe-test
+          /tmp/titan-graphics-probe-test
+          cc -std=c11 -Wall -Wextra -Werror -O2 -Isource/TitanRuntime/include source/TitanRuntime/src/titan_art_runtime.c source/AndroidHost/titan_art_runtime_probe_main.c -o /tmp/titan-art-image-probe
       - name: Host JNI ABI self-test
         run: |
           set -euo pipefail
@@ -121,6 +124,10 @@ jobs:
             arm-linux-gnueabihf-gcc $CFLAGS -Isource/AndroidHost source/AndroidHost/titan_android_host_probe.c source/AndroidHost/titan_android_host_probe_main.c -o builds/titan-android-host-probe
             arm-linux-gnueabihf-gcc $CFLAGS -Isource/AndroidHost source/AndroidHost/titan_android_host_probe.c source/AndroidHost/titan_android_host_probe_test.c -o /tmp/titan-android-host-probe-armhf-test
             qemu-arm -L /usr/arm-linux-gnueabihf /tmp/titan-android-host-probe-armhf-test
+            arm-linux-gnueabihf-gcc $CFLAGS -Isource/AndroidHost source/AndroidHost/titan_graphics_probe.c source/AndroidHost/titan_graphics_probe_main.c -ldl -o builds/titan-graphics-probe
+            arm-linux-gnueabihf-gcc $CFLAGS -Isource/AndroidHost source/AndroidHost/titan_graphics_probe.c source/AndroidHost/titan_graphics_probe_test.c -ldl -o /tmp/titan-graphics-probe-armhf-test
+            qemu-arm -L /usr/arm-linux-gnueabihf /tmp/titan-graphics-probe-armhf-test
+            arm-linux-gnueabihf-gcc $CFLAGS -Isource/TitanRuntime/include -Isource/AndroidHost source/TitanRuntime/src/titan_art_runtime.c source/AndroidHost/titan_art_runtime_probe_main.c -o builds/titan-art-image-probe
             arm-linux-gnueabihf-gcc $CFLAGS -Isource/TitanRuntime/include -c source/TitanRuntime/src/titan_abi_bridge.c -o /tmp/titan_abi_bridge_host.o
             arm-linux-gnueabihf-gcc $CFLAGS -Isource/TitanRuntime/include -c source/TitanRuntime/src/titan_abi_bridge_test.c -o /tmp/titan_abi_bridge_test_host.o
             arm-linux-gnueabihf-gcc -std=c11 -O2 -Wall -Wextra -Werror -march=armv7-a -mfpu=vfpv3-d16 -mfloat-abi=softfp -ffreestanding -fno-builtin -Isource/TitanRuntime/include -c source/TitanRuntime/src/titan_abi_bridge_guest.c -o /tmp/titan_abi_bridge_guest_softfp.o
@@ -212,13 +219,15 @@ jobs:
           mkdir -p dist/darklauncher/imports dist/darklauncher/installed
           cp builds/nextos-titan-loader dist/darklauncher/darklauncher
           cp builds/titan-android-host-probe dist/darklauncher/titan-android-host-probe
+          cp builds/titan-graphics-probe dist/darklauncher/titan-graphics-probe
+          cp builds/titan-art-image-probe dist/darklauncher/titan-art-image-probe
           cp DARKLAUNCHER.sh install-game.sh dist/darklauncher/
           cp README.md dist/darklauncher/
           mkdir -p dist/darklauncher/JASH_PortFramework/engines/darklauncher
           cp integrations/JASH_PortFramework/README.md dist/darklauncher/JASH_PortFramework/
           cp integrations/JASH_PortFramework/engines/darklauncher/engine.sh dist/darklauncher/JASH_PortFramework/engines/darklauncher/
           cp profiles/games.json profiles/runtime.json profiles/controls.json dist/darklauncher/
-          cp docs/STATUS.md docs/OFFICIAL-APK-COMPATIBILITY.md docs/CLASH-ROYALE-ARM32-NATIVE-AUDIT.md docs/BUILD-698-PROVIDER-COVERAGE.md docs/BUILD-699-ANDROID-LOG-PROPERTIES.md docs/BUILD-700-APK-ASSETS.md docs/BUILD-701-ALOOPER.md docs/BUILD-702-BIONIC-FORTIFY.md docs/BUILD-703-BIONIC-STDIO.md docs/BUILD-704-BIONIC-LOCALE-WIDE.md docs/audits/build704-provider-coverage.json docs/BUILD-705-BIONIC-PROCESS-TIME.md docs/audits/build705-provider-coverage.json docs/BUILD-706-SIGNAL-PROCESS.md docs/BUILD-707-SANDBOX-OPENAT.md docs/audits/build706-provider-coverage.json docs/NEXT-BUILD-PLAN.md dist/darklauncher/
+          cp docs/STATUS.md docs/OFFICIAL-APK-COMPATIBILITY.md docs/CLASH-ROYALE-ARM32-NATIVE-AUDIT.md docs/BUILD-698-PROVIDER-COVERAGE.md docs/BUILD-699-ANDROID-LOG-PROPERTIES.md docs/BUILD-700-APK-ASSETS.md docs/BUILD-701-ALOOPER.md docs/BUILD-702-BIONIC-FORTIFY.md docs/BUILD-703-BIONIC-STDIO.md docs/BUILD-704-BIONIC-LOCALE-WIDE.md docs/audits/build704-provider-coverage.json docs/BUILD-705-BIONIC-PROCESS-TIME.md docs/audits/build705-provider-coverage.json docs/BUILD-706-SIGNAL-PROCESS.md docs/BUILD-707-SANDBOX-OPENAT.md docs/BUILD-708-ANDROID-RUNTIME-PREFLIGHT.md docs/ANDROID-RUNTIME-PROBES.md docs/audits/build706-provider-coverage.json docs/NEXT-BUILD-PLAN.md dist/darklauncher/
           cp docs/ANDROID-GUEST-RUNTIME-STRATEGY.md docs/ARM32-LINKER-PLAN.md dist/darklauncher/
           cp scripts/inventory-arm32-elf.py scripts/audit-native-libs.py scripts/classify-native-imports.py scripts/resolve-native-imports.py scripts/compare-native-provider-coverage.py dist/darklauncher/
           cp docs/ARM32-ABI-BRIDGE-AND-LIBG-IMPORTS.md docs/ANDROID-PLATFORM-IMPORT-PROVIDERS.md dist/darklauncher/
@@ -233,6 +242,8 @@ jobs:
           cp source/TitanRuntime/docs/art-runtime-preflight.md dist/darklauncher/
           cp source/TitanRuntime/clash-royale-arm32-modules.json dist/darklauncher/
           cp scripts/diagnose-r36s.sh dist/darklauncher/
+          cp source/AndroidHost/titan_android_host_probe.h source/AndroidHost/titan_android_host_probe.c source/AndroidHost/titan_android_host_probe_main.c source/AndroidHost/titan_android_host_probe_test.c source/AndroidHost/titan_graphics_probe.h source/AndroidHost/titan_graphics_probe.c source/AndroidHost/titan_graphics_probe_main.c source/AndroidHost/titan_graphics_probe_test.c source/AndroidHost/titan_art_runtime_probe_main.c dist/darklauncher/
+          cp source/TitanRuntime/include/titan_art_runtime.h source/TitanRuntime/src/titan_art_runtime.c source/TitanRuntime/src/titan_art_runtime_test.c dist/darklauncher/
           cat > dist/darklauncher/LEIA-ME-ANTES.txt <<'EOF'
           NEXTOS TITAN LOADER - R36S / ARMHF
 
@@ -245,11 +256,14 @@ jobs:
 
           PREPARADO significa somente extraido no cartao SD; nao e instalacao Android.
 
-          Este pacote NAO inclui ART, Bionic, Android Framework, APK do jogo ou runtime Android. O botao Launch permanece bloqueado.
+          Este pacote NAO inclui uma imagem Android, ART pronto, Bionic guest, Android Framework ou APK do jogo.
+          Os binarios titan-android-host-probe e titan-graphics-probe testam os drivers/recursos do host.
+          O titan-art-image-probe apenas valida uma imagem Android 10 ARM32 colocada separadamente em ./android-root.
+          image-complete NAO executa ART, Zygote ou APK. O botao Launch permanece bloqueado.
 
           Requer SDL2 e userspace ARMHF compativeis fornecidos pelo firmware. A compilacao no Actions nao substitui teste no R36S fisico.
           EOF
-          chmod 755 dist/darklauncher/DARKLAUNCHER.sh dist/darklauncher/install-game.sh dist/darklauncher/diagnose-r36s.sh dist/darklauncher/darklauncher dist/darklauncher/titan-android-host-probe
+          chmod 755 dist/darklauncher/DARKLAUNCHER.sh dist/darklauncher/install-game.sh dist/darklauncher/diagnose-r36s.sh dist/darklauncher/darklauncher dist/darklauncher/titan-android-host-probe dist/darklauncher/titan-graphics-probe dist/darklauncher/titan-art-image-probe
           touch dist/darklauncher/imports/.keep dist/darklauncher/installed/.keep
           cd dist
           zip -qr ../darklauncher-r36s-armhf.zip darklauncher

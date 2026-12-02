@@ -19,6 +19,11 @@ OUT="${1:-nextos-r36s-diagnostic.txt}"
   if [ -e "$p" ]; then ls -la "$p" 2>&1; else echo "$p: absent"; fi
  done
  echo
+ echo "== BINDER / ANDROID IPC =="
+ for p in /dev/binder /dev/hwbinder /dev/vndbinder /dev/binderfs/binder /dev/binderfs/hwbinder /dev/binderfs/vndbinder; do
+  if [ -c "$p" ]; then ls -l "$p" 2>&1; else echo "$p: absent or not a character device"; fi
+ done
+ echo
  echo "== INPUT =="
  for p in /dev/input /dev/uinput; do
   if [ -e "$p" ]; then ls -la "$p" 2>&1; else echo "$p: absent"; fi
@@ -31,6 +36,23 @@ OUT="${1:-nextos-r36s-diagnostic.txt}"
  echo
  echo "== KERNEL MODULES =="
  if command -v lsmod >/dev/null 2>&1; then lsmod 2>&1 | grep -Ei 'mali|pvr|drm|gpu|uinput' || true; else echo "lsmod unavailable"; fi
+ echo
+ echo "== EGL / GLES REAL RENDER PROBE =="
+ GFX_PROBE="$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)/titan-graphics-probe"
+ if [ -x "$GFX_PROBE" ]; then
+  if command -v timeout >/dev/null 2>&1; then timeout 20 "$GFX_PROBE" || echo "EGL/GLES probe returned non-zero (see JSON above)"; else "$GFX_PROBE" || echo "EGL/GLES probe returned non-zero (see JSON above)"; fi
+ else
+  echo "titan-graphics-probe: not found beside this script"
+ fi
+ echo
+ echo "== ANDROID 10 / API 29 ARM32 ART IMAGE INVENTORY =="
+ ART_PROBE="$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)/titan-art-image-probe"
+ ART_ROOT="$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)/android-root"
+ if [ -x "$ART_PROBE" ] && [ -d "$ART_ROOT" ]; then
+  "$ART_PROBE" --root "$ART_ROOT" || echo "ART image is incomplete/invalid; no Android runtime was started"
+ else
+  echo "No ./android-root staged. ART image inventory skipped; no Android runtime was started."
+ fi
  echo
  echo "== ANDROID GUEST HOST PRIMITIVES =="
  PROBE="$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)/titan-android-host-probe"

@@ -32,7 +32,15 @@ Prioritize the remaining imported filesystem APIs, based on the Build 706 audit:
 - Add traversal, symlink, invalid-FD, permissions, directory iteration and ARMHF/QEMU tests.
 - Re-audit all 14 libraries and retain strong/weak symbol distinctions.
 
-## Build 708 — ARM32 Bionic jump-buffer ABI
+## Build 708 — Android runtime host/graphics preflight
+
+- Fortalece a inspeção da imagem Android ARM32: ELF EABI5 com PT_LOAD/PT_DYNAMIC, arquivos JAR ZIP estruturais (EOCD + central/local headers), dex2oat, libs ART auxiliares e boot.art/oat/vdex.
+- A saída passa a chamar-se `image-complete`, não `READY_FOR_BOOTSTRAP`: significa apenas inventário estrutural completo, nunca execução de ART.
+- Binder: testa abertura O_RDWR, BINDER_VERSION, BINDER_SET_MAX_THREADS e mmap/unmap do transaction buffer em cada domínio. Não inicia context manager nem service manager.
+- Gráficos: carrega EGL/GLES2, cria display/config/pbuffer/contexto, executa glClear e valida pixel com glReadPixels. Renderer desconhecido fica como unclassified, nunca é presumido hardware.
+- Adiciona binários de diagnóstico ARMHF e testes de classificação/preflight; validação no R36S físico continua pendente.
+
+## Deferred Bionic ABI work — ARM32 jump-buffer ABI
 
 - Implement and verify the exact ARM32 Bionic `jmp_buf`/`sigjmp_buf` layout and assembly behavior.
 - Cover `setjmp`, `longjmp`, `sigsetjmp`, `siglongjmp`, signal-mask restoration and register preservation.
