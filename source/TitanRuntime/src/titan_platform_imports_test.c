@@ -41,8 +41,13 @@ typedef int *(TITAN_GUEST_ABI *GuestErrnoLocation)(void);
 typedef struct { uint32_t module, offset; } GuestTlsIndex;
 typedef void *(TITAN_GUEST_ABI *GuestTlsGetAddr)(const GuestTlsIndex *);
 typedef struct { uint32_t dtv_marker; unsigned char bytes[64]; } TestTlsContext;
-static void *test_tls_create(void *opaque) { (void)opaque; return calloc(1, sizeof(TestTlsContext)); }
-static void test_tls_destroy(void *context) { free(context); }
+static _Thread_local TestTlsContext test_tls_context;
+static void *test_tls_create(void *opaque) {
+    (void)opaque;
+    memset(&test_tls_context, 0, sizeof(test_tls_context));
+    return &test_tls_context;
+}
+static void test_tls_destroy(void *context) { (void)context; }
 static void *test_tls_resolve(void *context, uint32_t module, uint32_t offset) {
     TestTlsContext *tls = (TestTlsContext *)context;
     if (!tls || module != 3u || offset >= sizeof(tls->bytes)) return NULL;
