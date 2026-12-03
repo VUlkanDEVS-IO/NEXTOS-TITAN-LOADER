@@ -57,11 +57,19 @@ python3 inventory-arm32-elf.py --input-dir ./config.armeabi_v7a/lib/armeabi-v7a 
 A ferramenta apenas inspeciona arquivos; não carrega nem altera bibliotecas. O relatório precisa ser executado sobre os `.so` exatos da versão do APK antes de implementar a matriz final de relocations.
 
 ## Limite técnico importante
+
 O R36S usa Linux ARMHF. APKs Android oficiais não iniciam diretamente no Linux. É necessário um runtime Android compatível e completo, incluindo ART, Bionic, serviços Android, rede e integração gráfica. O protótipo TitanRuntime existente é apenas um loader ELF/JNI parcial e NÃO executa os APKs oficiais.
 
 O projeto não modifica APKs, não contorna autenticação, não burla anti-cheat e não interfere nos servidores da Supercell. O botão de iniciar fica bloqueado até existir um runtime comprovado.
 
+## Créditos
+
+- **Desenvolvimento e manutenção:** `darkzzz___` (Discord e redes sociais)
+- **Reddit:** `enzolas140-ports`
+- **Organização do projeto:** `VUlkanDEVS-IO`
+
 ## Build
+
 O pacote `darklauncher-r36s-armhf.zip` é montado e validado pelo GitHub Actions. Ele contém o launcher SDL2 ARMHF, probes de diagnóstico, scripts, perfis e documentação. Não inclui APKs de jogos, ART, Bionic ou Android Framework. Requer as bibliotecas SDL2/ARMHF disponíveis no firmware do aparelho. O artefato pode ser baixado na aba Actions do repositório.
 
 Consulte `docs/STATUS.md`, `docs/OFFICIAL-APK-COMPATIBILITY.md` e `docs/ARM32-LINKER-PLAN.md` antes de instalar ou avançar no runtime. O linker ELF32 ARM novo é experimental e opt-in; não torna o APK executável por si só.
