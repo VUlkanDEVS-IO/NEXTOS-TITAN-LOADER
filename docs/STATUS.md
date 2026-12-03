@@ -2,6 +2,13 @@
 
 Atualizado em 2026-12-02. Build 709 auditou as dependências das 14 bibliotecas oficiais. Build 710 criou a base de slots TLS guest; Build 711 adicionou DTV ARM32 e __tls_get_addr (host + ARMHF/QEMU aprovados nas runs 47014687746 e 47015126630). Build 712 adiciona layout inicial de TLS estático Variant-I e imagem por thread; host + ARMHF/QEMU CI aprovados na run 47017940916; pacote DarkLauncher validado. Ainda não há TCB privado Bionic compatível, TPIDR guest instalado, TLSDESC, ART, Zygote, system_server ou execução do Clash Royale. Launch permanece bloqueado.
 
+## Build 714 — ARM EHABI exidx validation (in progress)
+
+- Added PREL31 decoding with overflow-safe signed arithmetic, table bounds validation, monotonic function starts, CANTUNWIND/compact descriptors and external extab pointer checks.
+- Added binary search for the exidx entry covering a PC; host and ARMHF/QEMU tests are being added in this build.
+- This is not yet a guest unwinder: no EHABI opcode interpreter, personality routines, C++ exception propagation or full libc++ ABI.
+- Report: [Build 714 — EHABI index](BUILD-714-EHABI-INDEX.md).
+
 ## Build 713 — guest TPIDR call gate (CI aprovada)
 
 - Protótipo ARM assembly salva o TPIDR do host, instala TP guest para uma chamada síncrona e restaura o host ao retornar.
