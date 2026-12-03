@@ -85,7 +85,7 @@ This build does **not** implement or validate:
 - Bionic symbol providers and ABI semantics for all 61 external dependency occurrences;
 - complete JNI, ART, DEX/class loading, Zygote or Android Framework services;
 - Binder service-manager transactions or `system_server`;
-- EGL/GLES window surfaces, `ANativeWindow`, touch, audio/FM​​OD or game lifecycle;
+- EGL/GLES window surfaces, `ANativeWindow`, touch, audio/FMOD or game lifecycle;
 - execution of Clash Royale or Brawl Stars on the R36S.
 
 The launcher Launch action must remain blocked.
