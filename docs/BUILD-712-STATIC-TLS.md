@@ -1,7 +1,7 @@
 # Build 712 — ARM32 static TLS layout and per-thread image
 
 **Target:** Android 10 / API 29, ARM32 EABI, NEXTOS Titan on R36S  
-**Status:** implementation added; host and ARMHF/QEMU CI validation pending  
+**Status:** host and ARMHF/QEMU CI passed in GitHub Actions run 47017940916; DarkLauncher package validation passed  
 **Scope:** initial-namespace Variant-I static TLS layout, TP-relative offsets, per-thread static image
 
 ## Implemented
@@ -29,5 +29,9 @@ Complete the isolated guest execution context, private API-29 Bionic TCB/thread 
 
 ## Primary ABI references
 
-- AOSP API-29 Bionic TLS slot definitions: https://android.googlesource.com/platform/bionic/+/2289ca2bd33a8077ae9842f4f56730f759a0225e/libc/platform/bionic/tls_defines.h
+- AOSP API-29 Bionic TLS slot definitions: https://android.googlesource.com/platform/bionic/+/08a43426a0bcbc53cd2a33b3624bc6b3f7176117/libc/platform/bionic/tls_defines.h
 - AOSP Bionic ELF TLS design: https://android.googlesource.com/platform/bionic/+/b48087f8054372437748f21f86a63e9c077d4ede/docs/elf-tls.md
+
+## CI result
+
+Host linker/TLS tests, Android audit tests, host JNI tests, ARMHF cross-compilation and QEMU tests passed. Screenshot rendering and DarkLauncher SD-package assembly/validation also passed. This confirms the implemented software static-TLS path only; it does not validate TPIDR execution or a physical R36S.
