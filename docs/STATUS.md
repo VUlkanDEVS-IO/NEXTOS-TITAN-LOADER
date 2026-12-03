@@ -2,13 +2,14 @@
 
 Atualizado em 2026-12-02. Build 709 auditou as dependências das 14 bibliotecas oficiais. Build 710 criou a base de slots TLS guest; Build 711 adicionou DTV ARM32 e __tls_get_addr (host + ARMHF/QEMU aprovados nas runs 47014687746 e 47015126630). Build 712 adiciona layout inicial de TLS estático Variant-I e imagem por thread; host + ARMHF/QEMU CI aprovados na run 47017940916; pacote DarkLauncher validado. Ainda não há TCB privado Bionic compatível, TPIDR guest instalado, TLSDESC, ART, Zygote, system_server ou execução do Clash Royale. Launch permanece bloqueado.
 
-## Build 713 — guest TPIDR call gate (CI pendente)
+## Build 713 — guest TPIDR call gate (CI aprovada)
 
 - Protótipo ARM assembly salva o TPIDR do host, instala TP guest para uma chamada síncrona e restaura o host ao retornar.
 - Gate inverso restaura TP host durante callback de provider e depois reinstala TP guest.
 - Sinais bloqueáveis são mascarados durante a chamada guest; não é ainda adequado para loops longos/asynchronous.
-- Teste host valida ENOTSUP explícito; teste ARMHF/QEMU valida TP guest, callback host com TLS GLIBC e restauração.
-- Ainda não está ligado a todos os imports/JNI; TCB Bionic privado, thread dispatcher e teste físico R36S continuam pendentes.
+- Teste host valida ENOTSUP explícito; teste ARMHF/QEMU valida TPIDRURO guest via __ARM_NR_set_tls, callback host com TLS GLIBC e restauração.
+- Host, linker, JNI, ARMHF/QEMU, screenshots e pacote passaram na run 47019176155. Artifact darklauncher-r36s-armhf (273.519 bytes; SHA-256 747d78818f4c897a766ef93dbe1c8ca22811b831c754cf518915975a0dbb6119) publicado.
+- Ainda não está ligado a todos os imports/JNI; TCB Bionic privado, thread dispatcher, signal trampoline e teste físico R36S continuam pendentes.
 - Relatório: [Build 713 — TPIDR Gate](BUILD-713-TPIDR-GATE.md).
 
 ## Build 712 — layout de TLS estático ARM32 (CI aprovada)

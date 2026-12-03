@@ -1,7 +1,7 @@
 # Build 713 — guest TPIDR call gate
 
 **Target:** ARMv7 / ARMHF, host GLIBC process with a software-owned Android guest TP image  
-**Status:** implementation and QEMU validation pending  
+**Status:** host + ARMHF/QEMU CI passed in GitHub Actions run 47019176155; DarkLauncher package validation passed  
 **Scope:** bounded synchronous guest entry and guest-to-host callback transition
 
 ## Implemented in this checkpoint
@@ -24,3 +24,7 @@
 ## Next
 
 Integrate the gate into a controlled guest-call dispatcher, add host-provider wrappers for the imported symbol set, and replace signal masking with a guest-aware signal trampoline before long-running guest execution.
+
+## CI result
+
+Host tests, ARM32 linker/TLS tests, JNI tests, ARMHF cross-compilation, the TPIDRURO set_tls syscall gate test under QEMU, screenshots and DarkLauncher package validation all passed in run 47019176155. Artifact `darklauncher-r36s-armhf` is 273,519 bytes (SHA-256 `747d78818f4c897a766ef93dbe1c8ca22811b831c754cf518915975a0dbb6119`). This validates the synchronous QEMU gate only, not the full APK runtime or physical R36S.
