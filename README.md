@@ -30,8 +30,19 @@ Launcher nativo experimental para o R36S (RK3326), com perfis separados para os 
 
 **Isso ainda não executa ART, Zygote, serviços Android ou Clash Royale.** A inspeção estrutural da imagem Android não equivale a iniciar o runtime; as sondas Binder/GLES também não implementam o framework Android nem a superfície do jogo. O botão Launch permanece bloqueado.
 
-## Screenshots
-A galeria das quatro telas SDL2 do launcher (640×480) está em [`docs/screenshots/`](docs/screenshots/README.md). São prévias visuais da interface, não capturas do jogo em execução nem prova de teste físico no R36S.
+## Prévia visual
+
+As capturas abaixo são geradas pela CI e mostram a interface do launcher em 640×480. Clique em qualquer imagem para abrir em tamanho completo.
+
+| Tela inicial | Detalhes do Clash Royale |
+|:--:|:--:|
+| [![NEXTOS Titan — tela inicial](docs/screenshots/01-home.png)](docs/screenshots/01-home.png) | [![NEXTOS Titan — detalhes do Clash Royale](docs/screenshots/02-clash-royale-details.png)](docs/screenshots/02-clash-royale-details.png) |
+| Importador de APK | Configurações e controles |
+| [![NEXTOS Titan — importador](docs/screenshots/03-importer.png)](docs/screenshots/03-importer.png) | [![NEXTOS Titan — configurações](docs/screenshots/04-settings.png)](docs/screenshots/04-settings.png) |
+
+> **Importante:** são prévias visuais do launcher/importador, não capturas do Clash Royale em execução nem prova de teste físico concluído no R36S. O runtime Android ainda não está completo e o botão Launch permanece bloqueado.
+
+[Ver galeria e notas das screenshots](docs/screenshots/README.md).
 
 ## Inventário para o linker ARM32
 
