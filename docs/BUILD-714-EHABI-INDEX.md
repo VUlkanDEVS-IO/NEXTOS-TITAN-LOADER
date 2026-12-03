@@ -7,10 +7,10 @@
 
 - Decode signed PREL31 offsets without undefined signed shifts or integer overflow.
 - Validate the exidx table itself is aligned and fully inside the mapped ELF image.
-- Require function starts to be strictly increasing and inside the image.
+- Require function starts to be strictly increasing and inside the executable text range, while the exidx table and extab pointers remain bounded by the full mapped image.
 - Accept EXIDX_CANTUNWIND and inline compact descriptors.
 - Validate external PREL31 .ARM.extab pointers for alignment and in-image bounds.
-- Binary-search the greatest function start not greater than a supplied PC.
+- Binary-search the greatest function start not greater than a supplied PC, and reject PCs outside executable text (including data-segment addresses).
 - Keep lookup bounded to a supplied image range; never pass guest metadata to the host unwinder.
 
 ## Validation

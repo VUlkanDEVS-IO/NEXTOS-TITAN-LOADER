@@ -40,12 +40,14 @@ static int table_bounds(const uint32_t *exidx, size_t count,
 
 int titan_ehabi_validate_exidx(const uint32_t *exidx, size_t count,
                                uintptr_t image_start, uintptr_t image_end,
+                               uintptr_t text_start, uintptr_t text_end,
                                size_t *bad_index) {
     uintptr_t table_start;
     size_t table_bytes;
     uintptr_t previous = 0;
     if (bad_index) *bad_index = SIZE_MAX;
-    if (table_bounds(exidx, count, image_start, image_end,
+    if (text_end <= text_start ||
+        table_bounds(exidx, count, image_start, image_end,
                      &table_start, &table_bytes) != 0) return -1;
     (void)table_bytes;
     for (size_t i = 0; i < count; ++i) {
@@ -53,7 +55,7 @@ int titan_ehabi_validate_exidx(const uint32_t *exidx, size_t count,
         uintptr_t function;
         uintptr_t word_place = table_start + i * 2u * sizeof(uint32_t);
         if (decode_prel31(entry[0], word_place, &function) != 0 ||
-            function < image_start || function >= image_end ||
+            function < text_start || function >= text_end ||
             (i != 0 && function <= previous)) {
             if (bad_index) *bad_index = i;
             return -2;
@@ -79,14 +81,16 @@ int titan_ehabi_validate_exidx(const uint32_t *exidx, size_t count,
 
 const uint32_t *titan_ehabi_find_exidx(const uint32_t *exidx, size_t count,
                                       uintptr_t image_start, uintptr_t image_end,
+                                      uintptr_t text_start, uintptr_t text_end,
                                       uintptr_t pc, uintptr_t *function_start) {
     uintptr_t table_start;
     size_t table_bytes;
     size_t low = 0, high = count;
     if (function_start) *function_start = 0;
-    if (table_bounds(exidx, count, image_start, image_end,
+    if (text_end <= text_start ||
+        table_bounds(exidx, count, image_start, image_end,
                      &table_start, &table_bytes) != 0 ||
-        pc < image_start || pc >= image_end) return NULL;
+        pc < text_start || pc >= text_end) return NULL;
     (void)table_bytes;
     while (low < high) {
         size_t middle = low + (high - low) / 2u;
