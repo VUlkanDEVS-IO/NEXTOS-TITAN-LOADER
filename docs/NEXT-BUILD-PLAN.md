@@ -67,12 +67,14 @@ Prioritize the remaining imported filesystem APIs, based on the Build 706 audit:
 - Atribuir offsets antes de aplicar R_ARM_TLS_TPOFF32.
 - Não declarar TLS completo: ainda faltam TCB privado compatível, TPIDR isolado, TLSDESC e lifecycle de módulos dinâmicos.
 
-## Build 713 — completar a execução TLS guest: TCB, TPIDR isolado e TLSDESC
+## Build 713 — TPIDR guest-call gate e host callback bridge
 
-- Validar o layout privado bionic_tcb/bionic_tls/pthread_internal_t contra a fonte AOSP exata do API 29; não tratá-lo como ABI pública.
-- Criar processo/execução guest isolada ou tradução de instruções que permita TPIDR Android próprio sem alterar o TPIDR/GLIBC do host.
-- Implementar TLSDESC e o ciclo completo de módulos TLS, IDs, generation, cleanup, sincronização e política de reserva estática para dlopen/dlclose.
-- Validar LE/IE/GD/LD com código ARM real em ambiente isolado ARMHF/QEMU antes de marcar TLS completo.
+- Implementar entrada guest ARMv7 que salva TPIDR do host, instala o TP guest apenas durante uma chamada síncrona e restaura o host no retorno.
+- Implementar gate guest→host para providers: salvar TP guest, restaurar TP GLIBC durante a chamada do host e reinstalar TP guest ao voltar.
+- Bloquear sinais bloqueáveis durante o protótipo síncrono; depois substituir por trampolim de sinais aware do guest antes de permitir loops longos.
+- Testar o caminho ARMHF com QEMU e verificar que variáveis thread_local do GLIBC continuam intactas.
+- Integrar gradualmente os gates no dispatcher; ainda faltam wrappers para todos os símbolos, TCB Bionic API 29 e threads guest completas.
+- TLSDESC é opcional no ARM32/API 29: o caminho padrão priorizado é GD/LD tradicional + IE/LE.
 
 ## Build 714 — ARM EHABI unwinding and C++ ABI
 
