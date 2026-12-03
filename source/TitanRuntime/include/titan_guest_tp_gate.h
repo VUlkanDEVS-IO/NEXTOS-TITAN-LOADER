@@ -7,10 +7,21 @@ extern "C" {
 
 typedef int (*TitanGuestTpCall)(void *arg);
 
-/* Returns the current hardware thread pointer on ARM, host TP elsewhere. */
-void *titan_guest_tp_read(void);
+/* Inline so guest code does not enter a compiler-generated prologue while
+ * TPIDRURO is switched away from the host GLIBC thread pointer. */
+#if defined(__arm__)
+static __attribute__((always_inline)) inline void *titan_guest_tp_read(void) {
+    void *tp;
+    __asm__ volatile("mrc p15, 0, %0, c13, c0, 3" : "=r"(tp));
+    return tp;
+}
+#else
+static __attribute__((always_inline)) inline void *titan_guest_tp_read(void) {
+    return __builtin_thread_pointer();
+}
+#endif
 
-/* Runs a short, synchronous guest call with guest TPIDR installed.
+/* Runs a short, synchronous guest call with guest TPIDRURO installed.
  * Blockable host signals are masked for the duration of the guest call.
  * Returns -ENOTSUP on non-ARM builds. */
 int titan_guest_tp_call_guest(void *guest_tp, TitanGuestTpCall fn, void *arg);

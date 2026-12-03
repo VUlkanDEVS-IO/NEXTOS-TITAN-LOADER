@@ -8,13 +8,6 @@
 #if defined(__arm__)
 extern int titan_guest_tp_call_guest_asm(void *guest_tp, TitanGuestTpCall fn, void *arg);
 
-__attribute__((no_stack_protector))
-void *titan_guest_tp_read(void) {
-    void *tp;
-    __asm__ volatile("mrc p15, 0, %0, c13, c0, 3" : "=r"(tp));
-    return tp;
-}
-
 int titan_guest_tp_call_guest(void *guest_tp, TitanGuestTpCall fn, void *arg) {
     sigset_t all_signals;
     sigset_t previous;
@@ -33,10 +26,6 @@ int titan_guest_tp_call_guest(void *guest_tp, TitanGuestTpCall fn, void *arg) {
     return result;
 }
 #else
-void *titan_guest_tp_read(void) {
-    return __builtin_thread_pointer();
-}
-
 int titan_guest_tp_call_guest(void *guest_tp, TitanGuestTpCall fn, void *arg) {
     if (!guest_tp || !fn) return -EINVAL;
     (void)arg;

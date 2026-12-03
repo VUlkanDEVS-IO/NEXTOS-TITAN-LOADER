@@ -20,7 +20,6 @@ static int host_callback(void *opaque) {
     return 73;
 }
 
-__attribute__((no_stack_protector))
 static int guest_callback(void *opaque) {
     TpGateTestContext *context = (TpGateTestContext *)opaque;
     int result;
