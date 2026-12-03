@@ -76,12 +76,13 @@ Prioritize the remaining imported filesystem APIs, based on the Build 706 audit:
 - Integrar gradualmente os gates no dispatcher; ainda faltam wrappers para todos os símbolos, TCB Bionic API 29 e threads guest completas.
 - TLSDESC é opcional no ARM32/API 29: o caminho padrão priorizado é GD/LD tradicional + IE/LE.
 
-## Build 714 — ARM EHABI unwinding and C++ ABI
+## Build 714 — ARM EHABI `.ARM.exidx` validation (checkpoint)
 
-- Implement/verify ARM EHABI unwind tables and exception propagation across guest shared libraries.
-- Resolve actual imported `__cxa_*`, RTTI, new/delete, guard, pure-virtual and libc++ symbols.
-- Test throw/catch across module boundaries, static constructors, destructors and failure paths under ARMHF/QEMU.
-- Do not claim `libc++_shared.so` compatibility from symbol-name coverage alone.
+- Add a PREL31 decoder with overflow-safe signed arithmetic, validate table bounds, strictly increasing function starts, `CANTUNWIND`, inline compact descriptors and external `.ARM.extab` pointers.
+- Add binary search for the exidx entry covering a PC, with explicit image bounds and no host unwinder fallback.
+- Validate the helper on host and ARMHF/QEMU with positive/negative fixtures, including unsorted entries and out-of-image extab pointers.
+- This is index validation and lookup only: it does **not** decode EHABI unwind opcodes, implement personality routines, propagate C++ exceptions, or prove `libc++_shared.so` compatibility.
+- Next: wire validated entries into the guest unwinder and implement/test the exact ARM32 `__aeabi_unwind_cpp_pr*` and `__cxa_*` ABI required by the APK.
 
 ## Build 715 — Android guest bootstrap and linker namespaces
 
