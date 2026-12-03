@@ -14,6 +14,7 @@
 #include "titan_guest_process.h"
 #include "titan_guest_environment.h"
 #include "titan_guest_signals.h"
+#include "titan_guest_tls.h"
 
 #include <errno.h>
 #include <dlfcn.h>
@@ -406,7 +407,7 @@ static int TITAN_GUEST_ABI guest_android_log_vprint(int priority,
 }
 
 static int *TITAN_GUEST_ABI guest_android_errno(void) {
-    return __errno_location();
+    return titan_guest_tls_errno_location();
 }
 
 #define ENTRY(name) { (char *)#name, (uintptr_t)&guest_##name }

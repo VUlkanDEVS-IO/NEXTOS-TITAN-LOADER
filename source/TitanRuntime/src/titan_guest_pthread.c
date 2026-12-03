@@ -1,6 +1,7 @@
 #define _GNU_SOURCE
 #include "titan_guest_pthread.h"
 #include "titan_abi_bridge.h"
+#include "titan_guest_tls.h"
 
 #include <errno.h>
 #include <pthread.h>
@@ -80,6 +81,78 @@ static atomic_flag g_registry_lock = ATOMIC_FLAG_INIT;
 static uint32_t g_next_thread_id = 1;
 static TlsValue *g_tls_values;
 static _Thread_local uint32_t g_current_guest_id;
+static _Thread_local TitanGuestTlsState g_guest_tls;
+#define TITAN_GUEST_TLS_MAGIC 0x544c5339u
+
+static int guest_tls_slot_index(int slot) {
+    if (slot < TITAN_BIONIC_TLS_MIN_SLOT || slot > TITAN_BIONIC_TLS_MAX_SLOT)
+        return -1;
+    return slot - TITAN_BIONIC_TLS_MIN_SLOT;
+}
+
+int titan_guest_tls_attach(uint32_t guest_thread_id, uint32_t stack_guard) {
+    if (guest_thread_id == 0) { errno = EINVAL; return -1; }
+    memset(&g_guest_tls, 0, sizeof(g_guest_tls));
+    g_guest_tls.guest_thread_id = guest_thread_id;
+    g_guest_tls.stack_guard = stack_guard;
+    g_guest_tls.errno_value = *__errno_location();
+    g_guest_tls.last_host_errno = g_guest_tls.errno_value;
+    g_guest_tls.last_guest_errno = g_guest_tls.errno_value;
+    g_guest_tls.initialized = TITAN_GUEST_TLS_MAGIC;
+    g_guest_tls.slots[guest_tls_slot_index(TITAN_BIONIC_TLS_SLOT_THREAD_ID)] =
+        (void *)&g_guest_tls;
+    g_guest_tls.slots[guest_tls_slot_index(TITAN_BIONIC_TLS_SLOT_STACK_GUARD)] =
+        (void *)(uintptr_t)stack_guard;
+    return 0;
+}
+
+void titan_guest_tls_detach(void) { memset(&g_guest_tls, 0, sizeof(g_guest_tls)); }
+
+TitanGuestTlsState *titan_guest_tls_current(void) {
+    if (g_guest_tls.initialized != TITAN_GUEST_TLS_MAGIC) {
+        uint32_t id = (uint32_t)(uintptr_t)&g_guest_tls;
+        if (id == 0) id = 1;
+        (void)titan_guest_tls_attach(id, 0);
+    }
+    return &g_guest_tls;
+}
+
+void **titan_guest_tls_thread_pointer(void) {
+    return &titan_guest_tls_current()->slots[1];
+}
+
+uintptr_t titan_guest_tls_get_slot(int slot) {
+    int index = guest_tls_slot_index(slot);
+    if (index < 0) { errno = EINVAL; return 0; }
+    return (uintptr_t)titan_guest_tls_current()->slots[index];
+}
+
+int titan_guest_tls_set_slot(int slot, uintptr_t value) {
+    int index = guest_tls_slot_index(slot);
+    if (index < 0) { errno = EINVAL; return -1; }
+    titan_guest_tls_current()->slots[index] = (void *)value;
+    if (slot == TITAN_BIONIC_TLS_SLOT_STACK_GUARD)
+        titan_guest_tls_current()->stack_guard = (uint32_t)value;
+    return 0;
+}
+
+int *titan_guest_tls_errno_location(void) {
+    TitanGuestTlsState *state = titan_guest_tls_current();
+    int *host_errno = __errno_location();
+    if (*host_errno != state->last_host_errno) state->errno_value = *host_errno;
+    else if (state->errno_value != state->last_guest_errno) *host_errno = state->errno_value;
+    state->last_host_errno = *host_errno;
+    state->last_guest_errno = state->errno_value;
+    return &state->errno_value;
+}
+
+void titan_guest_tls_set_stack_guard(uint32_t stack_guard) {
+    TitanGuestTlsState *state = titan_guest_tls_current();
+    state->stack_guard = stack_guard;
+    state->slots[guest_tls_slot_index(TITAN_BIONIC_TLS_SLOT_STACK_GUARD)] =
+        (void *)(uintptr_t)stack_guard;
+}
+
 static _Thread_local CxaTlsDtorNode *g_cxa_tls_dtors;
 static _Thread_local size_t g_cxa_tls_dtor_count;
 static CxaExitNode *g_cxa_exit_dtors;
@@ -1193,6 +1266,7 @@ static void host_thread_cleanup(void *opaque) {
     StartContext *ctx = (StartContext *)opaque;
     uint32_t id = ctx->id;
     run_cxa_thread_dtors();
+    titan_guest_tls_detach();
     registry_lock();
     for (size_t i = 0; i < GUEST_THREAD_MAX; ++i) {
         if (g_threads[i].used && g_threads[i].id == id) {
@@ -1211,6 +1285,10 @@ static void *host_thread_start(void *opaque) {
     void *arg = ctx->argument;
     void *result;
     g_current_guest_id = ctx->id;
+    if (titan_guest_tls_attach(ctx->id, 0u) != 0) {
+        free(ctx);
+        return NULL;
+    }
     /* Run the same cleanup path on normal return, pthread_exit, and cancel. */
     pthread_cleanup_push(host_thread_cleanup, ctx);
     result = fn(arg);
@@ -1279,7 +1357,10 @@ static uint32_t TITAN_GUEST_ABI guest_pthread_self(void) {
     registry_lock();
     for(size_t i=0;i<GUEST_THREAD_MAX;i++)if(g_threads[i].used&&pthread_equal(g_threads[i].host,self)){id=g_threads[i].id;break;}
     if(!id){id=g_next_thread_id++;if(!id)id=g_next_thread_id++;g_current_guest_id=id;}
-    registry_unlock(); return id;
+    registry_unlock();
+    if (titan_guest_tls_current()->guest_thread_id != id)
+        (void)titan_guest_tls_attach(id, 0u);
+    return id;
 }
 static int TITAN_GUEST_ABI guest_pthread_equal(uint32_t a,uint32_t b){return a==b;}
 

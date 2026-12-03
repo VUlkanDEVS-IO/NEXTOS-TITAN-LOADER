@@ -1,6 +1,14 @@
 # Estado do projeto
 
-Atualizado em 2026-12-03. Build 707/708 segue validada pela CI mais recente (#913): compilação ARMHF, testes host + ARMHF/QEMU, probes, screenshots e montagem/validação do ZIP. Build 709 acrescenta auditoria recursiva `DT_NEEDED` das 14 bibliotecas do XAPK oficial Clash Royale 160402017. **Nenhuma dessas etapas executa ART, Zygote, system_server ou Clash Royale.** O launcher mantém Launch bloqueado.
+Atualizado em 2026-12-03. Build 709 acrescentou a auditoria recursiva `DT_NEEDED` das 14 bibliotecas oficiais do Clash Royale. Build 710 inicia a fundação TLS ARM32 Bionic: mapa de slots API 29, estado por thread guest e armazenamento isolado de errno; CI host e ARMHF/QEMU ainda pendente. **Não é um TCB Bionic completo e não executa ART, Zygote, system_server ou Clash Royale.** Launch permanece bloqueado.
+
+## Build 710 — fundação TLS ARM32 Bionic (CI pendente)
+
+- Criada a camada `titan_guest_tls` junto ao provider pthread: imagem software dos slots Bionic ARM32 API 29 (-1 até 7), contexto separado por host thread, errno guest sincronizado com o errno do host e slot stack guard.
+- Integração inicial com o wrapper guest `__errno` e com o ciclo de vida das threads criadas por Titan.
+- Testes novos cobrem layout relativo ao TP, validação de slots, identidade e isolamento entre threads.
+- Limite explícito: não instala TPIDR, não substitui GLIBC TLS, não implementa `pthread_internal_t`, DTV, `__tls_get_addr` nem relocations TLS. Ainda não é Bionic TLS completo.
+- Relatório: [Build 710 — Bionic TLS](BUILD-710-BIONIC-TLS.md). Host e ARMHF/QEMU ainda precisam passar na CI.
 
 ## Build 709 — auditoria recursiva de dependências ELF (teste local aprovado; CI nesta revisão)
 
