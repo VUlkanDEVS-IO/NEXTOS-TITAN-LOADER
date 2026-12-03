@@ -1,6 +1,16 @@
 # Estado do projeto
 
-Atualizado em 2026-12-03. Build 709 auditou as dependências das 14 bibliotecas oficiais. Build 710 criou a base de slots TLS guest (CI host e ARMHF/QEMU aprovados na PR #5); Build 711 adiciona DTV ARM32, alocação lazy de PT_TLS por thread e provider `__tls_get_addr`. A CI host e ARMHF/QEMU da Build 711 passou na run 47014687746; o pacote DarkLauncher ARMHF foi montado como artifact. **Ainda não existe TPIDR/TCB Bionic real, TLS estático completo, ART, Zygote, system_server ou execução do Clash Royale.** Launch permanece bloqueado.
+Atualizado em 2026-12-02. Build 709 auditou as dependências das 14 bibliotecas oficiais. Build 710 criou a base de slots TLS guest; Build 711 adicionou DTV ARM32 e __tls_get_addr (host + ARMHF/QEMU aprovados nas runs 47014687746 e 47015126630). Build 712 adiciona layout inicial de TLS estático Variant-I e imagem por thread; host + ARMHF/QEMU CI aprovados na run 47017940916; pacote DarkLauncher validado. Ainda não há TCB privado Bionic compatível, TPIDR guest instalado, TLSDESC, ART, Zygote, system_server ou execução do Clash Royale. Launch permanece bloqueado.
+
+## Build 712 — layout de TLS estático ARM32 (CI aprovada)
+
+- Layout Variant-I para o namespace inicial: reserva 8 palavras de slot API-29, calcula offsets TP-relative positivos e respeita PT_TLS.p_align.
+- Aplica o layout antes das relocations, permitindo que R_ARM_TLS_TPOFF32 use offsets atribuídos pelo loader.
+- Cria uma imagem estática alinhada por thread, copia p_filesz e mantém zero-fill até p_memsz; testes cobrem alinhamento, bounds e isolamento.
+- A imagem é software-only. A área de 8 palavras não é bionic_tcb/pthread_internal_t binariamente compatível e não é instalada em TPIDR.
+- Sem TLSDESC, TPIDR guest isolado ou ciclo completo dlopen/dlclose. TLS continua incompleto e o APK não inicia.
+- CI host, ARMHF/QEMU, screenshots e montagem/validação do pacote passaram na run 47017940916. Artifact `darklauncher-r36s-armhf` publicado.
+- Relatório: [Build 712 — Static TLS](BUILD-712-STATIC-TLS.md).
 
 ## Build 711 — DTV e TLS dinâmico ELF ARM32 (CI aprovada)
 

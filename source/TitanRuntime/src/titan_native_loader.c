@@ -44,7 +44,7 @@ static const char *const k_clash_royale_modules[7] = {
 static void *native_tls_context_create(void *opaque) {
     TitanElf32TlsBlock *block = (TitanElf32TlsBlock *)calloc(1, sizeof(*block));
     if (!block) return NULL;
-    if (titan_elf32_tls_block_init((const TitanElf32Namespace *)opaque, block) != 0) {
+    if (titan_elf32_tls_static_block_init((TitanElf32Namespace *)opaque, block, 8u * sizeof(uint32_t), 8u * sizeof(uint32_t)) != 0) {
         free(block);
         return NULL;
     }
