@@ -409,6 +409,14 @@ static int TITAN_GUEST_ABI guest_android_log_vprint(int priority,
 static int *TITAN_GUEST_ABI guest_android_errno(void) {
     return titan_guest_tls_errno_location();
 }
+typedef struct TitanGuestTlsIndex {
+    uint32_t module;
+    uint32_t offset;
+} TitanGuestTlsIndex;
+static void *TITAN_GUEST_ABI guest_tls_get_addr(const TitanGuestTlsIndex *index) {
+    if (!index || !index->module) { errno = EINVAL; return NULL; }
+    return titan_guest_tls_get_dynamic_addr(index->module, index->offset);
+}
 
 #define ENTRY(name) { (char *)#name, (uintptr_t)&guest_##name }
 static uint32_t g_guest_stack_chk_guard;
@@ -487,7 +495,8 @@ static DynLibFunction k_base_symbols[] = {
     { (char *)"__android_log_write", (uintptr_t)&guest_android_log_write },
     { (char *)"__android_log_print", (uintptr_t)&guest_android_log_print },
     { (char *)"__android_log_vprint", (uintptr_t)&guest_android_log_vprint },
-    { (char *)"__errno", (uintptr_t)&guest_android_errno }
+    { (char *)"__errno", (uintptr_t)&guest_android_errno },
+    { (char *)"__tls_get_addr", (uintptr_t)&guest_tls_get_addr }
 };
 
 #define TITAN_PLATFORM_MAX_SYMBOLS 640

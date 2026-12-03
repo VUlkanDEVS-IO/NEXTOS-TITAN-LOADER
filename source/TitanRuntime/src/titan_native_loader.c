@@ -4,6 +4,7 @@
 #include "titan_platform_imports.h"
 #include "titan_elf_dependency_graph.h"
 #include "titan_elf_relocations.h"
+#include "titan_guest_tls.h"
 #include <elf.h>
 #include <dlfcn.h>
 #include <errno.h>
@@ -31,6 +32,28 @@ static const char *const k_clash_royale_modules[7] = {
     "libscid_sdk.so",
     "libg.so"
 };
+static void *native_tls_context_create(void *opaque) {
+    TitanElf32TlsBlock *block = (TitanElf32TlsBlock *)calloc(1, sizeof(*block));
+    if (!block) return NULL;
+    if (titan_elf32_tls_block_init((const TitanElf32Namespace *)opaque, block) != 0) {
+        free(block);
+        return NULL;
+    }
+    return block;
+}
+static void native_tls_context_destroy(void *opaque) {
+    TitanElf32TlsBlock *block = (TitanElf32TlsBlock *)opaque;
+    if (!block) return;
+    titan_elf32_tls_block_destroy(block);
+    free(block);
+}
+static void *native_tls_address(void *opaque, uint32_t module_id, uint32_t offset) {
+    return titan_elf32_tls_get_addr((TitanElf32TlsBlock *)opaque, module_id, offset);
+}
+static void *native_tls_dtv(void *opaque) {
+    return titan_elf32_tls_dtv((TitanElf32TlsBlock *)opaque);
+}
+
 static const char *const k_clash_royale_all_modules[] = {
     "libQuagoTool.so",
     "libandroidx.graphics.path.so",
@@ -360,6 +383,14 @@ int titan_native_loader_init_elf32(TitanNativeLoader *loader,
     }
     loader->elf32_namespace = ns;
     loader->initialized = 1;
+    if (titan_guest_tls_configure_elf_tls(ns, native_tls_context_create,
+            native_tls_context_destroy, native_tls_address, native_tls_dtv) != 0) {
+        titan_guest_tls_unconfigure_elf_tls();
+        titan_elf32_namespace_unload(ns);
+        free(ns);
+        memset(loader, 0, sizeof(*loader));
+        return -1;
+    }
     titan_platform_set_dl_backend(loader, titan_dl_open_backend,
                                   titan_dl_sym_backend, titan_dl_close_backend);
     titan_platform_set_dl_addr_backend(titan_dl_addr_backend,
@@ -528,6 +559,8 @@ void titan_native_loader_dispose(TitanNativeLoader *loader) {
     if (!loader) return;
     titan_platform_set_dl_backend(NULL, NULL, NULL, NULL);
     if (loader->elf32_namespace) {
+        /* Caller must stop/join guest threads before disposing their DTVs. */
+        titan_guest_tls_unconfigure_elf_tls();
         titan_platform_set_dl_addr_backend(NULL, NULL);
         titan_elf32_namespace_unload(loader->elf32_namespace);
         free(loader->elf32_namespace);

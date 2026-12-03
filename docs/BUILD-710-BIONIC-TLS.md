@@ -2,7 +2,7 @@
 
 **Target:** Android 10 / API 29, ARM32 EABI, NEXTOS Titan on R36S  
 **Scope:** guest TLS slot image, per-host-thread guest state and errno storage  
-**Status:** implementation added; host and ARMHF/QEMU CI validation pending
+**Status:** host and ARMHF/QEMU CI passed in PR #5; this remains a software TLS foundation, not complete Bionic TLS
 
 ## Implemented
 
@@ -21,12 +21,12 @@ The R36S runtime is an ARMHF Linux process. Titan must not overwrite the host GL
 
 ## Validation gates
 
-- Host self-test: compile with C11, warnings-as-errors and pthreads.
-- ARMHF/QEMU self-test: same tests compiled for ARMv7 hard-float and run under QEMU.
-- Platform import and pthread suites: rebuild with the new TLS provider linked in.
+- Host self-test: passed in GitHub Actions.
+- ARMHF/QEMU self-test: passed in GitHub Actions.
+- Platform import and pthread suites: passed with the guest TLS provider linked in.
 - Confirm the platform symbol table still contains exactly 604 unique exports; the TLS module is internal and adds no fake public imports.
 
-A passing CI run validates only this software TLS image and its tests. It does not prove that ARM guest code can read Bionic TLS directly, nor that the official APK can load.
+The passing CI run validates only this software TLS image and its tests. It does not prove that ARM guest code can read Bionic TLS directly, nor that the official APK can load.
 
 ## Next
 

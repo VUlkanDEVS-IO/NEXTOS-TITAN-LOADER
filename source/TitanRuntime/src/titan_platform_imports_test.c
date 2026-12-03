@@ -38,6 +38,20 @@ typedef int (TITAN_GUEST_ABI *GuestGettimeofday)(struct timeval *, void *);
 typedef uid_t (TITAN_GUEST_ABI *GuestGetuid)(void);
 typedef int (TITAN_GUEST_ABI *GuestSchedYield)(void);
 typedef int *(TITAN_GUEST_ABI *GuestErrnoLocation)(void);
+typedef struct { uint32_t module, offset; } GuestTlsIndex;
+typedef void *(TITAN_GUEST_ABI *GuestTlsGetAddr)(const GuestTlsIndex *);
+typedef struct { uint32_t dtv_marker; unsigned char bytes[64]; } TestTlsContext;
+static void *test_tls_create(void *opaque) { (void)opaque; return calloc(1, sizeof(TestTlsContext)); }
+static void test_tls_destroy(void *context) { free(context); }
+static void *test_tls_resolve(void *context, uint32_t module, uint32_t offset) {
+    TestTlsContext *tls = (TestTlsContext *)context;
+    if (!tls || module != 3u || offset >= sizeof(tls->bytes)) return NULL;
+    return &tls->bytes[offset];
+}
+static void *test_tls_dtv(void *context) {
+    TestTlsContext *tls = (TestTlsContext *)context;
+    return tls ? &tls->dtv_marker : NULL;
+}
 static int TITAN_GUEST_ABI test_backend_symbol(int value) { return value + 7; }
 typedef int (TITAN_GUEST_ABI *GuestBackendFn)(int);
 static int destructor_sum;
@@ -50,6 +64,21 @@ static int invoke_guest_log_vprint(GuestLogVPrint fn, const char *tag, const cha
 }
 static void TITAN_GUEST_ABI test_destructor(void *value) {
     destructor_sum += (int)(intptr_t)value;
+}
+
+static void *dynamic_tls_thread_probe(void *opaque) {
+    uint32_t value = (uint32_t)(uintptr_t)opaque;
+    if (titan_guest_tls_attach(value + 100u, 0u) != 0) return (void *)1;
+    unsigned char *address = (unsigned char *)titan_guest_tls_get_dynamic_addr(3u, 7u);
+    if (!address || titan_guest_tls_get_slot(TITAN_BIONIC_TLS_SLOT_DTV) == 0) {
+        titan_guest_tls_detach();
+        return (void *)1;
+    }
+    *address = (unsigned char)value;
+    int ok = *address == (unsigned char)value;
+    void *identity = address;
+    titan_guest_tls_detach();
+    return ok ? identity : (void *)1;
 }
 
 static void *guest_tls_thread_probe(void *opaque) {
@@ -70,7 +99,7 @@ int main(void) {
     const TitanGuestProperty initial_properties[] = { {"ro.titan.test", "ready"} };
     if (titan_guest_properties_init(initial_properties, 1u) != 0) return 27;
     size_t n=0; DynLibFunction *t=titan_platform_base_symbols(&n);
-    if (!t || n != 604u || n > 640u) return 21;
+    if (!t || n != 605u || n > 640u) return 21;
     for (size_t i = 0; i < n; ++i) {
         if (!t[i].symbol || !t[i].symbol[0] || t[i].func == 0) return 22;
         for (size_t j = 0; j < i; ++j) {
@@ -85,6 +114,7 @@ int main(void) {
     GuestClockGettime cgt=NULL; GuestGettimeofday gtv=NULL; GuestGetuid guid=NULL;
     GuestSchedYield sy=NULL;
     GuestErrnoLocation guest_errno_location=NULL;
+    GuestTlsGetAddr tls_get_addr=NULL;
     uint32_t *stack_guard = NULL;
     unsigned has_strdup=0, has_qsort=0, has_bsearch=0, has_acosf=0, has_zlib=0;
     size_t asset_exports=0, looper_exports=0, fortify_exports=0, stdio_exports=0, locale_exports=0, process_exports=0, environment_exports=0, signals_exports=0;
@@ -268,6 +298,7 @@ int main(void) {
         if(!strcmp(t[i].symbol,"getuid")) guid=(GuestGetuid)t[i].func;
         if(!strcmp(t[i].symbol,"sched_yield")) sy=(GuestSchedYield)t[i].func;
         if(!strcmp(t[i].symbol,"__errno")) guest_errno_location=(GuestErrnoLocation)t[i].func;
+        if(!strcmp(t[i].symbol,"__tls_get_addr")) tls_get_addr=(GuestTlsGetAddr)t[i].func;
         if(!strcmp(t[i].symbol,"strdup")) has_strdup=1;
         if(!strcmp(t[i].symbol,"qsort")) has_qsort=1;
         if(!strcmp(t[i].symbol,"bsearch")) has_bsearch=1;
@@ -275,7 +306,7 @@ int main(void) {
         if(!strcmp(t[i].symbol,"deflateInit2_") || !strcmp(t[i].symbol,"crc32")) has_zlib++;
         if(!strcmp(t[i].symbol,"__stack_chk_guard")) stack_guard=(uint32_t *)t[i].func;
     }
-    if(!cp||!sl||!pw||!sf||!lw||!lv||!property_get||!property_find||!ams||!ca||!cf||!mchk||!cchk||!lchk||!cgt||!gtv||!guid||!sy||!guest_errno_location||asset_exports!=11u||looper_exports!=8u||fortify_exports!=8u||stdio_exports!=41u||locale_exports!=44u||process_exports!=29u||environment_exports!=6u||signals_exports!=30u) return 1;
+    if(!cp||!sl||!pw||!sf||!lw||!lv||!property_get||!property_find||!ams||!ca||!cf||!mchk||!cchk||!lchk||!cgt||!gtv||!guid||!sy||!guest_errno_location||!tls_get_addr||asset_exports!=11u||looper_exports!=8u||fortify_exports!=8u||stdio_exports!=41u||locale_exports!=44u||process_exports!=29u||environment_exports!=6u||signals_exports!=30u) return 1;
     if(!has_strdup||!has_qsort||!has_bsearch||!has_acosf||has_zlib!=2||!stack_guard||
        *stack_guard==0||(*stack_guard&0xffu)!=0) return 26;
     {
@@ -330,6 +361,26 @@ int main(void) {
     cf((void *)0x11);
     if(destructor_sum!=21) return 10;
     {
+        if (titan_guest_tls_configure_elf_tls((void *)0x1, test_tls_create,
+                test_tls_destroy, test_tls_resolve, test_tls_dtv) != 0) return 48;
+        if (titan_guest_tls_attach(501u, 0u) != 0) return 49;
+        GuestTlsIndex index = {3u, 4u};
+        unsigned char *main_tls = (unsigned char *)tls_get_addr(&index);
+        if (!main_tls || titan_guest_tls_get_slot(TITAN_BIONIC_TLS_SLOT_DTV) == 0) return 50;
+        *main_tls = 0xa5u;
+        pthread_t thread_a, thread_b;
+        void *thread_result_a = NULL, *thread_result_b = NULL;
+        if (pthread_create(&thread_a, NULL, dynamic_tls_thread_probe, (void *)(uintptr_t)11u) != 0) return 51;
+        if (pthread_create(&thread_b, NULL, dynamic_tls_thread_probe, (void *)(uintptr_t)22u) != 0) return 52;
+        if (pthread_join(thread_a, &thread_result_a) != 0 ||
+            pthread_join(thread_b, &thread_result_b) != 0 ||
+            !thread_result_a || !thread_result_b ||
+            thread_result_a == thread_result_b || *main_tls != 0xa5u) return 53;
+        index.module = 0u;
+        if (tls_get_addr(&index) != NULL) return 54;
+        titan_guest_tls_unconfigure_elf_tls();
+    }
+    {
         DynLibFunction extra = { (char *)"test_backend", (uintptr_t)&test_backend_symbol };
         DynLibFunction *combined = NULL;
         size_t combined_count = 0;
@@ -350,6 +401,6 @@ int main(void) {
             return 24;
         if (combined != NULL || combined_count != 0) return 25;
     }
-    puts("Titan platform guest-PCS libc/libm/Android provider test (566 entries): PASS");
+    puts("Titan platform guest-PCS libc/libm/Android provider test (605 entries; ELF TLS DTV): PASS");
     return 0;
 }

@@ -1,14 +1,25 @@
 # Estado do projeto
 
-Atualizado em 2026-12-03. Build 709 acrescentou a auditoria recursiva `DT_NEEDED` das 14 bibliotecas oficiais do Clash Royale. Build 710 inicia a fundação TLS ARM32 Bionic: mapa de slots API 29, estado por thread guest e armazenamento isolado de errno; CI host e ARMHF/QEMU ainda pendente. **Não é um TCB Bionic completo e não executa ART, Zygote, system_server ou Clash Royale.** Launch permanece bloqueado.
+Atualizado em 2026-12-03. Build 709 auditou as dependências das 14 bibliotecas oficiais. Build 710 criou a base de slots TLS guest (CI host e ARMHF/QEMU aprovados na PR #5); Build 711 adiciona DTV ARM32, alocação lazy de PT_TLS por thread e provider `__tls_get_addr`. A CI da Build 711 ainda está pendente. **Ainda não existe TPIDR/TCB Bionic real, TLS estático completo, ART, Zygote, system_server ou execução do Clash Royale.** Launch permanece bloqueado.
 
-## Build 710 — fundação TLS ARM32 Bionic (CI pendente)
+## Build 711 — DTV e TLS dinâmico ELF ARM32 (CI pendente)
+
+- DTV por thread com geração e vetor de módulos no layout API-29 ARM32; slot DTV aponta para o campo `generation`.
+- Alocação lazy de blocos `PT_TLS`, cópia de `p_filesz`, zero-fill até `p_memsz` e alinhamento de cada módulo.
+- Refresh de geração preserva blocos ativos e retém DTVs/blocos removidos até o fim da thread para evitar UAF em handlers de sinal.
+- Provider guest `__tls_get_addr` integrado ao contexto TLS criado no loader e ao ciclo de vida das threads Titan.
+- Tabela de símbolos: 605 exports únicos, incluindo `__tls_get_addr`.
+- Testes host e ARMHF/QEMU adicionados para DTV, módulos dinâmicos, isolamento e refresh; CI ainda precisa concluir.
+- Limite: apenas o caminho dinâmico via provider. Sem TPIDR Android, TCB privado Bionic, layout estático automático/TPOFF32, TLSDESC ou compatibilidade de instruções TLS diretas. Não é TLS completo nem permite iniciar o APK.
+- Relatório: [Build 711 — ELF TLS/DTV](BUILD-711-ELF-TLS-DTV.md).
+
+## Build 710 — fundação TLS ARM32 Bionic (histórico; CI aprovada na PR #5)
 
 - Criada a camada `titan_guest_tls` junto ao provider pthread: imagem software dos slots Bionic ARM32 API 29 (-1 até 7), contexto separado por host thread, errno guest sincronizado com o errno do host e slot stack guard.
 - Integração inicial com o wrapper guest `__errno` e com o ciclo de vida das threads criadas por Titan.
 - Testes novos cobrem layout relativo ao TP, validação de slots, identidade e isolamento entre threads.
 - Limite explícito: não instala TPIDR, não substitui GLIBC TLS, não implementa `pthread_internal_t`, DTV, `__tls_get_addr` nem relocations TLS. Ainda não é Bionic TLS completo.
-- Relatório: [Build 710 — Bionic TLS](BUILD-710-BIONIC-TLS.md). Host e ARMHF/QEMU ainda precisam passar na CI.
+- Relatório: [Build 710 — Bionic TLS](BUILD-710-BIONIC-TLS.md). Host e ARMHF/QEMU passaram na CI da PR #5.
 
 ## Build 709 — auditoria recursiva de dependências ELF (teste local aprovado; CI nesta revisão)
 
