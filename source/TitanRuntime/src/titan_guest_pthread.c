@@ -83,6 +83,11 @@ static TlsValue *g_tls_values;
 static _Thread_local uint32_t g_current_guest_id;
 static _Thread_local TitanGuestTlsState g_guest_tls;
 #define TITAN_GUEST_TLS_MAGIC 0x544c5339u
+static void *g_elf_tls_namespace;
+static TitanGuestTlsContextCreate g_elf_tls_create;
+static TitanGuestTlsContextDestroy g_elf_tls_destroy;
+static TitanGuestTlsAddressResolver g_elf_tls_resolve;
+static TitanGuestTlsDtvResolver g_elf_tls_dtv;
 
 static int guest_tls_slot_index(int slot) {
     if (slot < TITAN_BIONIC_TLS_MIN_SLOT || slot > TITAN_BIONIC_TLS_MAX_SLOT)
@@ -92,6 +97,8 @@ static int guest_tls_slot_index(int slot) {
 
 int titan_guest_tls_attach(uint32_t guest_thread_id, uint32_t stack_guard) {
     if (guest_thread_id == 0) { errno = EINVAL; return -1; }
+    if (g_guest_tls.initialized == TITAN_GUEST_TLS_MAGIC)
+        titan_guest_tls_detach();
     memset(&g_guest_tls, 0, sizeof(g_guest_tls));
     g_guest_tls.guest_thread_id = guest_thread_id;
     g_guest_tls.stack_guard = stack_guard;
@@ -103,10 +110,32 @@ int titan_guest_tls_attach(uint32_t guest_thread_id, uint32_t stack_guard) {
         (void *)&g_guest_tls;
     g_guest_tls.slots[guest_tls_slot_index(TITAN_BIONIC_TLS_SLOT_STACK_GUARD)] =
         (void *)(uintptr_t)stack_guard;
+    if (g_elf_tls_create) {
+        g_guest_tls.elf_tls_context = g_elf_tls_create(g_elf_tls_namespace);
+        if (!g_guest_tls.elf_tls_context) {
+            memset(&g_guest_tls, 0, sizeof(g_guest_tls));
+            errno = ENOMEM;
+            return -1;
+        }
+        if (g_elf_tls_dtv) {
+            void *dtv = g_elf_tls_dtv(g_guest_tls.elf_tls_context);
+            if (!dtv) {
+                if (g_elf_tls_destroy) g_elf_tls_destroy(g_guest_tls.elf_tls_context);
+                memset(&g_guest_tls, 0, sizeof(g_guest_tls));
+                errno = EINVAL;
+                return -1;
+            }
+            g_guest_tls.slots[guest_tls_slot_index(TITAN_BIONIC_TLS_SLOT_DTV)] = dtv;
+        }
+    }
     return 0;
 }
 
-void titan_guest_tls_detach(void) { memset(&g_guest_tls, 0, sizeof(g_guest_tls)); }
+void titan_guest_tls_detach(void) {
+    if (g_guest_tls.elf_tls_context && g_elf_tls_destroy)
+        g_elf_tls_destroy(g_guest_tls.elf_tls_context);
+    memset(&g_guest_tls, 0, sizeof(g_guest_tls));
+}
 
 TitanGuestTlsState *titan_guest_tls_current(void) {
     if (g_guest_tls.initialized != TITAN_GUEST_TLS_MAGIC) {
@@ -151,6 +180,56 @@ void titan_guest_tls_set_stack_guard(uint32_t stack_guard) {
     state->stack_guard = stack_guard;
     state->slots[guest_tls_slot_index(TITAN_BIONIC_TLS_SLOT_STACK_GUARD)] =
         (void *)(uintptr_t)stack_guard;
+}
+
+int titan_guest_tls_configure_elf_tls(void *namespace_context,
+        TitanGuestTlsContextCreate create_context,
+        TitanGuestTlsContextDestroy destroy_context,
+        TitanGuestTlsAddressResolver resolve_address,
+        TitanGuestTlsDtvResolver resolve_dtv) {
+    if (!namespace_context || !create_context || !destroy_context ||
+        !resolve_address || !resolve_dtv) return EINVAL;
+    if (g_guest_tls.elf_tls_context && g_elf_tls_destroy) {
+        g_elf_tls_destroy(g_guest_tls.elf_tls_context);
+        g_guest_tls.elf_tls_context = NULL;
+        g_guest_tls.slots[guest_tls_slot_index(TITAN_BIONIC_TLS_SLOT_DTV)] = NULL;
+    }
+    g_elf_tls_namespace = namespace_context;
+    g_elf_tls_create = create_context;
+    g_elf_tls_destroy = destroy_context;
+    g_elf_tls_resolve = resolve_address;
+    g_elf_tls_dtv = resolve_dtv;
+    if (g_guest_tls.initialized == TITAN_GUEST_TLS_MAGIC &&
+        !g_guest_tls.elf_tls_context) {
+        if (titan_guest_tls_attach(g_guest_tls.guest_thread_id,
+                                   g_guest_tls.stack_guard) != 0) return ENOMEM;
+    }
+    return 0;
+}
+
+void titan_guest_tls_unconfigure_elf_tls(void) {
+    titan_guest_tls_detach();
+    g_elf_tls_namespace = NULL;
+    g_elf_tls_create = NULL;
+    g_elf_tls_destroy = NULL;
+    g_elf_tls_resolve = NULL;
+    g_elf_tls_dtv = NULL;
+}
+
+void *titan_guest_tls_get_dynamic_addr(uint32_t module_id, uint32_t offset) {
+    TitanGuestTlsState *state = titan_guest_tls_current();
+    if (!state->elf_tls_context || !g_elf_tls_resolve) {
+        errno = ENOENT;
+        return NULL;
+    }
+    void *address = g_elf_tls_resolve(state->elf_tls_context, module_id, offset);
+    if (g_elf_tls_dtv) {
+        void *dtv = g_elf_tls_dtv(state->elf_tls_context);
+        if (!dtv) { errno = EINVAL; return NULL; }
+        state->slots[guest_tls_slot_index(TITAN_BIONIC_TLS_SLOT_DTV)] = dtv;
+    }
+    if (!address) errno = EINVAL;
+    return address;
 }
 
 static _Thread_local CxaTlsDtorNode *g_cxa_tls_dtors;

@@ -47,115 +47,129 @@ Prioritize the remaining imported filesystem APIs, based on the Build 706 audit:
 - Test nested calls, cross-library calls, stack alignment, callee-saved registers and signal interruption under ARMHF/QEMU.
 - Do not forward guest jump buffers to host GLIBC.
 
-## Build 709 — Bionic TLS/TCB and pthread integration
+## Build 710 — Bionic TLS guest slots and pthread foundation
 
-- Verify ARM32 thread-pointer/TCB layout and Bionic TLS slots against the API-29 baseline.
-- Integrate thread creation, detach/join, errno storage, TLS destructors, stack attributes and thread naming.
-- Validate interaction between guest threads and host pthreads without colliding with glibc-reserved signals or TLS.
-- Keep unsupported pthread attributes explicit rather than silently accepting them.
+- Base software dos slots ARM32 API 29, estado por thread e errno guest.
+- Não instalar TPIDR nem sobrescrever o TLS do GLIBC host.
+- Manter atributos pthread não suportados explícitos.
 
-## Build 710 — ARM EHABI unwinding and C++ ABI
+## Build 711 — ELF TLS DTV e caminho dinâmico
+
+- Criar DTV ARM32 com geração e vetor de módulos; alocar `PT_TLS` lazy por thread.
+- Expor `__tls_get_addr` e integrar contexto TLS ao loader e ao ciclo de vida de pthreads.
+- Preservar DTVs antigos e blocos removidos até o fim da thread; validar isolamento e refresh de geração.
+- Não chamar este estágio de TLS completo: TPIDR e TLS estático ainda estão pendentes.
+
+## Build 712 — completar TLS Bionic ARM32: TCB, static TLS e TP isolado
+
+- Implementar layout privado `bionic_tcb`/`bionic_tls` API 29 e as relações corretas dos slots, sem fingir que a estrutura privada é ABI pública.
+- Criar contexto de execução guest isolado ou tradução que permita TPIDR Android próprio sem corromper o TLS do GLIBC host.
+- Implementar alocação do Static TLS Block, offsets TP-relative, `R_ARM_TLS_TPOFF32` e teste de alinhamento/skew de `PT_TLS`.
+- Implementar `dlopen`/`dlclose` real para módulos TLS, política de IDs, generation counter, cleanup e sincronização com sinais.
+- Só então tratar TLS como completo; validar LE/IE/GD/LD e acesso de código ARM real em ARMHF/QEMU.
+
+## Build 713 — ARM EHABI unwinding and C++ ABI
 
 - Implement/verify ARM EHABI unwind tables and exception propagation across guest shared libraries.
 - Resolve actual imported `__cxa_*`, RTTI, new/delete, guard, pure-virtual and libc++ symbols.
 - Test throw/catch across module boundaries, static constructors, destructors and failure paths under ARMHF/QEMU.
 - Do not claim `libc++_shared.so` compatibility from symbol-name coverage alone.
 
-## Build 711 — Android guest bootstrap and linker namespaces
+## Build 714 — Android guest bootstrap and linker namespaces
 
 - Establish a compatible Bionic guest process image, Android linker configuration and namespace/dependency rules.
 - Validate ELF load segments, alignment, protections, REL/RELA handling, versioned symbols, SONAME/DT_NEEDED and dependency cycles.
 - Run constructors only after dependencies, relocations, TLS and runtime state are valid.
 - Keep guest system paths virtualized and separate from host GLIBC.
 
-## Build 712 — Android properties and Binder/service foundations
+## Build 715 — Android properties and Binder/service foundations
 
 - Implement the property service contract used by the APK and its libraries.
 - Build the minimum real Binder/service-manager path required by the APK; identify service dependencies from actual calls.
 - No success-only Binder or framework placeholders. Unsupported transactions must fail explicitly.
 
-## Build 713 — ART and DEX execution
+## Build 716 — ART and DEX execution
 
 - Integrate a real ARM32-compatible ART runtime or a demonstrably compatible runtime build.
 - Support DEX loading, class linking, verification, GC/runtime startup and required core libraries.
 - Confirm memory/CPU feasibility on RK3326 before attempting full application startup.
 
-## Build 714 — Java class loading and JNI lifecycle
+## Build 717 — Java class loading and JNI lifecycle
 
 - Implement classloader/bootstrap behavior, JNI_OnLoad, RegisterNatives, callbacks, references, exceptions and thread attachment.
 - Connect JNI to actual guest ART objects and the native module loader.
 - Test Java-to-native and native-to-Java calls; partial JNI ABI tests are not enough.
 
-## Build 715 — R36S Mali driver and graphics capability audit
+## Build 718 — R36S Mali driver and graphics capability audit
 
 - Inspect the actual ArkOS4Clone Mali device, userspace libraries, kernel ABI, EGL/GLES versions and available extensions on the R36S.
 - Resolve the known Mali userspace/kernel ABI mismatch before enabling GPU code.
 - No software wrapper may claim hardware acceleration without a real rendered surface.
 
-## Build 716 — EGL display, context and surface
+## Build 719 — EGL display, context and surface
 
 - Implement EGL initialization, config selection, context creation, swap and teardown against the actual driver.
 - Verify error codes and context lifecycle on the device.
 
-## Build 717 — OpenGL ES rendering
+## Build 720 — OpenGL ES rendering
 
 - Implement the GLES functions and extensions actually imported by the 14 libraries.
 - Validate shader compilation, buffers, textures, framebuffer formats and synchronization.
 - Run real GPU tests on the R36S; QEMU/host tests cannot prove Mali rendering.
 
-## Build 718 — Android NDK window, bitmap and lifecycle
+## Build 721 — Android NDK window, bitmap and lifecycle
 
 - Connect `ANativeWindow`, AndroidBitmap and surface lifecycle to the EGL/GLES backend.
 - Handle 640×480 output, resize, focus, pause/resume and teardown.
 - No fake window handles or always-success return values.
 
-## Build 719 — Audio and FMOD
+## Build 722 — Audio and FMOD
 
 - Implement the audio device/stream contract required by FMOD and FMOD Studio.
 - Verify mixer, sample format, latency, pause/resume and device loss on the R36S.
 - Resolve native audio imports based on actual module requirements.
 
-## Build 720 — Input, touch, network and Wi-Fi
+## Build 723 — Input, touch, network and Wi-Fi
 
 - Map controls to Android input/touch events and lifecycle focus.
 - Verify the R36S USB Wi-Fi adapter through the host networking layer and guest socket APIs.
 - Test DNS, TLS and app connectivity only after the guest networking/security libraries are present.
 
-## Build 721 — Load the 14 official ARM32 ELF modules
+## Build 724 — Load the 14 official ARM32 ELF modules
 
 - Load each official `.so` from the XAPK in dependency order.
 - Resolve peer imports, Bionic imports, symbol versions and weak/strong symbol rules.
 - Apply relocations and validate memory protections, constructors and failure reporting.
 - Produce a per-library load report; no module is marked loaded if required imports remain unresolved.
 
-## Build 722 — Constructors, TLS and native initialization
+## Build 725 — Constructors, TLS and native initialization
 
 - Execute DT_INIT and init arrays in correct dependency order.
 - Validate C++ static initialization, TLS and EHABI state.
 - Exercise all 14 libraries in a controlled native harness before starting ART/application code.
 
-## Build 723 — JNI_OnLoad and native registration
+## Build 726 — JNI_OnLoad and native registration
 
 - Run each JNI_OnLoad at the correct lifecycle point.
 - Register native methods against real ART classes and verify signatures.
 - Test callback exceptions, thread attach/detach and reference lifetime.
 
-## Build 724 — APK resources and application initialization
+## Build 727 — APK resources and application initialization
 
 - Connect APK assets/resources, package metadata, files, network, audio, input and lifecycle.
 - Follow the actual Clash Royale startup path and log the first failing API or service precisely.
 
-## Build 725 — First integrated Clash Royale attempt on R36S
+## Build 728 — First integrated Clash Royale attempt on R36S
 
 - Run on the physical R36S with the official ARM32 APK.
 - Capture boot/startup logs, memory use, GPU/audio status and crashes.
 - A successful launcher screen or APK extraction is not a successful game launch.
 
-## Builds 726–728 — stabilization and final port package
+## Builds 729–731 — stabilization and final port package
 
-- **726:** Fix startup and hardware compatibility defects found on the R36S.
-- **727:** Optimize memory, CPU, load time, frame pacing and long-session stability; finish DarkLauncher selection (Clash Royale/Brawl Stars), Wi-Fi handling, one-time extraction and controls.
-- **728:** Assemble the final `/ports` ZIP and perform a clean SD-card install/boot/game test on the R36S.
+- **729:** Fix startup and hardware compatibility defects found on the R36S.
+- **730:** Optimize memory, CPU, load time, frame pacing and long-session stability; finish DarkLauncher selection (Clash Royale/Brawl Stars), Wi-Fi handling, one-time extraction and controls.
+- **731:** Assemble the final `/ports` ZIP and perform a clean SD-card install/boot/game test on the R36S.
 
 ## Known unresolved groups after Build 706
 

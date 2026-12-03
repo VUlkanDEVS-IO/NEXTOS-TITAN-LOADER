@@ -27,7 +27,9 @@ Launcher nativo experimental para o R36S (RK3326), com perfis separados para os 
 - Script de diagnóstico read-only para o R36S.
 - Build 707: filesystem guest sandbox com `openat`/`openat64`, testes ARMHF/QEMU e pacote SD validado.
 - Build 708: sondas de Binder UAPI, EGL/GLES2 (contexto pbuffer + `glReadPixels`) e preflight estrutural de imagem Android 10 ARM32. A Build 910 concluiu com sucesso a pipeline de compilação, testes host + ARMHF/QEMU e validação do pacote.
-- Build 709: analisador recursivo de `DT_NEEDED` validado contra as 14 bibliotecas do XAPK oficial 160402017. Encontrou 70 arestas, zero ciclos/ambiguidades e 61 ocorrências de dependências externas ainda não verificadas. O relatório bloqueia `load_order` enquanto a árvore estiver incompleta.
+- Build 709: analisador recursivo de `DT_NEEDED` validado contra as 14 bibliotecas do XAPK oficial 160402017; 61 ocorrências externas ainda pendentes.
+- Build 710: base software de slots TLS ARM32 e contexto por thread.
+- Build 711: DTV ARM32, alocação lazy de `PT_TLS`, refresh de geração e provider `__tls_get_addr`; 605 exports. O TLS estático e o TPIDR Bionic real continuam pendentes.
 
 **Isso ainda não executa ART, Zygote, serviços Android ou Clash Royale.** A inspeção estrutural da imagem Android não equivale a iniciar o runtime; as sondas Binder/GLES também não implementam o framework Android nem a superfície do jogo. O botão Launch permanece bloqueado.
 

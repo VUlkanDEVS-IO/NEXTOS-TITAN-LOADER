@@ -25,8 +25,16 @@ enum {
     TITAN_BIONIC_TLS_SLOT_COUNT = 9
 };
 
+typedef void *(*TitanGuestTlsContextCreate)(void *namespace_context);
+typedef void (*TitanGuestTlsContextDestroy)(void *thread_context);
+typedef void *(*TitanGuestTlsAddressResolver)(void *thread_context,
+                                              uint32_t module_id,
+                                              uint32_t offset);
+typedef void *(*TitanGuestTlsDtvResolver)(void *thread_context);
+
 typedef struct TitanGuestTlsState {
     void *slots[TITAN_BIONIC_TLS_SLOT_COUNT];
+    void *elf_tls_context;
     uint32_t guest_thread_id;
     uint32_t stack_guard;
     int errno_value;
@@ -44,6 +52,14 @@ uintptr_t titan_guest_tls_get_slot(int slot);
 int titan_guest_tls_set_slot(int slot, uintptr_t value);
 int *titan_guest_tls_errno_location(void);
 void titan_guest_tls_set_stack_guard(uint32_t stack_guard);
+/* Configure per-thread ELF TLS contexts before starting guest threads. */
+int titan_guest_tls_configure_elf_tls(void *namespace_context,
+                                      TitanGuestTlsContextCreate create_context,
+                                      TitanGuestTlsContextDestroy destroy_context,
+                                      TitanGuestTlsAddressResolver resolve_address,
+                                      TitanGuestTlsDtvResolver resolve_dtv);
+void titan_guest_tls_unconfigure_elf_tls(void);
+void *titan_guest_tls_get_dynamic_addr(uint32_t module_id, uint32_t offset);
 
 #ifdef __cplusplus
 }
