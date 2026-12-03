@@ -14,7 +14,7 @@ Launcher nativo experimental para o R36S (RK3326), com perfis separados para os 
 - `launcher/`: interface SDL2 e adaptador de runtime
 - `profiles/`: perfis dos jogos, runtime e controles
 - `docs/`: arquitetura, compatibilidade, estado e screenshots
-- `scripts/`: build, diagnóstico do R36S e inventário ELF ARM32
+- `scripts/`: build, diagnóstico do R36S, inventário ELF ARM32 e auditoria recursiva de dependências
 - `source/`: checkout do protótipo TitanRuntime anterior
 - `.github/workflows/`: build ARMHF automatizado
 
@@ -27,6 +27,7 @@ Launcher nativo experimental para o R36S (RK3326), com perfis separados para os 
 - Script de diagnóstico read-only para o R36S.
 - Build 707: filesystem guest sandbox com `openat`/`openat64`, testes ARMHF/QEMU e pacote SD validado.
 - Build 708: sondas de Binder UAPI, EGL/GLES2 (contexto pbuffer + `glReadPixels`) e preflight estrutural de imagem Android 10 ARM32. A Build 910 concluiu com sucesso a pipeline de compilação, testes host + ARMHF/QEMU e validação do pacote.
+- Build 709: analisador recursivo de `DT_NEEDED` validado contra as 14 bibliotecas do XAPK oficial 160402017. Encontrou 70 arestas, zero ciclos/ambiguidades e 61 ocorrências de dependências externas ainda não verificadas. O relatório bloqueia `load_order` enquanto a árvore estiver incompleta.
 
 **Isso ainda não executa ART, Zygote, serviços Android ou Clash Royale.** A inspeção estrutural da imagem Android não equivale a iniciar o runtime; as sondas Binder/GLES também não implementam o framework Android nem a superfície do jogo. O botão Launch permanece bloqueado.
 
@@ -55,6 +56,12 @@ python3 inventory-arm32-elf.py --input-dir ./config.armeabi_v7a/lib/armeabi-v7a 
 ```
 
 A ferramenta apenas inspeciona arquivos; não carrega nem altera bibliotecas. O relatório precisa ser executado sobre os `.so` exatos da versão do APK antes de implementar a matriz final de relocations.
+
+## Auditoria recursiva de dependências ELF
+
+O `scripts/resolve-elf-dependencies.py` lê `DT_NEEDED`/`DT_SONAME`, percorre dependências recursivamente, detecta bibliotecas ausentes, nomes ambíguos e ciclos, e calcula a ordem dependência-primeiro. Ele não carrega, reloca nem executa `.so`. `package_order` é informativa; `load_order` só é preenchida quando todas as dependências informadas foram resolvidas. Nomes passados por `--platform-lib` são declarações/assunções, não prova de que a biblioteca ou seus exports existem no Android-alvo.
+
+Auditoria real do Clash Royale 160402017: [relatório Build 709](docs/BUILD-709-RECURSIVE-ELF-DEPENDENCIES.md) e [grafo JSON](docs/audits/build709-clash-royale-160402017-dependencies.json). O resultado continua bloqueado sem uma imagem Android ARM32 correspondente para verificar os SONAMEs de plataforma.
 
 ## Limite técnico importante
 

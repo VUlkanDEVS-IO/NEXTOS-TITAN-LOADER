@@ -1,0 +1,1048 @@
+{
+  "ambiguous_dependencies": [],
+  "cycles": [],
+  "edges": [
+    {
+      "from": "libandroidx.graphics.path.so",
+      "needed": "libm.so",
+      "source": "missing"
+    },
+    {
+      "from": "libandroidx.graphics.path.so",
+      "needed": "libdl.so",
+      "source": "missing"
+    },
+    {
+      "from": "libandroidx.graphics.path.so",
+      "needed": "libc.so",
+      "source": "missing"
+    },
+    {
+      "from": "libc++_shared.so",
+      "needed": "libc.so",
+      "source": "missing"
+    },
+    {
+      "from": "libc++_shared.so",
+      "needed": "libm.so",
+      "source": "missing"
+    },
+    {
+      "from": "libc++_shared.so",
+      "needed": "libdl.so",
+      "source": "missing"
+    },
+    {
+      "from": "libdatastore_shared_counter.so",
+      "needed": "libm.so",
+      "source": "missing"
+    },
+    {
+      "from": "libdatastore_shared_counter.so",
+      "needed": "libdl.so",
+      "source": "missing"
+    },
+    {
+      "from": "libdatastore_shared_counter.so",
+      "needed": "libc.so",
+      "source": "missing"
+    },
+    {
+      "from": "libflutter.so",
+      "needed": "libc.so",
+      "source": "missing"
+    },
+    {
+      "from": "libflutter.so",
+      "needed": "libdl.so",
+      "source": "missing"
+    },
+    {
+      "from": "libflutter.so",
+      "needed": "libm.so",
+      "source": "missing"
+    },
+    {
+      "from": "libflutter.so",
+      "needed": "libandroid.so",
+      "source": "missing"
+    },
+    {
+      "from": "libflutter.so",
+      "needed": "libEGL.so",
+      "source": "missing"
+    },
+    {
+      "from": "libflutter.so",
+      "needed": "libGLESv2.so",
+      "source": "missing"
+    },
+    {
+      "from": "libflutter.so",
+      "needed": "liblog.so",
+      "source": "missing"
+    },
+    {
+      "from": "libflutter.so",
+      "needed": "libjnigraphics.so",
+      "source": "missing"
+    },
+    {
+      "from": "libfmod.so",
+      "needed": "liblog.so",
+      "source": "missing"
+    },
+    {
+      "from": "libfmod.so",
+      "needed": "libstdc++.so",
+      "source": "missing"
+    },
+    {
+      "from": "libfmod.so",
+      "needed": "libm.so",
+      "source": "missing"
+    },
+    {
+      "from": "libfmod.so",
+      "needed": "libdl.so",
+      "source": "missing"
+    },
+    {
+      "from": "libfmod.so",
+      "needed": "libc.so",
+      "source": "missing"
+    },
+    {
+      "from": "libfmodstudio.so",
+      "needed": "liblog.so",
+      "source": "missing"
+    },
+    {
+      "from": "libfmodstudio.so",
+      "needed": "libfmod.so",
+      "source": "package",
+      "to": "libfmod.so"
+    },
+    {
+      "from": "libfmodstudio.so",
+      "needed": "libstdc++.so",
+      "source": "missing"
+    },
+    {
+      "from": "libfmodstudio.so",
+      "needed": "libm.so",
+      "source": "missing"
+    },
+    {
+      "from": "libfmodstudio.so",
+      "needed": "libdl.so",
+      "source": "missing"
+    },
+    {
+      "from": "libfmodstudio.so",
+      "needed": "libc.so",
+      "source": "missing"
+    },
+    {
+      "from": "libg.so",
+      "needed": "libscid_sdk.so",
+      "source": "package",
+      "to": "libscid_sdk.so"
+    },
+    {
+      "from": "libscid_sdk.so",
+      "needed": "libandroid.so",
+      "source": "missing"
+    },
+    {
+      "from": "libscid_sdk.so",
+      "needed": "liblog.so",
+      "source": "missing"
+    },
+    {
+      "from": "libscid_sdk.so",
+      "needed": "libm.so",
+      "source": "missing"
+    },
+    {
+      "from": "libscid_sdk.so",
+      "needed": "libc++_shared.so",
+      "source": "package",
+      "to": "libc++_shared.so"
+    },
+    {
+      "from": "libscid_sdk.so",
+      "needed": "libdl.so",
+      "source": "missing"
+    },
+    {
+      "from": "libscid_sdk.so",
+      "needed": "libc.so",
+      "source": "missing"
+    },
+    {
+      "from": "libg.so",
+      "needed": "liblog.so",
+      "source": "missing"
+    },
+    {
+      "from": "libg.so",
+      "needed": "libandroid.so",
+      "source": "missing"
+    },
+    {
+      "from": "libg.so",
+      "needed": "libEGL.so",
+      "source": "missing"
+    },
+    {
+      "from": "libg.so",
+      "needed": "libfmod.so",
+      "source": "package",
+      "to": "libfmod.so"
+    },
+    {
+      "from": "libg.so",
+      "needed": "libfmodstudio.so",
+      "source": "package",
+      "to": "libfmodstudio.so"
+    },
+    {
+      "from": "libg.so",
+      "needed": "libdl.so",
+      "source": "missing"
+    },
+    {
+      "from": "libg.so",
+      "needed": "libsentry-android.so",
+      "source": "package",
+      "to": "libsentry-android.so"
+    },
+    {
+      "from": "libsentry-android.so",
+      "needed": "libsentry.so",
+      "source": "package",
+      "to": "libsentry.so"
+    },
+    {
+      "from": "libsentry.so",
+      "needed": "libdl.so",
+      "source": "missing"
+    },
+    {
+      "from": "libsentry.so",
+      "needed": "liblog.so",
+      "source": "missing"
+    },
+    {
+      "from": "libsentry.so",
+      "needed": "libm.so",
+      "source": "missing"
+    },
+    {
+      "from": "libsentry.so",
+      "needed": "libc.so",
+      "source": "missing"
+    },
+    {
+      "from": "libsentry-android.so",
+      "needed": "libm.so",
+      "source": "missing"
+    },
+    {
+      "from": "libsentry-android.so",
+      "needed": "libdl.so",
+      "source": "missing"
+    },
+    {
+      "from": "libsentry-android.so",
+      "needed": "libc.so",
+      "source": "missing"
+    },
+    {
+      "from": "libg.so",
+      "needed": "libsentry.so",
+      "source": "package",
+      "to": "libsentry.so"
+    },
+    {
+      "from": "libg.so",
+      "needed": "libm.so",
+      "source": "missing"
+    },
+    {
+      "from": "libg.so",
+      "needed": "libc++_shared.so",
+      "source": "package",
+      "to": "libc++_shared.so"
+    },
+    {
+      "from": "libg.so",
+      "needed": "libc.so",
+      "source": "missing"
+    },
+    {
+      "from": "libimage_processing_util_jni.so",
+      "needed": "liblog.so",
+      "source": "missing"
+    },
+    {
+      "from": "libimage_processing_util_jni.so",
+      "needed": "libandroid.so",
+      "source": "missing"
+    },
+    {
+      "from": "libimage_processing_util_jni.so",
+      "needed": "libjnigraphics.so",
+      "source": "missing"
+    },
+    {
+      "from": "libimage_processing_util_jni.so",
+      "needed": "libm.so",
+      "source": "missing"
+    },
+    {
+      "from": "libimage_processing_util_jni.so",
+      "needed": "libdl.so",
+      "source": "missing"
+    },
+    {
+      "from": "libimage_processing_util_jni.so",
+      "needed": "libc.so",
+      "source": "missing"
+    },
+    {
+      "from": "libQuagoTool.so",
+      "needed": "libandroid.so",
+      "source": "missing"
+    },
+    {
+      "from": "libQuagoTool.so",
+      "needed": "liblog.so",
+      "source": "missing"
+    },
+    {
+      "from": "libQuagoTool.so",
+      "needed": "libm.so",
+      "source": "missing"
+    },
+    {
+      "from": "libQuagoTool.so",
+      "needed": "libdl.so",
+      "source": "missing"
+    },
+    {
+      "from": "libQuagoTool.so",
+      "needed": "libc.so",
+      "source": "missing"
+    },
+    {
+      "from": "libsupercell_clashroyale.so",
+      "needed": "liblog.so",
+      "source": "missing"
+    },
+    {
+      "from": "libsupercell_clashroyale.so",
+      "needed": "libz.so",
+      "source": "missing"
+    },
+    {
+      "from": "libsupercell_clashroyale.so",
+      "needed": "libm.so",
+      "source": "missing"
+    },
+    {
+      "from": "libsupercell_clashroyale.so",
+      "needed": "libdl.so",
+      "source": "missing"
+    },
+    {
+      "from": "libsupercell_clashroyale.so",
+      "needed": "libc.so",
+      "source": "missing"
+    }
+  ],
+  "entries": [
+    {
+      "entry": "libandroidx.graphics.path.so",
+      "path": "libandroidx.graphics.path.so",
+      "resolved": true
+    },
+    {
+      "entry": "libapp.so",
+      "path": "libapp.so",
+      "resolved": true
+    },
+    {
+      "entry": "libc++_shared.so",
+      "path": "libc++_shared.so",
+      "resolved": true
+    },
+    {
+      "entry": "libdatastore_shared_counter.so",
+      "path": "libdatastore_shared_counter.so",
+      "resolved": true
+    },
+    {
+      "entry": "libflutter.so",
+      "path": "libflutter.so",
+      "resolved": true
+    },
+    {
+      "entry": "libfmod.so",
+      "path": "libfmod.so",
+      "resolved": true
+    },
+    {
+      "entry": "libfmodstudio.so",
+      "path": "libfmodstudio.so",
+      "resolved": true
+    },
+    {
+      "entry": "libg.so",
+      "path": "libg.so",
+      "resolved": true
+    },
+    {
+      "entry": "libimage_processing_util_jni.so",
+      "path": "libimage_processing_util_jni.so",
+      "resolved": true
+    },
+    {
+      "entry": "libQuagoTool.so",
+      "path": "libQuagoTool.so",
+      "resolved": true
+    },
+    {
+      "entry": "libscid_sdk.so",
+      "path": "libscid_sdk.so",
+      "resolved": true
+    },
+    {
+      "entry": "libsentry-android.so",
+      "path": "libsentry-android.so",
+      "resolved": true
+    },
+    {
+      "entry": "libsentry.so",
+      "path": "libsentry.so",
+      "resolved": true
+    },
+    {
+      "entry": "libsupercell_clashroyale.so",
+      "path": "libsupercell_clashroyale.so",
+      "resolved": true
+    }
+  ],
+  "load_order": [],
+  "missing_dependencies": [
+    {
+      "from": "libandroidx.graphics.path.so",
+      "needed": "libm.so",
+      "source": "missing"
+    },
+    {
+      "from": "libandroidx.graphics.path.so",
+      "needed": "libdl.so",
+      "source": "missing"
+    },
+    {
+      "from": "libandroidx.graphics.path.so",
+      "needed": "libc.so",
+      "source": "missing"
+    },
+    {
+      "from": "libc++_shared.so",
+      "needed": "libc.so",
+      "source": "missing"
+    },
+    {
+      "from": "libc++_shared.so",
+      "needed": "libm.so",
+      "source": "missing"
+    },
+    {
+      "from": "libc++_shared.so",
+      "needed": "libdl.so",
+      "source": "missing"
+    },
+    {
+      "from": "libdatastore_shared_counter.so",
+      "needed": "libm.so",
+      "source": "missing"
+    },
+    {
+      "from": "libdatastore_shared_counter.so",
+      "needed": "libdl.so",
+      "source": "missing"
+    },
+    {
+      "from": "libdatastore_shared_counter.so",
+      "needed": "libc.so",
+      "source": "missing"
+    },
+    {
+      "from": "libflutter.so",
+      "needed": "libc.so",
+      "source": "missing"
+    },
+    {
+      "from": "libflutter.so",
+      "needed": "libdl.so",
+      "source": "missing"
+    },
+    {
+      "from": "libflutter.so",
+      "needed": "libm.so",
+      "source": "missing"
+    },
+    {
+      "from": "libflutter.so",
+      "needed": "libandroid.so",
+      "source": "missing"
+    },
+    {
+      "from": "libflutter.so",
+      "needed": "libEGL.so",
+      "source": "missing"
+    },
+    {
+      "from": "libflutter.so",
+      "needed": "libGLESv2.so",
+      "source": "missing"
+    },
+    {
+      "from": "libflutter.so",
+      "needed": "liblog.so",
+      "source": "missing"
+    },
+    {
+      "from": "libflutter.so",
+      "needed": "libjnigraphics.so",
+      "source": "missing"
+    },
+    {
+      "from": "libfmod.so",
+      "needed": "liblog.so",
+      "source": "missing"
+    },
+    {
+      "from": "libfmod.so",
+      "needed": "libstdc++.so",
+      "source": "missing"
+    },
+    {
+      "from": "libfmod.so",
+      "needed": "libm.so",
+      "source": "missing"
+    },
+    {
+      "from": "libfmod.so",
+      "needed": "libdl.so",
+      "source": "missing"
+    },
+    {
+      "from": "libfmod.so",
+      "needed": "libc.so",
+      "source": "missing"
+    },
+    {
+      "from": "libfmodstudio.so",
+      "needed": "liblog.so",
+      "source": "missing"
+    },
+    {
+      "from": "libfmodstudio.so",
+      "needed": "libstdc++.so",
+      "source": "missing"
+    },
+    {
+      "from": "libfmodstudio.so",
+      "needed": "libm.so",
+      "source": "missing"
+    },
+    {
+      "from": "libfmodstudio.so",
+      "needed": "libdl.so",
+      "source": "missing"
+    },
+    {
+      "from": "libfmodstudio.so",
+      "needed": "libc.so",
+      "source": "missing"
+    },
+    {
+      "from": "libscid_sdk.so",
+      "needed": "libandroid.so",
+      "source": "missing"
+    },
+    {
+      "from": "libscid_sdk.so",
+      "needed": "liblog.so",
+      "source": "missing"
+    },
+    {
+      "from": "libscid_sdk.so",
+      "needed": "libm.so",
+      "source": "missing"
+    },
+    {
+      "from": "libscid_sdk.so",
+      "needed": "libdl.so",
+      "source": "missing"
+    },
+    {
+      "from": "libscid_sdk.so",
+      "needed": "libc.so",
+      "source": "missing"
+    },
+    {
+      "from": "libg.so",
+      "needed": "liblog.so",
+      "source": "missing"
+    },
+    {
+      "from": "libg.so",
+      "needed": "libandroid.so",
+      "source": "missing"
+    },
+    {
+      "from": "libg.so",
+      "needed": "libEGL.so",
+      "source": "missing"
+    },
+    {
+      "from": "libg.so",
+      "needed": "libdl.so",
+      "source": "missing"
+    },
+    {
+      "from": "libsentry.so",
+      "needed": "libdl.so",
+      "source": "missing"
+    },
+    {
+      "from": "libsentry.so",
+      "needed": "liblog.so",
+      "source": "missing"
+    },
+    {
+      "from": "libsentry.so",
+      "needed": "libm.so",
+      "source": "missing"
+    },
+    {
+      "from": "libsentry.so",
+      "needed": "libc.so",
+      "source": "missing"
+    },
+    {
+      "from": "libsentry-android.so",
+      "needed": "libm.so",
+      "source": "missing"
+    },
+    {
+      "from": "libsentry-android.so",
+      "needed": "libdl.so",
+      "source": "missing"
+    },
+    {
+      "from": "libsentry-android.so",
+      "needed": "libc.so",
+      "source": "missing"
+    },
+    {
+      "from": "libg.so",
+      "needed": "libm.so",
+      "source": "missing"
+    },
+    {
+      "from": "libg.so",
+      "needed": "libc.so",
+      "source": "missing"
+    },
+    {
+      "from": "libimage_processing_util_jni.so",
+      "needed": "liblog.so",
+      "source": "missing"
+    },
+    {
+      "from": "libimage_processing_util_jni.so",
+      "needed": "libandroid.so",
+      "source": "missing"
+    },
+    {
+      "from": "libimage_processing_util_jni.so",
+      "needed": "libjnigraphics.so",
+      "source": "missing"
+    },
+    {
+      "from": "libimage_processing_util_jni.so",
+      "needed": "libm.so",
+      "source": "missing"
+    },
+    {
+      "from": "libimage_processing_util_jni.so",
+      "needed": "libdl.so",
+      "source": "missing"
+    },
+    {
+      "from": "libimage_processing_util_jni.so",
+      "needed": "libc.so",
+      "source": "missing"
+    },
+    {
+      "from": "libQuagoTool.so",
+      "needed": "libandroid.so",
+      "source": "missing"
+    },
+    {
+      "from": "libQuagoTool.so",
+      "needed": "liblog.so",
+      "source": "missing"
+    },
+    {
+      "from": "libQuagoTool.so",
+      "needed": "libm.so",
+      "source": "missing"
+    },
+    {
+      "from": "libQuagoTool.so",
+      "needed": "libdl.so",
+      "source": "missing"
+    },
+    {
+      "from": "libQuagoTool.so",
+      "needed": "libc.so",
+      "source": "missing"
+    },
+    {
+      "from": "libsupercell_clashroyale.so",
+      "needed": "liblog.so",
+      "source": "missing"
+    },
+    {
+      "from": "libsupercell_clashroyale.so",
+      "needed": "libz.so",
+      "source": "missing"
+    },
+    {
+      "from": "libsupercell_clashroyale.so",
+      "needed": "libm.so",
+      "source": "missing"
+    },
+    {
+      "from": "libsupercell_clashroyale.so",
+      "needed": "libdl.so",
+      "source": "missing"
+    },
+    {
+      "from": "libsupercell_clashroyale.so",
+      "needed": "libc.so",
+      "source": "missing"
+    }
+  ],
+  "nodes": [
+    {
+      "elf_class": 32,
+      "endian": "little",
+      "machine": 40,
+      "machine_name": "ARM",
+      "needed": [
+        "libm.so",
+        "libdl.so",
+        "libc.so"
+      ],
+      "path": "libandroidx.graphics.path.so",
+      "rpath": [],
+      "runpath": [],
+      "soname": "libandroidx.graphics.path.so"
+    },
+    {
+      "elf_class": 32,
+      "endian": "little",
+      "machine": 40,
+      "machine_name": "ARM",
+      "needed": [],
+      "path": "libapp.so",
+      "rpath": [],
+      "runpath": [],
+      "soname": null
+    },
+    {
+      "elf_class": 32,
+      "endian": "little",
+      "machine": 40,
+      "machine_name": "ARM",
+      "needed": [
+        "libc.so",
+        "libm.so",
+        "libdl.so"
+      ],
+      "path": "libc++_shared.so",
+      "rpath": [],
+      "runpath": [],
+      "soname": "libc++_shared.so"
+    },
+    {
+      "elf_class": 32,
+      "endian": "little",
+      "machine": 40,
+      "machine_name": "ARM",
+      "needed": [
+        "libm.so",
+        "libdl.so",
+        "libc.so"
+      ],
+      "path": "libdatastore_shared_counter.so",
+      "rpath": [],
+      "runpath": [],
+      "soname": "libdatastore_shared_counter.so"
+    },
+    {
+      "elf_class": 32,
+      "endian": "little",
+      "machine": 40,
+      "machine_name": "ARM",
+      "needed": [
+        "libc.so",
+        "libdl.so",
+        "libm.so",
+        "libandroid.so",
+        "libEGL.so",
+        "libGLESv2.so",
+        "liblog.so",
+        "libjnigraphics.so"
+      ],
+      "path": "libflutter.so",
+      "rpath": [],
+      "runpath": [],
+      "soname": "libflutter.so"
+    },
+    {
+      "elf_class": 32,
+      "endian": "little",
+      "machine": 40,
+      "machine_name": "ARM",
+      "needed": [
+        "liblog.so",
+        "libstdc++.so",
+        "libm.so",
+        "libdl.so",
+        "libc.so"
+      ],
+      "path": "libfmod.so",
+      "rpath": [],
+      "runpath": [],
+      "soname": "libfmod.so"
+    },
+    {
+      "elf_class": 32,
+      "endian": "little",
+      "machine": 40,
+      "machine_name": "ARM",
+      "needed": [
+        "liblog.so",
+        "libfmod.so",
+        "libstdc++.so",
+        "libm.so",
+        "libdl.so",
+        "libc.so"
+      ],
+      "path": "libfmodstudio.so",
+      "rpath": [],
+      "runpath": [],
+      "soname": "libfmodstudio.so"
+    },
+    {
+      "elf_class": 32,
+      "endian": "little",
+      "machine": 40,
+      "machine_name": "ARM",
+      "needed": [
+        "libscid_sdk.so",
+        "liblog.so",
+        "libandroid.so",
+        "libEGL.so",
+        "libfmod.so",
+        "libfmodstudio.so",
+        "libdl.so",
+        "libsentry-android.so",
+        "libsentry.so",
+        "libm.so",
+        "libc++_shared.so",
+        "libc.so"
+      ],
+      "path": "libg.so",
+      "rpath": [],
+      "runpath": [],
+      "soname": "libg.so"
+    },
+    {
+      "elf_class": 32,
+      "endian": "little",
+      "machine": 40,
+      "machine_name": "ARM",
+      "needed": [
+        "libandroid.so",
+        "liblog.so",
+        "libm.so",
+        "libc++_shared.so",
+        "libdl.so",
+        "libc.so"
+      ],
+      "path": "libscid_sdk.so",
+      "rpath": [],
+      "runpath": [],
+      "soname": "libscid_sdk.so"
+    },
+    {
+      "elf_class": 32,
+      "endian": "little",
+      "machine": 40,
+      "machine_name": "ARM",
+      "needed": [
+        "libsentry.so",
+        "libm.so",
+        "libdl.so",
+        "libc.so"
+      ],
+      "path": "libsentry-android.so",
+      "rpath": [],
+      "runpath": [],
+      "soname": "libsentry-android.so"
+    },
+    {
+      "elf_class": 32,
+      "endian": "little",
+      "machine": 40,
+      "machine_name": "ARM",
+      "needed": [
+        "libdl.so",
+        "liblog.so",
+        "libm.so",
+        "libc.so"
+      ],
+      "path": "libsentry.so",
+      "rpath": [],
+      "runpath": [],
+      "soname": "libsentry.so"
+    },
+    {
+      "elf_class": 32,
+      "endian": "little",
+      "machine": 40,
+      "machine_name": "ARM",
+      "needed": [
+        "liblog.so",
+        "libandroid.so",
+        "libjnigraphics.so",
+        "libm.so",
+        "libdl.so",
+        "libc.so"
+      ],
+      "path": "libimage_processing_util_jni.so",
+      "rpath": [],
+      "runpath": [],
+      "soname": "libimage_processing_util_jni.so"
+    },
+    {
+      "elf_class": 32,
+      "endian": "little",
+      "machine": 40,
+      "machine_name": "ARM",
+      "needed": [
+        "libandroid.so",
+        "liblog.so",
+        "libm.so",
+        "libdl.so",
+        "libc.so"
+      ],
+      "path": "libQuagoTool.so",
+      "rpath": [],
+      "runpath": [],
+      "soname": "libQuagoTool.so"
+    },
+    {
+      "elf_class": 32,
+      "endian": "little",
+      "machine": 40,
+      "machine_name": "ARM",
+      "needed": [
+        "liblog.so",
+        "libz.so",
+        "libm.so",
+        "libdl.so",
+        "libc.so"
+      ],
+      "path": "libsupercell_clashroyale.so",
+      "rpath": [],
+      "runpath": [],
+      "soname": "libsupercell_clashroyale.so"
+    }
+  ],
+  "notes": [
+    "Metadata inspection only: no shared object was loaded, relocated, or executed.",
+    "Platform libraries are accepted only when found in --platform-dir or explicitly declared with --platform-lib.",
+    "Names passed with --platform-lib are assumptions about the target image, not proof that the libraries or their required exports exist.",
+    "package_order is informational; load_order remains empty while any dependency is missing, ambiguous, cyclic, or failed to scan."
+  ],
+  "package_order": [
+    "C:\\Users\\User\\Downloads\\clash-royale-audit\\armeabi-v7a\\libandroidx.graphics.path.so",
+    "C:\\Users\\User\\Downloads\\clash-royale-audit\\armeabi-v7a\\libapp.so",
+    "C:\\Users\\User\\Downloads\\clash-royale-audit\\armeabi-v7a\\libc++_shared.so",
+    "C:\\Users\\User\\Downloads\\clash-royale-audit\\armeabi-v7a\\libdatastore_shared_counter.so",
+    "C:\\Users\\User\\Downloads\\clash-royale-audit\\armeabi-v7a\\libflutter.so",
+    "C:\\Users\\User\\Downloads\\clash-royale-audit\\armeabi-v7a\\libfmod.so",
+    "C:\\Users\\User\\Downloads\\clash-royale-audit\\armeabi-v7a\\libfmodstudio.so",
+    "C:\\Users\\User\\Downloads\\clash-royale-audit\\armeabi-v7a\\libscid_sdk.so",
+    "C:\\Users\\User\\Downloads\\clash-royale-audit\\armeabi-v7a\\libsentry.so",
+    "C:\\Users\\User\\Downloads\\clash-royale-audit\\armeabi-v7a\\libsentry-android.so",
+    "C:\\Users\\User\\Downloads\\clash-royale-audit\\armeabi-v7a\\libg.so",
+    "C:\\Users\\User\\Downloads\\clash-royale-audit\\armeabi-v7a\\libimage_processing_util_jni.so",
+    "C:\\Users\\User\\Downloads\\clash-royale-audit\\armeabi-v7a\\libQuagoTool.so",
+    "C:\\Users\\User\\Downloads\\clash-royale-audit\\armeabi-v7a\\libsupercell_clashroyale.so"
+  ],
+  "platform_assumptions": [],
+  "platform_dependencies": [],
+  "platform_roots": [],
+  "roots": [
+    "armeabi-v7a"
+  ],
+  "scan_errors": [],
+  "schema_version": 1,
+  "source_artifact": {
+    "native_libraries_compared": 14,
+    "native_libraries_sha256_matched": 14,
+    "native_split": "config.armeabi_v7a.apk",
+    "native_split_sha256": "96759c00c5ec4818afcd70da28bc183f6a945f80ac2aa150877fc7f3874d11fd",
+    "split_entry_matches_extracted_copy": true,
+    "xapk": "clash-royale-160402017.xapk",
+    "xapk_sha256": "70db418561456645851825db676153f71e4de417ab3cff5c99cd6cc96d2d3d35"
+  },
+  "status": "blocked",
+  "summary": {
+    "ambiguous_dependencies": 0,
+    "analyzer_self_test": "PASS",
+    "dependency_cycles": 0,
+    "dt_needed_edges": 70,
+    "missing_dependency_occurrences": 61,
+    "missing_soname_occurrences": {
+      "libEGL.so": 2,
+      "libGLESv2.so": 1,
+      "libandroid.so": 5,
+      "libc.so": 13,
+      "libdl.so": 13,
+      "libjnigraphics.so": 2,
+      "liblog.so": 9,
+      "libm.so": 13,
+      "libstdc++.so": 2,
+      "libz.so": 1
+    },
+    "native_modules": 14,
+    "package_dependency_order_entries": 14,
+    "parse_scan_errors": 0,
+    "result": "BLOCKED: Android platform libraries not supplied for verification",
+    "safe_load_order_entries": 0
+  }
+}
