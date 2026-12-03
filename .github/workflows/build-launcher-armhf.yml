@@ -108,6 +108,8 @@ jobs:
           /tmp/titan-guest-fs-test
           cc -std=c11 -Wall -Wextra -Werror -O2 -pthread -Isource/TitanRuntime/include source/TitanRuntime/src/titan_platform_imports.c source/TitanRuntime/src/titan_guest_properties.c source/TitanRuntime/src/titan_guest_assets.c source/TitanRuntime/src/titan_guest_looper.c source/TitanRuntime/src/titan_guest_fortify.c source/TitanRuntime/src/titan_guest_stdio.c source/TitanRuntime/src/titan_guest_locale.c source/TitanRuntime/src/titan_guest_fs.c source/TitanRuntime/src/titan_guest_pthread.c source/TitanRuntime/src/titan_guest_zlib.c source/TitanRuntime/src/titan_guest_process.c source/TitanRuntime/src/titan_guest_environment.c source/TitanRuntime/src/titan_guest_signals.c source/TitanRuntime/src/titan_guest_pthread_test.c -lm -lz -o /tmp/titan-guest-pthread-test
           /tmp/titan-guest-pthread-test
+          cc -std=c11 -Wall -Wextra -Werror -O2 -fno-stack-protector -pthread -Isource/TitanRuntime/include source/TitanRuntime/src/titan_guest_tp_gate.c source/TitanRuntime/src/titan_guest_tp_gate_test.c -o /tmp/titan-guest-tp-gate-host-test
+          /tmp/titan-guest-tp-gate-host-test
       - name: Cross-compile launcher and legacy Titan objects for ARMHF
         shell: bash
         run: |
@@ -121,6 +123,8 @@ jobs:
             export PKG_CONFIG_LIBDIR=/usr/lib/arm-linux-gnueabihf/pkgconfig:/usr/share/pkgconfig
             export PKG_CONFIG_SYSROOT_DIR=/
             CFLAGS="-std=c11 -O2 -Wall -Wextra -Werror -march=armv7-a -mfpu=vfpv3-d16 -mfloat-abi=hard -fPIC"
+            arm-linux-gnueabihf-gcc $CFLAGS -fno-stack-protector -pthread -Isource/TitanRuntime/include source/TitanRuntime/src/titan_guest_tp_gate.c source/TitanRuntime/src/titan_guest_tp_gate_arm.S source/TitanRuntime/src/titan_guest_tp_gate_test.c -o /tmp/titan-guest-tp-gate-armhf-test
+            qemu-arm -L /usr/arm-linux-gnueabihf /tmp/titan-guest-tp-gate-armhf-test
             arm-linux-gnueabihf-gcc $CFLAGS $(pkg-config --cflags sdl2) launcher/main.c launcher/runtime_adapter.c -o builds/nextos-titan-loader $(pkg-config --libs sdl2)
             arm-linux-gnueabihf-gcc $CFLAGS -Isource/AndroidHost source/AndroidHost/titan_android_host_probe.c source/AndroidHost/titan_android_host_probe_main.c -o builds/titan-android-host-probe
             arm-linux-gnueabihf-gcc $CFLAGS -Isource/AndroidHost source/AndroidHost/titan_android_host_probe.c source/AndroidHost/titan_android_host_probe_test.c -o /tmp/titan-android-host-probe-armhf-test
