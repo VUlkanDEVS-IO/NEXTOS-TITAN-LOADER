@@ -1,6 +1,19 @@
 # Estado do projeto
 
-Atualizado em 2026-12-02. Build 707 (CI #895) passou em host e ARMHF/QEMU, incluindo cross-compile e validação do pacote SD; adiciona `openat`/`openat64` ao filesystem guest e integra o adaptador JASH. Build 708 adiciona (em validação CI) sondas Binder UAPI com `BINDER_VERSION`, `BINDER_SET_MAX_THREADS` e mmap de buffer, render real EGL/GLES2 em pbuffer com verificação `glReadPixels`, e preflight estrutural mais rigoroso de imagem Android 10 ARM32. **Nenhuma dessas sondas executa ART, Zygote, system_server ou Clash Royale.** Ainda dependemos de diagnóstico físico do R36S e de uma imagem Android compatível; Launch continua bloqueado.
+Atualizado em 2026-12-03. Build 707/708 segue validada pela CI mais recente (#913): compilação ARMHF, testes host + ARMHF/QEMU, probes, screenshots e montagem/validação do ZIP. Build 709 acrescenta auditoria recursiva `DT_NEEDED` das 14 bibliotecas do XAPK oficial Clash Royale 160402017. **Nenhuma dessas etapas executa ART, Zygote, system_server ou Clash Royale.** O launcher mantém Launch bloqueado.
+
+## Build 709 — auditoria recursiva de dependências ELF (teste local aprovado; CI nesta revisão)
+
+- Adicionado `scripts/resolve-elf-dependencies.py`: parser read-only de ELF32/ELF64 `ET_DYN`, valida cabeçalhos/program headers e lê `DT_NEEDED`, `DT_SONAME`, `DT_RPATH` e `DT_RUNPATH`.
+- O DFS percorre dependências do pacote, detecta dependências ausentes, SONAMEs ambíguos e ciclos. A ordem `package_order` é apenas informativa; `load_order` fica vazio se qualquer dependência estiver sem resolução.
+- O teste de sintaxe e o self-test passaram no PC Windows conectado. O self-test cobre ELF32 ARM, ordem dependência-primeiro, SONAMEs externos declarados, dependência ausente e ciclo.
+- Entrada real verificada: `clash-royale-160402017.xapk`, SHA-256 `70db418561456645851825db676153f71e4de417ab3cff5c99cd6cc96d2d3d35`. O split interno `config.armeabi_v7a.apk` corresponde byte a byte ao split extraído (SHA-256 `96759c00c5ec4818afcd70da28bc183f6a945f80ac2aa150877fc7f3874d11fd)); os 14 arquivos `.so` extraídos também tiveram hashes correspondentes.
+- Resultado: 14/14 ELF analisados; 70 arestas `DT_NEEDED`; 9 dependências internas resolvidas; 61 ocorrências externas pendentes em 10 SONAMEs; zero ciclos, zero ambiguidades e zero erros de parsing.
+- Dependências externas pendentes: `libc.so` (13), `libdl.so` (13), `libm.so` (13), `liblog.so` (9), `libandroid.so` (5), `libEGL.so` (2), `libjnigraphics.so` (2), `libstdc++.so` (2), `libGLESv2.so` (1) e `libz.so` (1).
+- Resultado de carregamento: `package_order` contém 14 entradas, mas `load_order` contém 0. Não foi fornecido um sysroot/imagem Android ARM32 correspondente para comprovar a presença e os exports dessas bibliotecas; o resultado permanece **BLOCKED**.
+- Relatório: [Build 709 — método e limites](BUILD-709-RECURSIVE-ELF-DEPENDENCIES.md) e [grafo JSON](audits/build709-clash-royale-160402017-dependencies.json).
+- Limite: a ferramenta audita metadados e não resolve símbolos importados, não aplica relocations e não executa módulos. A rota C opt-in `titan_native_loader_init_clash_royale_elf32()` usa o grafo C antes de mapear objetos, mas ainda depende de providers Android reais e do runtime completo.
+
 
 ## Build 705 — Bionic process/time (CI aprovado)
 
