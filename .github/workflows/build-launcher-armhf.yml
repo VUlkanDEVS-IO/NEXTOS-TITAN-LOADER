@@ -1,5 +1,5 @@
 name: Build NEXTOS Titan Loader (R36S ARMHF)
-# Build 715 EHABI unwinder validation
+# Build 715 EHABI unwinder validation — host and ARM32 pointer-width regression
 concurrency:
   group: nextos-titan-loader-${{ github.ref }}
   cancel-in-progress: true
