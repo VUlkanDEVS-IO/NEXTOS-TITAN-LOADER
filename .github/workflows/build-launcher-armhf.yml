@@ -112,6 +112,8 @@ jobs:
           /tmp/titan-guest-tp-gate-host-test
           cc -std=c11 -Wall -Wextra -Werror -O2 -Isource/TitanRuntime/include source/TitanRuntime/src/titan_ehabi.c source/TitanRuntime/src/titan_ehabi_test.c -o /tmp/titan-ehabi-test
           /tmp/titan-ehabi-test
+          cc -std=c11 -Wall -Wextra -Werror -O2 -Isource/TitanRuntime/include source/TitanRuntime/src/titan_ehabi_unwinder.c source/TitanRuntime/src/titan_ehabi_unwind_test.c -o /tmp/titan-ehabi-unwind-test
+          /tmp/titan-ehabi-unwind-test
       - name: Cross-compile launcher and legacy Titan objects for ARMHF
         shell: bash
         run: |
@@ -129,6 +131,8 @@ jobs:
             qemu-arm -L /usr/arm-linux-gnueabihf /tmp/titan-guest-tp-gate-armhf-test
             arm-linux-gnueabihf-gcc $CFLAGS -Isource/TitanRuntime/include source/TitanRuntime/src/titan_ehabi.c source/TitanRuntime/src/titan_ehabi_test.c -o /tmp/titan-ehabi-armhf-test
             qemu-arm -L /usr/arm-linux-gnueabihf /tmp/titan-ehabi-armhf-test
+            arm-linux-gnueabihf-gcc $CFLAGS -Isource/TitanRuntime/include source/TitanRuntime/src/titan_ehabi_unwinder.c source/TitanRuntime/src/titan_ehabi_unwind_test.c -o /tmp/titan-ehabi-unwind-armhf-test
+            qemu-arm -L /usr/arm-linux-gnueabihf /tmp/titan-ehabi-unwind-armhf-test
             arm-linux-gnueabihf-gcc $CFLAGS $(pkg-config --cflags sdl2) launcher/main.c launcher/runtime_adapter.c -o builds/nextos-titan-loader $(pkg-config --libs sdl2)
             arm-linux-gnueabihf-gcc $CFLAGS -Isource/AndroidHost source/AndroidHost/titan_android_host_probe.c source/AndroidHost/titan_android_host_probe_main.c -o builds/titan-android-host-probe
             arm-linux-gnueabihf-gcc $CFLAGS -Isource/AndroidHost source/AndroidHost/titan_android_host_probe.c source/AndroidHost/titan_android_host_probe_test.c -o /tmp/titan-android-host-probe-armhf-test
