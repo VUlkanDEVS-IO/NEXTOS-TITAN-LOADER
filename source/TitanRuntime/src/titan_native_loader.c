@@ -392,7 +392,7 @@ int titan_native_loader_init_elf32(TitanNativeLoader *loader,
     }
     loader->elf32_namespace = ns;
     loader->initialized = 1;
-    if (!titan_guest_tls_configure_elf_tls ||
+    if (titan_guest_tls_configure_elf_tls &&
         titan_guest_tls_configure_elf_tls(ns, native_tls_context_create,
             native_tls_context_destroy, native_tls_address, native_tls_dtv) != 0) {
         if (titan_guest_tls_unconfigure_elf_tls)
