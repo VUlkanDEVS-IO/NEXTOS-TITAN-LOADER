@@ -5,6 +5,15 @@
 #include "titan_elf_dependency_graph.h"
 #include "titan_elf_relocations.h"
 #include "titan_guest_tls.h"
+
+/* The standalone ELF-linker unit test intentionally omits the pthread layer.
+ * In the full runtime these weak imports resolve to Titan guest TLS providers. */
+#if defined(__GNUC__)
+extern int titan_guest_tls_configure_elf_tls(void *, TitanGuestTlsContextCreate,
+        TitanGuestTlsContextDestroy, TitanGuestTlsAddressResolver,
+        TitanGuestTlsDtvResolver) __attribute__((weak));
+extern void titan_guest_tls_unconfigure_elf_tls(void) __attribute__((weak));
+#endif
 #include <elf.h>
 #include <dlfcn.h>
 #include <errno.h>
@@ -383,9 +392,11 @@ int titan_native_loader_init_elf32(TitanNativeLoader *loader,
     }
     loader->elf32_namespace = ns;
     loader->initialized = 1;
-    if (titan_guest_tls_configure_elf_tls(ns, native_tls_context_create,
+    if (!titan_guest_tls_configure_elf_tls ||
+        titan_guest_tls_configure_elf_tls(ns, native_tls_context_create,
             native_tls_context_destroy, native_tls_address, native_tls_dtv) != 0) {
-        titan_guest_tls_unconfigure_elf_tls();
+        if (titan_guest_tls_unconfigure_elf_tls)
+            titan_guest_tls_unconfigure_elf_tls();
         titan_elf32_namespace_unload(ns);
         free(ns);
         memset(loader, 0, sizeof(*loader));
@@ -560,7 +571,8 @@ void titan_native_loader_dispose(TitanNativeLoader *loader) {
     titan_platform_set_dl_backend(NULL, NULL, NULL, NULL);
     if (loader->elf32_namespace) {
         /* Caller must stop/join guest threads before disposing their DTVs. */
-        titan_guest_tls_unconfigure_elf_tls();
+        if (titan_guest_tls_unconfigure_elf_tls)
+            titan_guest_tls_unconfigure_elf_tls();
         titan_platform_set_dl_addr_backend(NULL, NULL);
         titan_elf32_namespace_unload(loader->elf32_namespace);
         free(loader->elf32_namespace);
