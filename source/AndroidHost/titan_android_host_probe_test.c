@@ -113,6 +113,8 @@ int main(void) {
             (TITAN_ANDROID_HWBINDER | TITAN_ANDROID_VNDBINDER)) == 0u);
     /* A character device still must answer the Binder UAPI handshake. */
     assert(report.binder_ioctl_devices == 0u);
+    assert(report.binder_set_threads_devices == 0u);
+    assert(report.binder_mmap_devices == 0u);
     assert(report.binder_protocol_version == -1);
     assert(report.kernel_host_candidate == 0);
     assert((report.memory_devices & TITAN_ANDROID_ASHMEM) != 0u);

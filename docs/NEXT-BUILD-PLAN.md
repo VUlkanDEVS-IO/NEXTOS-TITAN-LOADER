@@ -12,11 +12,19 @@
 
 Details: [Build 706 report](BUILD-706-SIGNAL-PROCESS.md) and [coverage JSON](audits/build706-provider-coverage.json).
 
-## Build 707 — extended sandbox filesystem
+## Build 707 — extended sandbox filesystem (openat checkpoint)
+
+The first Build 707 checkpoint exposes the existing sandbox-safe resolver as guest-PCS
+`openat` and `openat64`; it reuses the already-exported fortified `__openat_2` provider.
+Relative paths can use a virtual guest
+directory descriptor; absolute paths remain rooted at the guest filesystem root. The resolver
+rejects parent traversal and does not follow symlinks. Host and ARMHF/QEMU tests cover creation,
+readback, guest dirfds, absolute-path behavior, invalid dirfds, traversal and fortified flags.
+This does not complete the remaining filesystem API group.
 
 Prioritize the remaining imported filesystem APIs, based on the Build 706 audit:
 
-- `openat`, `chdir`, `getcwd`, `fdopendir`, `pathconf`, `realpath`, `remove`, `fchown`.
+- `chdir`, `getcwd`, `fdopendir`, `pathconf`, `realpath`, `remove`, `fchown` (`openat/openat64` added in Build 707; the existing `__openat_2` fortify export now reaches the same sandbox resolver).
 - `statvfs`, `utimensat`, `utimes`, `sendfile`/`sendfile64`, `close_range`.
 - Path helpers `basename` and `dirname`, plus `fscanf` only if its actual import ABI is confirmed.
 - Keep every path and descriptor beneath the Titan guest root. Preserve `O_NOFOLLOW`, virtual-FD ownership, symlink protections and correct errno behavior.
@@ -24,7 +32,15 @@ Prioritize the remaining imported filesystem APIs, based on the Build 706 audit:
 - Add traversal, symlink, invalid-FD, permissions, directory iteration and ARMHF/QEMU tests.
 - Re-audit all 14 libraries and retain strong/weak symbol distinctions.
 
-## Build 708 — ARM32 Bionic jump-buffer ABI
+## Build 708 — Android runtime host/graphics preflight
+
+- Fortalece a inspeção da imagem Android ARM32: ELF EABI5 com PT_LOAD/PT_DYNAMIC, arquivos JAR ZIP estruturais (EOCD + central/local headers), dex2oat, libs ART auxiliares e boot.art/oat/vdex.
+- A saída passa a chamar-se `image-complete`, não `READY_FOR_BOOTSTRAP`: significa apenas inventário estrutural completo, nunca execução de ART.
+- Binder: testa abertura O_RDWR, BINDER_VERSION, BINDER_SET_MAX_THREADS e mmap/unmap do transaction buffer em cada domínio. Não inicia context manager nem service manager.
+- Gráficos: carrega EGL/GLES2, cria display/config/pbuffer/contexto, executa glClear e valida pixel com glReadPixels. Renderer desconhecido fica como unclassified, nunca é presumido hardware.
+- Adiciona binários de diagnóstico ARMHF e testes de classificação/preflight; validação no R36S físico continua pendente.
+
+## Deferred Bionic ABI work — ARM32 jump-buffer ABI
 
 - Implement and verify the exact ARM32 Bionic `jmp_buf`/`sigjmp_buf` layout and assembly behavior.
 - Cover `setjmp`, `longjmp`, `sigsetjmp`, `siglongjmp`, signal-mask restoration and register preservation.

@@ -37,6 +37,9 @@ int main(int argc, char **argv) {
            (unsigned long long)r.swap_total_kib);
     printf("  \"binder_devices_mask\":%u,\n", r.binder_devices);
     printf("  \"binder_rw_devices_mask\":%u,\n", r.binder_rw_devices);
+    printf("  \"binder_ioctl_devices_mask\":%u,\n", r.binder_ioctl_devices);
+    printf("  \"binder_set_threads_devices_mask\":%u,\n", r.binder_set_threads_devices);
+    printf("  \"binder_mmap_devices_mask\":%u,\n", r.binder_mmap_devices);
     printf("  \"memory_devices_mask\":%u,\n", r.memory_devices);
     printf("  \"gpu_devices_mask\":%u,\n", r.gpu_devices);
     printf("  \"gpu_rw_devices_mask\":%u,\n", r.gpu_rw_devices);
