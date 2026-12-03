@@ -5,7 +5,9 @@
 #include "titan_guest_looper.h"
 #include "titan_guest_fortify.h"
 #include "titan_guest_stdio.h"
+#include "titan_guest_tls.h"
 #include <math.h>
+#include <errno.h>
 #include <stdio.h>
 #include <stdarg.h>
 #include <stdlib.h>
@@ -14,6 +16,7 @@
 #include <sys/types.h>
 #include <time.h>
 #include <sys/time.h>
+#include <pthread.h>
 
 typedef void *(TITAN_GUEST_ABI *GuestMemcpy)(void *, const void *, size_t);
 typedef size_t (TITAN_GUEST_ABI *GuestStrlen)(const char *);
@@ -34,6 +37,7 @@ typedef int (TITAN_GUEST_ABI *GuestClockGettime)(clockid_t, struct timespec *);
 typedef int (TITAN_GUEST_ABI *GuestGettimeofday)(struct timeval *, void *);
 typedef uid_t (TITAN_GUEST_ABI *GuestGetuid)(void);
 typedef int (TITAN_GUEST_ABI *GuestSchedYield)(void);
+typedef int *(TITAN_GUEST_ABI *GuestErrnoLocation)(void);
 static int TITAN_GUEST_ABI test_backend_symbol(int value) { return value + 7; }
 typedef int (TITAN_GUEST_ABI *GuestBackendFn)(int);
 static int destructor_sum;
@@ -46,6 +50,20 @@ static int invoke_guest_log_vprint(GuestLogVPrint fn, const char *tag, const cha
 }
 static void TITAN_GUEST_ABI test_destructor(void *value) {
     destructor_sum += (int)(intptr_t)value;
+}
+
+static void *guest_tls_thread_probe(void *opaque) {
+    uint32_t id = (uint32_t)(uintptr_t)opaque;
+    if (titan_guest_tls_attach(id, id + 0x100u) != 0) return (void *)1;
+    TitanGuestTlsState *state = titan_guest_tls_current();
+    int *guest_errno = titan_guest_tls_errno_location();
+    *guest_errno = (int)id;
+    int ok = state->guest_thread_id == id && state->stack_guard == id + 0x100u &&
+        *guest_errno == (int)id &&
+        titan_guest_tls_get_slot(TITAN_BIONIC_TLS_SLOT_THREAD_ID) == (uintptr_t)state &&
+        titan_guest_tls_get_slot(TITAN_BIONIC_TLS_SLOT_STACK_GUARD) == id + 0x100u;
+    titan_guest_tls_detach();
+    return ok ? NULL : (void *)1;
 }
 
 int main(void) {
@@ -66,6 +84,7 @@ int main(void) {
     GuestMemcpyChk mchk=NULL; GuestStrcpyChk cchk=NULL; GuestStrlenChk lchk=NULL;
     GuestClockGettime cgt=NULL; GuestGettimeofday gtv=NULL; GuestGetuid guid=NULL;
     GuestSchedYield sy=NULL;
+    GuestErrnoLocation guest_errno_location=NULL;
     uint32_t *stack_guard = NULL;
     unsigned has_strdup=0, has_qsort=0, has_bsearch=0, has_acosf=0, has_zlib=0;
     size_t asset_exports=0, looper_exports=0, fortify_exports=0, stdio_exports=0, locale_exports=0, process_exports=0, environment_exports=0, signals_exports=0;
@@ -248,6 +267,7 @@ int main(void) {
         if(!strcmp(t[i].symbol,"gettimeofday")) gtv=(GuestGettimeofday)t[i].func;
         if(!strcmp(t[i].symbol,"getuid")) guid=(GuestGetuid)t[i].func;
         if(!strcmp(t[i].symbol,"sched_yield")) sy=(GuestSchedYield)t[i].func;
+        if(!strcmp(t[i].symbol,"__errno")) guest_errno_location=(GuestErrnoLocation)t[i].func;
         if(!strcmp(t[i].symbol,"strdup")) has_strdup=1;
         if(!strcmp(t[i].symbol,"qsort")) has_qsort=1;
         if(!strcmp(t[i].symbol,"bsearch")) has_bsearch=1;
@@ -255,9 +275,28 @@ int main(void) {
         if(!strcmp(t[i].symbol,"deflateInit2_") || !strcmp(t[i].symbol,"crc32")) has_zlib++;
         if(!strcmp(t[i].symbol,"__stack_chk_guard")) stack_guard=(uint32_t *)t[i].func;
     }
-    if(!cp||!sl||!pw||!sf||!lw||!lv||!property_get||!property_find||!ams||!ca||!cf||!mchk||!cchk||!lchk||!cgt||!gtv||!guid||!sy||asset_exports!=11u||looper_exports!=8u||fortify_exports!=8u||stdio_exports!=41u||locale_exports!=44u||process_exports!=29u||environment_exports!=6u||signals_exports!=30u) return 1;
+    if(!cp||!sl||!pw||!sf||!lw||!lv||!property_get||!property_find||!ams||!ca||!cf||!mchk||!cchk||!lchk||!cgt||!gtv||!guid||!sy||!guest_errno_location||asset_exports!=11u||looper_exports!=8u||fortify_exports!=8u||stdio_exports!=41u||locale_exports!=44u||process_exports!=29u||environment_exports!=6u||signals_exports!=30u) return 1;
     if(!has_strdup||!has_qsort||!has_bsearch||!has_acosf||has_zlib!=2||!stack_guard||
        *stack_guard==0||(*stack_guard&0xffu)!=0) return 26;
+    {
+        int *guest_errno = guest_errno_location();
+        if (!guest_errno) return 31;
+        TitanGuestTlsState *tls = titan_guest_tls_current();
+        if (!tls->guest_thread_id || titan_guest_tls_get_slot(-1) != 0) return 33;
+        if (titan_guest_tls_get_slot(TITAN_BIONIC_TLS_SLOT_THREAD_ID) != (uintptr_t)tls) return 34;
+        if ((uintptr_t)titan_guest_tls_thread_pointer() != (uintptr_t)&tls->slots[1]) return 35;
+        if (titan_guest_tls_set_slot(3, 0x55u) != 0 || titan_guest_tls_get_slot(3) != 0x55u) return 36;
+        if (titan_guest_tls_set_slot(8, 1u) == 0) return 37;
+        guest_errno = guest_errno_location();
+        *guest_errno = EDOM;
+        if (*guest_errno != EDOM) return 32;
+        pthread_t tls_a, tls_b;
+        void *tls_ra = NULL, *tls_rb = NULL;
+        if (pthread_create(&tls_a, NULL, guest_tls_thread_probe, (void *)(uintptr_t)31u) != 0) return 38;
+        if (pthread_create(&tls_b, NULL, guest_tls_thread_probe, (void *)(uintptr_t)47u) != 0) return 39;
+        if (pthread_join(tls_a, &tls_ra) != 0 || pthread_join(tls_b, &tls_rb) != 0) return 40;
+        if (tls_ra || tls_rb || *guest_errno != EDOM) return 41;
+    }
     {
         struct timespec ts;
         struct timeval tv;
