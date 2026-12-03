@@ -6,8 +6,19 @@ static TitanEhabiUnwindResult pop(TitanEhabiContext*c,unsigned r,uintptr_t lo,ui
  uint32_t v;if((c->vsp&3u)||!inside(lo,hi,c->vsp,4))return TITAN_EHABI_UNWIND_STACK_BOUNDS;
  memcpy(&v,(const void*)c->vsp,4);c->r[r]=v;if(adjust(c,4,1))return TITAN_EHABI_UNWIND_MALFORMED;return TITAN_EHABI_UNWIND_OK;
 }
-static TitanEhabiUnwindResult maskpop(TitanEhabiContext*c,uint16_t m,unsigned first,unsigned n,uintptr_t lo,uintptr_t hi){
- for(unsigned b=0;b<n;b++)if(m&(1u<<b)){unsigned r=first+b;TitanEhabiUnwindResult x;if(r==13)return TITAN_EHABI_UNWIND_MALFORMED;x=pop(c,r,lo,hi);if(x)return x;}return TITAN_EHABI_UNWIND_OK;
+static TitanEhabiUnwindResult maskpop(TitanEhabiContext *c, uint16_t m,
+                                             unsigned first, unsigned n,
+                                             uintptr_t lo, uintptr_t hi) {
+    for (unsigned b = 0; b < n; ++b) {
+        if ((m & (uint16_t)(1u << b)) != 0u) {
+            unsigned r = first + b;
+            TitanEhabiUnwindResult result;
+            if (r == 13u) return TITAN_EHABI_UNWIND_MALFORMED;
+            result = pop(c, r, lo, hi);
+            if (result != TITAN_EHABI_UNWIND_OK) return result;
+        }
+    }
+    return TITAN_EHABI_UNWIND_OK;
 }
 TitanEhabiUnwindResult titan_ehabi_unwind_opcodes(const uint8_t*ops,size_t len,uintptr_t lo,uintptr_t hi,TitanEhabiContext*ctx){
  TitanEhabiContext t;size_t p=0;if(!ops||!ctx||!len||hi<=lo||(lo&3u)||(hi&3u))return TITAN_EHABI_UNWIND_BAD_ARGUMENT;
