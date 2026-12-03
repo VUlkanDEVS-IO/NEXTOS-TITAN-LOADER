@@ -30,6 +30,7 @@ Launcher nativo experimental para o R36S (RK3326), com perfis separados para os 
 - Build 709: analisador recursivo de `DT_NEEDED` validado contra as 14 bibliotecas do XAPK oficial 160402017; 61 ocorrências externas ainda pendentes.
 - Build 710: base software de slots TLS ARM32 e contexto por thread.
 - Build 711: DTV ARM32, alocação lazy de `PT_TLS`, refresh de geração e provider `__tls_get_addr`; 605 exports. O TLS estático e o TPIDR Bionic real continuam pendentes.
+- Build 712: layout inicial Variant-I de TLS estático e imagem software-only por thread; TCB privado, TPIDR guest e TLSDESC continuam pendentes.
 
 **Isso ainda não executa ART, Zygote, serviços Android ou Clash Royale.** A inspeção estrutural da imagem Android não equivale a iniciar o runtime; as sondas Binder/GLES também não implementam o framework Android nem a superfície do jogo. O botão Launch permanece bloqueado.
 
