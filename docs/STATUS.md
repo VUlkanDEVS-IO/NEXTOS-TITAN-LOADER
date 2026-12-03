@@ -1,15 +1,15 @@
 # Estado do projeto
 
-Atualizado em 2026-12-03. Build 709 auditou as dependências das 14 bibliotecas oficiais. Build 710 criou a base de slots TLS guest (CI host e ARMHF/QEMU aprovados na PR #5); Build 711 adiciona DTV ARM32, alocação lazy de PT_TLS por thread e provider `__tls_get_addr`. A CI da Build 711 ainda está pendente. **Ainda não existe TPIDR/TCB Bionic real, TLS estático completo, ART, Zygote, system_server ou execução do Clash Royale.** Launch permanece bloqueado.
+Atualizado em 2026-12-03. Build 709 auditou as dependências das 14 bibliotecas oficiais. Build 710 criou a base de slots TLS guest (CI host e ARMHF/QEMU aprovados na PR #5); Build 711 adiciona DTV ARM32, alocação lazy de PT_TLS por thread e provider `__tls_get_addr`. A CI host e ARMHF/QEMU da Build 711 passou na run 47014687746; o pacote DarkLauncher ARMHF foi montado como artifact. **Ainda não existe TPIDR/TCB Bionic real, TLS estático completo, ART, Zygote, system_server ou execução do Clash Royale.** Launch permanece bloqueado.
 
-## Build 711 — DTV e TLS dinâmico ELF ARM32 (CI pendente)
+## Build 711 — DTV e TLS dinâmico ELF ARM32 (CI aprovada)
 
 - DTV por thread com geração e vetor de módulos no layout API-29 ARM32; slot DTV aponta para o campo `generation`.
 - Alocação lazy de blocos `PT_TLS`, cópia de `p_filesz`, zero-fill até `p_memsz` e alinhamento de cada módulo.
 - Refresh de geração preserva blocos ativos e retém DTVs/blocos removidos até o fim da thread para evitar UAF em handlers de sinal.
 - Provider guest `__tls_get_addr` integrado ao contexto TLS criado no loader e ao ciclo de vida das threads Titan.
 - Tabela de símbolos: 605 exports únicos, incluindo `__tls_get_addr`.
-- Testes host e ARMHF/QEMU adicionados para DTV, módulos dinâmicos, isolamento e refresh; CI ainda precisa concluir.
+- Testes host e ARMHF/QEMU passaram para DTV, módulos adicionados/removidos, isolamento e refresh de geração na run 47014687746.
 - Limite: apenas o caminho dinâmico via provider. Sem TPIDR Android, TCB privado Bionic, layout estático automático/TPOFF32, TLSDESC ou compatibilidade de instruções TLS diretas. Não é TLS completo nem permite iniciar o APK.
 - Relatório: [Build 711 — ELF TLS/DTV](BUILD-711-ELF-TLS-DTV.md).
 

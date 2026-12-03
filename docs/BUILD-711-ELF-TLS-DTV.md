@@ -1,7 +1,7 @@
 # Build 711 — ARM32 ELF TLS DTV and dynamic resolver
 
 **Target:** Android 10 / API 29, ARM32 EABI, NEXTOS Titan on R36S
-**Status:** implementation staged; host and ARMHF/QEMU CI pending
+**Status:** host and ARMHF/QEMU CI passed in GitHub Actions run 47014687746; DarkLauncher ARMHF artifact assembled
 **Scope:** PT_TLS templates, per-thread DTV, lazy module allocation, `__tls_get_addr` provider
 
 ## Implemented
