@@ -6,9 +6,9 @@
 
 ## Implemented in this checkpoint
 
-- Add an ARM assembly guest-entry gate that saves the current host TPIDRURW, installs a supplied guest TP, calls one guest function, and restores the host TP before returning to C.
+- Add an ARM assembly guest-entry gate that saves the current host TPIDRURO, installs a supplied guest TP, calls one guest function, and restores the host TP before returning to C.
 - Add a guest-to-host callback gate that temporarily restores the host TP for a host provider call, then reinstates the guest TP.
-- Block blockable host signals during the synchronous guest call so a host signal handler cannot run while the guest TP is installed.
+- Switch TPIDRURO through Linux ARM EABI private syscall __ARM_NR_set_tls (0x0f0005); user mode must not attempt MCR to the read-only TPIDRURO register. Block blockable host signals during the synchronous guest call so a host signal handler cannot run while the guest TP is installed.
 - Add an ARMHF/QEMU test that verifies the guest function observes its supplied TP, a host callback sees the original host TP and host thread-local value, and control returns with the guest TP restored before the outer gate restores the host TP.
 - Non-ARM builds expose an explicit ENOTSUP result rather than pretending to switch a hardware thread pointer.
 
