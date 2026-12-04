@@ -123,9 +123,8 @@ void titan_guest_properties_reset(void) {
     properties_unlock();
 }
 
-/* Bionic's __system_property_get contract: return the value length, or zero
- * and an empty output string when the property is absent. PROP_VALUE_MAX is
- * 92 bytes including the terminator. */
+/* Bionic's deprecated getter returns the value length; a missing property
+ * produces an empty output buffer and zero. PROP_VALUE_MAX is 92 bytes. */
 static int TITAN_GUEST_ABI guest_system_property_get(const char *name, char *value) {
     if (!value) {
         errno = EINVAL;
@@ -148,29 +147,118 @@ static int TITAN_GUEST_ABI guest_system_property_get(const char *name, char *val
     return (int)length;
 }
 
-/* prop_info is opaque in the NDK. Returned records live in a fixed table, so
- * the pointer remains stable for the lifetime of the guest runtime. */
-static const void *TITAN_GUEST_ABI guest_system_property_find(const char *name) {
+/* prop_info remains opaque to callers. Records have fixed addresses, so a
+ * pointer returned by find stays valid until the guest property area resets. */
+static const TitanGuestPropInfo *TITAN_GUEST_ABI
+guest_system_property_find(const char *name) {
     if (!validate_name(name, NULL)) {
         errno = EINVAL;
         return NULL;
     }
     properties_lock();
     size_t index = find_property_locked(name);
-    const void *result = index == TITAN_GUEST_PROPERTY_CAPACITY
-        ? NULL : (const void *)&g_properties[index];
+    const TitanGuestPropInfo *result = index == TITAN_GUEST_PROPERTY_CAPACITY
+        ? NULL : &g_properties[index];
     properties_unlock();
     return result;
+}
+
+static int TITAN_GUEST_ABI
+guest_system_property_read(const TitanGuestPropInfo *info,
+                           char *name, char *value) {
+    if (!info || !name || !value) {
+        errno = EINVAL;
+        return -1;
+    }
+    properties_lock();
+    size_t index = (size_t)(info - g_properties);
+    if (index >= g_property_count || info != &g_properties[index]) {
+        properties_unlock();
+        errno = EINVAL;
+        return -1;
+    }
+    memcpy(name, info->name, strlen(info->name) + 1u);
+    memcpy(value, info->value, strlen(info->value) + 1u);
+    int result = (int)strlen(info->value);
+    properties_unlock();
+    return result;
+}
+
+static uint32_t TITAN_GUEST_ABI
+guest_system_property_serial(const TitanGuestPropInfo *info) {
+    uint32_t result = 0;
+    if (!info) {
+        errno = EINVAL;
+        return 0;
+    }
+    properties_lock();
+    size_t index = (size_t)(info - g_properties);
+    if (index < g_property_count && info == &g_properties[index])
+        result = info->serial;
+    else
+        errno = EINVAL;
+    properties_unlock();
+    return result;
+}
+
+static uint32_t TITAN_GUEST_ABI guest_system_property_area_serial(void) {
+    uint32_t result;
+    properties_lock();
+    result = g_property_serial;
+    properties_unlock();
+    return result;
+}
+
+typedef void (TITAN_GUEST_ABI *TitanPropertyReadCallback)(
+    void *cookie, const char *name, const char *value, uint32_t serial);
+
+static void TITAN_GUEST_ABI
+guest_system_property_read_callback(const TitanGuestPropInfo *info,
+                                    TitanPropertyReadCallback callback,
+                                    void *cookie) {
+    char name[TITAN_GUEST_PROPERTY_NAME_MAX];
+    char value[TITAN_GUEST_PROPERTY_VALUE_MAX];
+    uint32_t serial;
+    if (!info || !callback) {
+        errno = EINVAL;
+        return;
+    }
+    properties_lock();
+    size_t index = (size_t)(info - g_properties);
+    if (index >= g_property_count || info != &g_properties[index]) {
+        properties_unlock();
+        errno = EINVAL;
+        return;
+    }
+    memcpy(name, info->name, sizeof(name));
+    memcpy(value, info->value, sizeof(value));
+    serial = info->serial;
+    properties_unlock();
+
+    /* Never call guest code while holding the property-table spin lock. */
+    callback(cookie, name, value, serial);
 }
 
 size_t titan_guest_properties_append_symbols(DynLibFunction *symbols,
                                              size_t capacity,
                                              size_t current_count) {
-    if (!symbols || current_count > capacity ||
-        capacity - current_count < 2u) return 0;
-    symbols[current_count].symbol = (char *)"__system_property_get";
-    symbols[current_count].func = (uintptr_t)&guest_system_property_get;
-    symbols[current_count + 1u].symbol = (char *)"__system_property_find";
-    symbols[current_count + 1u].func = (uintptr_t)&guest_system_property_find;
-    return 2u;
+    static const struct {
+        char *name;
+        uintptr_t address;
+    } providers[] = {
+        {"__system_property_get", (uintptr_t)&guest_system_property_get},
+        {"__system_property_find", (uintptr_t)&guest_system_property_find},
+        {"__system_property_read", (uintptr_t)&guest_system_property_read},
+        {"__system_property_serial", (uintptr_t)&guest_system_property_serial},
+        {"__system_property_area_serial", (uintptr_t)&guest_system_property_area_serial},
+        {"__system_property_read_callback", (uintptr_t)&guest_system_property_read_callback}
+    };
+    const size_t count = sizeof(providers) / sizeof(providers[0]);
+    if (!symbols || current_count > capacity || capacity - current_count < count)
+        return 0;
+    for (size_t i = 0; i < count; ++i) {
+        symbols[current_count + i].symbol = providers[i].name;
+        symbols[current_count + i].func = providers[i].address;
+    }
+    return count;
 }
