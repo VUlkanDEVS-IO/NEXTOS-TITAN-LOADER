@@ -553,7 +553,7 @@ DynLibFunction *titan_platform_base_symbols(size_t *count) {
                         g_all_symbol_count += zlib_added;
                         size_t property_added = titan_guest_properties_append_symbols(
                             k_all_symbols, TITAN_PLATFORM_MAX_SYMBOLS, g_all_symbol_count);
-                        if (property_added != 2u ||
+                        if (property_added != 6u ||
                             property_added > TITAN_PLATFORM_MAX_SYMBOLS - g_all_symbol_count) {
                             g_symbol_table_failed = 1;
                         } else {
