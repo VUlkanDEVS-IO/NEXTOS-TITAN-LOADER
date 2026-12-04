@@ -99,7 +99,7 @@ int main(void) {
     DynLibFunction *provider_symbols = titan_platform_base_symbols(&provider_count);
     fprintf(stderr, "native-loader provider table: ptr=%p count=%zu\n",
             (void *)provider_symbols, provider_count);
-    if (!provider_symbols || provider_count != 605u || provider_count > 640u) return 30;
+    if (!provider_symbols || provider_count != 609u || provider_count > 640u) return 30;
     int loader_result = titan_native_loader_init_clash_royale_platform(&loader, dir);
     if (loader_result != 0) {
         fprintf(stderr, "constructor-deferred provider loader failed (rc=%d)\n",
@@ -176,7 +176,7 @@ int main(void) {
         GuestBsearchFn guest_bsearch = NULL;
         GuestAcosfFn guest_acosf = NULL;
         uint32_t *guest_guard = NULL;
-        if (!symbols || count != 605u || count > 640u) return 30;
+        if (!symbols || count != 609u || count > 640u) return 30;
         for (size_t i = 0; i < count; ++i) {
             if (!strcmp(symbols[i].symbol, "__aeabi_memcpy8"))
                 aeabi_memcpy8 = (GuestMemFn)symbols[i].func;
