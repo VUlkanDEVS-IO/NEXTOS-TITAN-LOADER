@@ -171,8 +171,8 @@ guest_system_property_read(const TitanGuestPropInfo *info,
         return -1;
     }
     properties_lock();
-    size_t index = (size_t)(info - g_properties);
-    if (index >= g_property_count || info != &g_properties[index]) {
+    size_t index = find_property_info_locked(info);
+    if (index == TITAN_GUEST_PROPERTY_CAPACITY) {
         properties_unlock();
         errno = EINVAL;
         return -1;
@@ -192,7 +192,7 @@ guest_system_property_serial(const TitanGuestPropInfo *info) {
         return 0;
     }
     properties_lock();
-    size_t index = (size_t)(info - g_properties);
+    size_t index = find_property_info_locked(info);
     if (index < g_property_count && info == &g_properties[index])
         result = info->serial;
     else
@@ -224,8 +224,8 @@ guest_system_property_read_callback(const TitanGuestPropInfo *info,
         return;
     }
     properties_lock();
-    size_t index = (size_t)(info - g_properties);
-    if (index >= g_property_count || info != &g_properties[index]) {
+    size_t index = find_property_info_locked(info);
+    if (index == TITAN_GUEST_PROPERTY_CAPACITY) {
         properties_unlock();
         errno = EINVAL;
         return;
