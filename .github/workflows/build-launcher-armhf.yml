@@ -80,6 +80,9 @@ jobs:
           /tmp/titan-android-host-probe-test
           cc -std=c11 -Wall -Wextra -Werror -O2 -Isource/AndroidHost source/AndroidHost/titan_graphics_probe.c source/AndroidHost/titan_graphics_probe_test.c -ldl -o /tmp/titan-graphics-probe-test
           /tmp/titan-graphics-probe-test
+          cc -std=c11 -Wall -Wextra -Werror -O2 -Isource/AndroidHost source/AndroidHost/titan_binder_probe.c source/AndroidHost/titan_binder_probe_test.c -o /tmp/titan-binder-probe-test
+          /tmp/titan-binder-probe-test
+          cc -std=c11 -Wall -Wextra -Werror -O2 -Isource/AndroidHost source/AndroidHost/titan_binder_probe.c source/AndroidHost/titan_binder_probe_main.c -o /tmp/titan-binder-probe
           cc -std=c11 -Wall -Wextra -Werror -O2 -Isource/TitanRuntime/include source/TitanRuntime/src/titan_art_runtime.c source/AndroidHost/titan_art_runtime_probe_main.c -o /tmp/titan-art-image-probe
       - name: Host JNI ABI self-test
         run: |
@@ -141,6 +144,9 @@ jobs:
             arm-linux-gnueabihf-gcc $CFLAGS -Isource/AndroidHost source/AndroidHost/titan_graphics_probe.c source/AndroidHost/titan_graphics_probe_main.c -ldl -o builds/titan-graphics-probe
             arm-linux-gnueabihf-gcc $CFLAGS -Isource/AndroidHost source/AndroidHost/titan_graphics_probe.c source/AndroidHost/titan_graphics_probe_test.c -ldl -o /tmp/titan-graphics-probe-armhf-test
             qemu-arm -L /usr/arm-linux-gnueabihf /tmp/titan-graphics-probe-armhf-test
+            arm-linux-gnueabihf-gcc $CFLAGS -Isource/AndroidHost source/AndroidHost/titan_binder_probe.c source/AndroidHost/titan_binder_probe_main.c -o builds/titan-binder-probe
+            arm-linux-gnueabihf-gcc $CFLAGS -Isource/AndroidHost source/AndroidHost/titan_binder_probe.c source/AndroidHost/titan_binder_probe_test.c -o /tmp/titan-binder-probe-armhf-test
+            qemu-arm -L /usr/arm-linux-gnueabihf /tmp/titan-binder-probe-armhf-test
             arm-linux-gnueabihf-gcc $CFLAGS -Isource/TitanRuntime/include -Isource/AndroidHost source/TitanRuntime/src/titan_art_runtime.c source/AndroidHost/titan_art_runtime_probe_main.c -o builds/titan-art-image-probe
             arm-linux-gnueabihf-gcc $CFLAGS -Isource/TitanRuntime/include -c source/TitanRuntime/src/titan_abi_bridge.c -o /tmp/titan_abi_bridge_host.o
             arm-linux-gnueabihf-gcc $CFLAGS -Isource/TitanRuntime/include -c source/TitanRuntime/src/titan_abi_bridge_test.c -o /tmp/titan_abi_bridge_test_host.o
@@ -234,7 +240,8 @@ jobs:
           cp builds/nextos-titan-loader dist/darklauncher/darklauncher
           cp builds/titan-android-host-probe dist/darklauncher/titan-android-host-probe
           cp builds/titan-graphics-probe dist/darklauncher/titan-graphics-probe
-          cp builds/titan-art-image-probe dist/darklauncher/titan-art-image-probe
+          cp builds/titan-art-image-probe dist/darklauncher/titan-art-image-probe dist/darklauncher/titan-binder-probe
+          cp builds/titan-binder-probe dist/darklauncher/titan-binder-probe
           cp DARKLAUNCHER.sh install-game.sh dist/darklauncher/
           cp README.md dist/darklauncher/
           mkdir -p dist/darklauncher/JASH_PortFramework/engines/darklauncher
@@ -256,7 +263,7 @@ jobs:
           cp source/TitanRuntime/docs/art-runtime-preflight.md dist/darklauncher/
           cp source/TitanRuntime/clash-royale-arm32-modules.json dist/darklauncher/
           cp scripts/diagnose-r36s.sh dist/darklauncher/
-          cp source/AndroidHost/titan_android_host_probe.h source/AndroidHost/titan_android_host_probe.c source/AndroidHost/titan_android_host_probe_main.c source/AndroidHost/titan_android_host_probe_test.c source/AndroidHost/titan_graphics_probe.h source/AndroidHost/titan_graphics_probe.c source/AndroidHost/titan_graphics_probe_main.c source/AndroidHost/titan_graphics_probe_test.c source/AndroidHost/titan_art_runtime_probe_main.c dist/darklauncher/
+          cp source/AndroidHost/titan_android_host_probe.h source/AndroidHost/titan_android_host_probe.c source/AndroidHost/titan_android_host_probe_main.c source/AndroidHost/titan_android_host_probe_test.c source/AndroidHost/titan_graphics_probe.h source/AndroidHost/titan_graphics_probe.c source/AndroidHost/titan_graphics_probe_main.c source/AndroidHost/titan_graphics_probe_test.c source/AndroidHost/titan_binder_probe.h source/AndroidHost/titan_binder_probe.c source/AndroidHost/titan_binder_probe_main.c source/AndroidHost/titan_binder_probe_test.c source/AndroidHost/titan_art_runtime_probe_main.c dist/darklauncher/
           cp source/TitanRuntime/include/titan_art_runtime.h source/TitanRuntime/src/titan_art_runtime.c source/TitanRuntime/src/titan_art_runtime_test.c dist/darklauncher/
           cat > dist/darklauncher/LEIA-ME-ANTES.txt <<'EOF'
           NEXTOS TITAN LOADER - R36S / ARMHF
