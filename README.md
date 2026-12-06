@@ -49,3 +49,28 @@ PKG_CONFIG_LIBDIR=/usr/lib/arm-linux-gnueabihf/pkgconfig:/usr/share/pkgconfig \
 
 Para coletar informações do aparelho sem alterar arquivos do sistema, execute `scripts/diagnose-r36s.sh` no R36S.
 Consulte `docs/STATUS.md` e `docs/OFFICIAL-APK-COMPATIBILITY.md` antes de tentar instalar.
+
+## Recursive ELF dependency analyzer
+
+`scripts/resolve-elf-dependencies.py` is a read-only ELF metadata tool. It follows `DT_NEEDED` recursively, reports missing or ambiguous libraries, detects cycles, and emits a dependency-first load order. It accepts explicit platform-library directories/names and does not load or execute native code.
+
+Run its deterministic ELF32 ARM fixture tests:
+
+```sh
+python3 scripts/resolve-elf-dependencies.py --self-test
+```
+
+This analyzer is not yet wired into the C native loader and does not make official Android APKs executable.
+
+
+## Build 4 ? Titan native dependency order
+
+The recursive ELF analyzer can now emit a dependency-first shared-library filename manifest with
+the --load-order-output option. It refuses to emit a manifest if any dependency is
+missing/ambiguous, a cycle exists, or scanning fails. The Titan native loader
+has a manifest-based initialization API with strict basename validation and a
+64-module cap. The legacy three-library API remains for compatibility.
+
+The GitHub workflow compiles the ARMHF loader object with warnings as errors.
+This is compile-only: it does not link so_util, execute relocations, or make
+the official online Android APKs runnable. See docs/BUILD-04-PLAN.md.

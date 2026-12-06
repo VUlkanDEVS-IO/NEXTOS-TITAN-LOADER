@@ -89,7 +89,7 @@ static int load_one(TitanNativeLoader *loader, const char *directory,
     void *mapping;
     TitanNativeModule *module;
     int written;
-    if (loader->module_count >= 3) return -1;
+    if (loader->module_count >= TITAN_NATIVE_MAX_MODULES) return -1;
     written = snprintf(path, sizeof(path), "%s/%s", directory, soname);
     if (written < 0 || (size_t)written >= sizeof(path)) return -1;
     if (titan_elf32_mapping_size(path, &map_size) != 0) {
@@ -131,8 +131,13 @@ static int load_one(TitanNativeLoader *loader, const char *directory,
         so_free_temp(); munmap(mapping, map_size); return -1;
     }
     so_free_temp();
-    module = &loader->modules[loader->module_count++];
-    module->soname = soname;
+    module = &loader->modules[loader->module_count];
+    module->soname = strdup(soname);
+    if (!module->soname) {
+        munmap(mapping, map_size);
+        return -1;
+    }
+    loader->module_count++;
     module->mapping = mapping;
     module->mapping_size = map_size;
     module->loaded = 1;
@@ -141,13 +146,16 @@ static int load_one(TitanNativeLoader *loader, const char *directory,
             soname, loader->symbol_count);
     return 0;
 }
-int titan_native_loader_init(TitanNativeLoader *loader,
-                             DynLibFunction *base_symbols,
-                             size_t base_symbol_count,
-                             const char *native_lib_dir,
-                             int run_elf_constructors) {
+static int titan_native_loader_init_names(TitanNativeLoader *loader,
+                                         DynLibFunction *base_symbols,
+                                         size_t base_symbol_count,
+                                         const char *native_lib_dir,
+                                         const char *const *names,
+                                         size_t name_count,
+                                         int run_elf_constructors) {
     if (!loader || !base_symbols || base_symbol_count == 0 ||
-        !native_lib_dir || !native_lib_dir[0] || base_symbol_count > INT32_MAX)
+        !native_lib_dir || !native_lib_dir[0] || !names || name_count == 0 ||
+        name_count > TITAN_NATIVE_MAX_MODULES || base_symbol_count > INT32_MAX)
         return -1;
     memset(loader, 0, sizeof(*loader));
     loader->symbols = (DynLibFunction *)malloc(
@@ -156,16 +164,106 @@ int titan_native_loader_init(TitanNativeLoader *loader,
     memcpy(loader->symbols, base_symbols,
            sizeof(DynLibFunction) * base_symbol_count);
     loader->symbol_count = (int)base_symbol_count;
-    /* Match the APK's System.loadLibrary order. */
-    for (size_t i = 0; i < 3; ++i) {
-        if (load_one(loader, native_lib_dir, k_titan_modules[i],
+    for (size_t i = 0; i < name_count; ++i) {
+        if (!names[i] || !names[i][0] ||
+            load_one(loader, native_lib_dir, names[i],
                      run_elf_constructors) != 0) {
+            fprintf(stderr, "[TitanLoader] dependency-order load failed at index %zu", i);
+            fputc(10, stderr);
             titan_native_loader_dispose(loader);
             return -1;
         }
     }
     loader->initialized = 1;
     return 0;
+}
+
+int titan_native_loader_init(TitanNativeLoader *loader,
+                             DynLibFunction *base_symbols,
+                             size_t base_symbol_count,
+                             const char *native_lib_dir,
+                             int run_elf_constructors) {
+    static const char *const legacy_order[] = {
+        "libfmod.so", "libg.so", "liboffline.so"
+    };
+    return titan_native_loader_init_names(loader, base_symbols,
+        base_symbol_count, native_lib_dir, legacy_order,
+        sizeof(legacy_order) / sizeof(legacy_order[0]),
+        run_elf_constructors);
+}
+
+static int valid_manifest_name(const char *name) {
+    if (!name || !name[0] || strstr(name, "..") || !strstr(name, ".so"))
+        return 0;
+    for (const unsigned char *p = (const unsigned char *)name; *p; ++p) {
+        if (!( (*p >= 'a' && *p <= 'z') ||
+               (*p >= 'A' && *p <= 'Z') ||
+               (*p >= '0' && *p <= '9') ||
+               *p == '_' || *p == '-' || *p == '.' || *p == '+' ))
+            return 0;
+    }
+    return 1;
+}
+
+int titan_native_loader_init_from_manifest(TitanNativeLoader *loader,
+                                           DynLibFunction *base_symbols,
+                                           size_t base_symbol_count,
+                                           const char *native_lib_dir,
+                                           const char *manifest_path,
+                                           int run_elf_constructors) {
+    FILE *fp;
+    char line[256];
+    char *names[TITAN_NATIVE_MAX_MODULES] = {0};
+    size_t count = 0;
+    int result = -1;
+    if (!manifest_path || !manifest_path[0]) return -1;
+    fp = fopen(manifest_path, "r");
+    if (!fp) {
+        fprintf(stderr, "[TitanLoader] cannot open dependency manifest: %s",
+                manifest_path);
+        fputc(10, stderr);
+        return -1;
+    }
+    while (fgets(line, sizeof(line), fp)) {
+        size_t length = strlen(line);
+        if (length == sizeof(line) - 1 && !feof(fp)) {
+            fputs("[TitanLoader] overlong dependency manifest line", stderr);
+            fputc(10, stderr);
+            goto done;
+        }
+        while (length > 0 && (line[length - 1] == 10 || line[length - 1] == 13))
+            line[--length] = 0;
+        if (!line[0] || line[0] == '#') continue;
+        if (!valid_manifest_name(line) || count >= TITAN_NATIVE_MAX_MODULES) {
+            fprintf(stderr, "[TitanLoader] invalid/oversized manifest entry: %s",
+                    line);
+            fputc(10, stderr);
+            goto done;
+        }
+        for (size_t i = 0; i < count; ++i) {
+            if (strcmp(names[i], line) == 0) {
+                fprintf(stderr, "[TitanLoader] duplicate manifest entry: %s",
+                        line);
+                fputc(10, stderr);
+                goto done;
+            }
+        }
+        names[count] = strdup(line);
+        if (!names[count]) goto done;
+        count++;
+    }
+    if (ferror(fp) || count == 0) {
+        fputs("[TitanLoader] empty or unreadable dependency manifest", stderr);
+        fputc(10, stderr);
+        goto done;
+    }
+    result = titan_native_loader_init_names(loader, base_symbols,
+        base_symbol_count, native_lib_dir, (const char *const *)names,
+        count, run_elf_constructors);
+done:
+    fclose(fp);
+    for (size_t i = 0; i < count; ++i) free(names[i]);
+    return result;
 }
 uintptr_t titan_native_loader_find(TitanNativeLoader *loader,
                                    const char *symbol_name) {
@@ -180,10 +278,12 @@ void titan_native_loader_dispose(TitanNativeLoader *loader) {
     if (!loader) return;
     /* The current so_util implementation has single-module global state.
      * Mappings stay resident until teardown to keep snapshot strings valid. */
-    for (size_t i = 0; i < loader->module_count; ++i)
+    for (size_t i = 0; i < loader->module_count; ++i) {
         if (loader->modules[i].mapping &&
             loader->modules[i].mapping != MAP_FAILED)
             munmap(loader->modules[i].mapping, loader->modules[i].mapping_size);
+        free((void *)loader->modules[i].soname);
+    }
     free(loader->symbols);
     memset(loader, 0, sizeof(*loader));
 }

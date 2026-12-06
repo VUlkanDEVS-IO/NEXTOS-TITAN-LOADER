@@ -8,6 +8,9 @@ on:
       - "profiles/**"
       - "scripts/**"
       - ".github/workflows/build-launcher-armhf.yml"
+      - "source/TitanRuntime/**"
+      - "docs/**"
+      - "README.md"
 
 permissions:
   contents: read
@@ -17,6 +20,11 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
+
+      - name: Validate recursive ELF dependency analyzer
+        run: |
+          set -euo pipefail
+          python3 scripts/resolve-elf-dependencies.py --self-test
 
       - name: Cross-compile SDL2 launcher for ARMHF
         shell: bash
@@ -48,6 +56,24 @@ jobs:
             fi
           '
 
+      - name: Compile Titan ARM32 native-loader object (compile-only)
+        shell: bash
+        run: |
+          set -euo pipefail
+          docker run --rm -v "$GITHUB_WORKSPACE:/work" -w /work debian:buster-slim bash -euxo pipefail -c '
+            dpkg --add-architecture armhf
+            sed -i "s|deb.debian.org|archive.debian.org|g; s|security.debian.org|archive.debian.org|g" /etc/apt/sources.list
+            apt-get -o Acquire::Check-Valid-Until=false update
+            DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends gcc-arm-linux-gnueabihf
+            arm-linux-gnueabihf-gcc -std=c11 -O2 -Wall -Wextra -Werror \
+              -march=armv7-a -mfpu=vfpv3-d16 -mfloat-abi=hard \
+              -Isource/TitanRuntime/include \
+              -c source/TitanRuntime/src/titan_native_loader.c \
+              -o /tmp/titan_native_loader.o
+            file /tmp/titan_native_loader.o
+            arm-linux-gnueabihf-readelf -h /tmp/titan_native_loader.o
+          '
+
       - name: Assemble port package
         shell: bash
         run: |
@@ -58,6 +84,10 @@ jobs:
           cp profiles/games.json profiles/runtime.json profiles/controls.json dist/nextos-titan-loader/
           cp docs/STATUS.md docs/OFFICIAL-APK-COMPATIBILITY.md dist/nextos-titan-loader/
           cp scripts/diagnose-r36s.sh dist/nextos-titan-loader/
+          mkdir -p dist/nextos-titan-loader/tools
+          cp scripts/resolve-elf-dependencies.py dist/nextos-titan-loader/tools/
+          cp -r source/TitanRuntime dist/nextos-titan-loader/
+          cp docs/BUILD-04-PLAN.md dist/nextos-titan-loader/
           cat > dist/nextos-titan-loader/launch.sh <<'EOF'
           #!/bin/sh
           set -eu
