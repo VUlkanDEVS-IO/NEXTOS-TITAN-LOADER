@@ -56,6 +56,12 @@ int main(void) {
     if (get("ro.titan.missing", value) != 0 || value[0] != '\0') return 6;
 
     char name[TITAN_GUEST_PROPERTY_NAME_MAX] = {0};
+    const void *foreign_info = (const void *)(uintptr_t)1u;
+    if (read(foreign_info, name, value) != -1 || serial(foreign_info) != 0u)
+        return 18;
+    CallbackResult invalid_callback = {0};
+    read_callback(foreign_info, capture_property, &invalid_callback);
+    if (invalid_callback.called != 0) return 19;
     memset(value, 0, sizeof(value));
     if (read(info, name, value) != 5 ||
         strcmp(name, "ro.titan.test") != 0 || strcmp(value, "ready") != 0) return 7;
@@ -83,6 +89,7 @@ int main(void) {
 
     titan_guest_properties_reset();
     if (get("ro.titan.test", value) != 0 || value[0] != '\0') return 17;
+    if (read(info, name, value) != -1 || serial(info) != 0u) return 20;
     puts("Titan guest Bionic property provider test: PASS");
     return 0;
 }
