@@ -261,6 +261,7 @@ jobs:
           cp source/TitanRuntime/include/titan_abi_bridge.h source/TitanRuntime/include/nextos_so_util_api.h source/TitanRuntime/include/titan_platform_imports.h source/TitanRuntime/include/titan_guest_fs.h source/TitanRuntime/src/titan_guest_fs.c source/TitanRuntime/include/titan_guest_pthread.h source/TitanRuntime/src/titan_guest_pthread.c dist/darklauncher/
           cp source/TitanRuntime/include/titan_elf32_linker.h source/TitanRuntime/src/titan_elf32_linker.c source/TitanRuntime/src/titan_elf32_linker_test.c dist/darklauncher/
           cp source/TitanRuntime/docs/art-runtime-preflight.md dist/darklauncher/
+          cp docs/BUILD-717-BINDER-UAPI-PREFLIGHT.md dist/darklauncher/
           cp source/TitanRuntime/clash-royale-arm32-modules.json dist/darklauncher/
           cp scripts/diagnose-r36s.sh dist/darklauncher/
           cp source/AndroidHost/titan_android_host_probe.h source/AndroidHost/titan_android_host_probe.c source/AndroidHost/titan_android_host_probe_main.c source/AndroidHost/titan_android_host_probe_test.c source/AndroidHost/titan_graphics_probe.h source/AndroidHost/titan_graphics_probe.c source/AndroidHost/titan_graphics_probe_main.c source/AndroidHost/titan_graphics_probe_test.c source/AndroidHost/titan_binder_probe.h source/AndroidHost/titan_binder_probe.c source/AndroidHost/titan_binder_probe_main.c source/AndroidHost/titan_binder_probe_test.c source/AndroidHost/titan_art_runtime_probe_main.c dist/darklauncher/
