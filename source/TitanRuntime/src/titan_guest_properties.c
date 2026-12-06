@@ -60,6 +60,16 @@ static size_t find_property_locked(const char *name) {
     return TITAN_GUEST_PROPERTY_CAPACITY;
 }
 
+/* Validate opaque prop_info handles by address before dereferencing them.
+ * A guest may pass a stale or foreign pointer; never trust its contents. */
+static size_t find_property_info_locked(const TitanGuestPropInfo *info) {
+    if (!info) return TITAN_GUEST_PROPERTY_CAPACITY;
+    for (size_t i = 0; i < g_property_count; ++i) {
+        if (info == &g_properties[i]) return i;
+    }
+    return TITAN_GUEST_PROPERTY_CAPACITY;
+}
+
 int titan_guest_properties_init(const TitanGuestProperty *properties, size_t count) {
     if ((count && !properties) || count > TITAN_GUEST_PROPERTY_CAPACITY) {
         errno = EINVAL;
