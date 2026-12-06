@@ -104,7 +104,7 @@ int main(void) {
     const TitanGuestProperty initial_properties[] = { {"ro.titan.test", "ready"} };
     if (titan_guest_properties_init(initial_properties, 1u) != 0) return 27;
     size_t n=0; DynLibFunction *t=titan_platform_base_symbols(&n);
-    if (!t || n != 605u || n > 640u) return 21;
+    if (!t || n != 609u || n > 640u) return 21;
     for (size_t i = 0; i < n; ++i) {
         if (!t[i].symbol || !t[i].symbol[0] || t[i].func == 0) return 22;
         for (size_t j = 0; j < i; ++j) {
@@ -406,6 +406,6 @@ int main(void) {
             return 24;
         if (combined != NULL || combined_count != 0) return 25;
     }
-    puts("Titan platform guest-PCS libc/libm/Android provider test (605 entries; ELF TLS DTV): PASS");
+    puts("Titan platform guest-PCS libc/libm/Android provider test (609 entries; ELF TLS DTV): PASS");
     return 0;
 }
