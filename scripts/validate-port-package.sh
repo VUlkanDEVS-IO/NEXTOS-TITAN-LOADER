@@ -16,7 +16,7 @@ sh -n "$PORTS/Dark Loader.sh"
 readelf -h "$ROOT/darkloader" | grep -q 'Class:.*ELF32'
 readelf -h "$ROOT/darkloader" | grep -q 'Machine:.*ARM'
 readelf -A "$ROOT/darkloader" | grep -q 'Tag_ABI_VFP_args: VFP registers'
-grep -qi "TITAN CORE NOT INTEGRATED" "$ROOT/README.txt"
+grep -Eqi "TITAN CORE NOT INTEGRATED|n.cleo Titan ainda n.o est. integrado" "$ROOT/README.txt"
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT HUP INT TERM
 cp "$ROOT/manage-apk.sh" "$TMP/manage-apk.sh"

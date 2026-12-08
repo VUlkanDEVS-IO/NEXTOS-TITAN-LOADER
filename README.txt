@@ -6,6 +6,6 @@ Copie vários arquivos APK, XAPK, APKM ou APKS para \`roms/ports/darkloader/apk/
 
 O conteúdo extraído fica em \`roms/ports/darkloader/extracted/\`. A tela mostra se cada pacote está extraído ou não.
 
-**Importante:** extraído significa somente conteúdo preparado no cartão. Não significa instalação Android nem execução do jogo. O núcleo Titan ainda não está integrado. O launcher só encaminha o aplicativo quando \`runtime/titan-launch\` e \`runtime/TITAN_RUNTIME_READY\` existirem após testes reais.
+**Importante:** extraído significa somente conteúdo preparado no cartão. Não significa instalação Android nem execução do jogo. O núcleo Titan ainda não está integrado: TITAN CORE NOT INTEGRATED. O launcher só encaminha o aplicativo quando \`runtime/titan-launch\` e \`runtime/TITAN_RUNTIME_READY\` existirem após testes reais.
 
 Não inclui firmware Android, SystemUI, Settings ou imagem completa do Android. Não altera os APKs oficiais.
