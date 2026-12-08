@@ -36,14 +36,6 @@ SYSTEM_FILES = (
     "bin/profman",
     "bin/dexoptanalyzer",
     "bin/linker",
-    "lib/libandroid.so",
-    "lib/libEGL.so",
-    "lib/libGLESv2.so",
-    "lib/libjnigraphics.so",
-    "lib/liblog.so",
-    "lib/libm.so",
-    "lib/libdl.so",
-    "lib/libc.so",
 )
 SYSTEM_DIRS = (
     "lib",
