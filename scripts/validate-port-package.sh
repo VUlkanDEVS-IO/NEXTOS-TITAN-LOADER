@@ -91,6 +91,6 @@ if [ -n "$ARCHIVE" ]; then
   unzip -oq "$ARCHIVE" -d "$tmp/archive"
   [ -s "$tmp/archive/darklauncher/darklauncher" ]
   [ -s "$tmp/archive/darklauncher/ARM32-LINKER-PLAN.md" ]
-  [ -s "$tmp/archive/ports/NEXTOS TITAN - Diagnostico.sh" ]
+  [ -s "$tmp/archive/roms/ports/NEXTOS TITAN - Diagnostico.sh" ]
 fi
 echo "R36S package validation: PASS (ARMHF launcher, scripts, SD staging, ZIP integrity and required entries)"
