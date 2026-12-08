@@ -454,7 +454,7 @@ int apk_metadata_extract(const char *apk_path, char *label, size_t label_size,
     if (manifest == NULL) return 0;
 
     ManifestInfo info = {UINT32_MAX,0,0};
-    int parsed = parse_manifest(manifest, manifest_size, &info);
+    (void)parse_manifest(manifest, manifest_size, &info);
     StringPool manifest_pool = {0};
     if (manifest_size >= 8) {
         for (size_t offset = le16(manifest + 2);
