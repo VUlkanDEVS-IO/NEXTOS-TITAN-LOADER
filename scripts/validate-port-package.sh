@@ -2,6 +2,7 @@
 # Validate the assembled R36S SD-card package without touching a real device.
 set -eu
 ROOT="${1:-dist/darklauncher}"
+PORTS_ROOT="$(dirname "$ROOT")/ports"
 [ -d "$ROOT" ] || { echo "package directory missing: $ROOT" >&2; exit 1; }
 for f in darklauncher titan-android-host-probe DARKLAUNCHER.sh install-game.sh README.md LEIA-ME-ANTES.txt games.json runtime.json controls.json ARM32-LINKER-PLAN.md BUILD-709-RECURSIVE-ELF-DEPENDENCIES.md build709-clash-royale-160402017-dependencies.json inventory-arm32-elf.py resolve-elf-dependencies.py titan_elf32_linker.h titan_elf32_linker.c titan_elf32_linker_test.c; do
   [ -s "$ROOT/$f" ] || { echo "missing package file: $f" >&2; exit 1; }
@@ -9,6 +10,13 @@ done
 for f in DARKLAUNCHER.sh install-game.sh; do
   sh -n "$ROOT/$f"
 done
+[ -d "$PORTS_ROOT" ] || { echo "ports test folder missing: $PORTS_ROOT" >&2; exit 1; }
+[ -s "$PORTS_ROOT/NEXTOS TITAN - Diagnostico.sh" ] || { echo "R36S diagnostic port script missing" >&2; exit 1; }
+for f in diagnose-r36s.sh titan-android-host-probe titan-graphics-probe titan-art-image-probe titan-binder-probe; do
+  [ -s "$PORTS_ROOT/$f" ] || { echo "missing field-test file: $f" >&2; exit 1; }
+done
+sh -n "$PORTS_ROOT/NEXTOS TITAN - Diagnostico.sh"
+sh -n "$PORTS_ROOT/diagnose-r36s.sh"
 python3 "$ROOT/inventory-arm32-elf.py" --self-test
 python3 "$ROOT/resolve-elf-dependencies.py" --self-test
 python3 - "$ROOT/build709-clash-royale-160402017-dependencies.json" <<'PY'
@@ -76,12 +84,13 @@ if [ -n "$ARCHIVE" ]; then
   [ -s "$ARCHIVE" ] || { echo "package ZIP missing: $ARCHIVE" >&2; exit 1; }
   unzip -tq "$ARCHIVE" >/dev/null
   listing="$(unzip -Z1 "$ARCHIVE")"
-  for f in darklauncher/darklauncher darklauncher/DARKLAUNCHER.sh darklauncher/install-game.sh darklauncher/ARM32-LINKER-PLAN.md darklauncher/BUILD-709-RECURSIVE-ELF-DEPENDENCIES.md darklauncher/build709-clash-royale-160402017-dependencies.json darklauncher/resolve-elf-dependencies.py darklauncher/titan_elf32_linker.c darklauncher/titan_elf32_linker.h darklauncher/LEIA-ME-ANTES.txt; do
+  for f in darklauncher/darklauncher darklauncher/DARKLAUNCHER.sh darklauncher/install-game.sh darklauncher/ARM32-LINKER-PLAN.md darklauncher/BUILD-709-RECURSIVE-ELF-DEPENDENCIES.md darklauncher/build709-clash-royale-160402017-dependencies.json darklauncher/resolve-elf-dependencies.py darklauncher/titan_elf32_linker.c darklauncher/titan_elf32_linker.h darklauncher/LEIA-ME-ANTES.txt "ports/NEXTOS TITAN - Diagnostico.sh" ports/diagnose-r36s.sh ports/titan-android-host-probe ports/titan-graphics-probe ports/titan-art-image-probe ports/titan-binder-probe; do
     printf '%s\n' "$listing" | grep -Fxq "$f" || { echo "ZIP entry missing: $f" >&2; exit 1; }
   done
   mkdir -p "$tmp/archive"
   unzip -oq "$ARCHIVE" -d "$tmp/archive"
   [ -s "$tmp/archive/darklauncher/darklauncher" ]
   [ -s "$tmp/archive/darklauncher/ARM32-LINKER-PLAN.md" ]
+  [ -s "$tmp/archive/ports/NEXTOS TITAN - Diagnostico.sh" ]
 fi
 echo "R36S package validation: PASS (ARMHF launcher, scripts, SD staging, ZIP integrity and required entries)"

@@ -73,6 +73,12 @@ O R36S usa Linux ARMHF. APKs Android oficiais não iniciam diretamente no Linux.
 
 O projeto não modifica APKs, não contorna autenticação, não burla anti-cheat e não interfere nos servidores da Supercell. O botão de iniciar fica bloqueado até existir um runtime comprovado.
 
+## Diagnóstico físico no R36S
+
+O pacote inclui uma entrada de port para o EmulationStation: **Ports > NEXTOS TITAN - Diagnostico**. Ela executa sondas somente de leitura para Binder, EGL/GLES, memória, kernel e dispositivos e grava `ports/nextos-r36s-diagnostic.txt`. Envie esse relatório para análise antes de habilitar qualquer tentativa de iniciar o APK.
+
+O diagnóstico não executa ART, Android Framework ou Clash Royale; é a etapa de validação física do host.
+
 ## Créditos
 
 - **Desenvolvimento e manutenção:** `darkzzz___` (Discord e redes sociais)

@@ -1,3 +1,5 @@
+#define _GNU_SOURCE
+
 #include "titan_binder_probe.h"
 
 #include <errno.h>
