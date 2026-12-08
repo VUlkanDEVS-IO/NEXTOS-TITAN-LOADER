@@ -1,0 +1,8 @@
+PASTA RESERVADA AO NUCLEO TITAN MINIMO
+
+Nao copie uma imagem de firmware Android completa aqui.
+O launcher somente encaminha apps quando estes dois arquivos existem:
+  ./titan-launch (executavel)
+  ./TITAN_RUNTIME_READY (marcador criado apos autoteste aprovado)
+
+Esta build ainda nao fornece esses arquivos. Os jogos continuam bloqueados ate o runtime real ser integrado.
