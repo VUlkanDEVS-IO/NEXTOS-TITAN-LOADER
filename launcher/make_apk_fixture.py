@@ -39,7 +39,7 @@ def manifest_binary():
     return struct.pack("<HHI", 0x0003, 8, total) + pool + element
 
 def resource_type(type_id: int, string_index: int) -> bytes:
-    header_size = 28
+    header_size = 24
     entries_start = header_size + 4
     entry = struct.pack("<HHI", 8, 0, 0) + struct.pack("<HBBI", 8, 0, 0x03, string_index)
     size = header_size + 4 + len(entry)
