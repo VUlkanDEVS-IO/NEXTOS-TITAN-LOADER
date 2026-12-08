@@ -72,48 +72,172 @@ def copy_node(src: Path, dst: Path) -> bool:
         return False
     return True
 
-def mount_apex_payload(apex_path: Path, dest_root: Path, work_root: Path) -> dict:
-    if apex_path.name.endswith(".capex"):
-        suffix = ".capex"
-    else:
-        suffix = ".apex"
-    name = apex_path.name[:-len(suffix)]
-    info = {"package": apex_path.name, "source_path": str(apex_path), "status": "not-extracted"}
-    if suffix == ".capex":
-        info["status"] = "compressed-capex-needs-deapexer"
-        return info
-    payload = work_root / (name + ".payload.img")
-    with zipfile.ZipFile(apex_path) as archive:
-        members = set(archive.namelist())
-        if "apex_payload.img" not in members:
-            info["status"] = "payload-image-missing"
-            return info
-        with archive.open("apex_payload.img") as source, payload.open("wb") as target:
-            shutil.copyfileobj(source, target)
+MAX_CAPEX_BYTES = 1536 * 1024 * 1024
+MAX_APEX_PAYLOAD_BYTES = 2048 * 1024 * 1024
 
-    mount_dir = work_root / (name + ".mount")
-    mount_dir.mkdir(parents=True, exist_ok=True)
-    loop = subprocess.check_output(
-        ["losetup", "--find", "--show", "--read-only", str(payload)],
-        text=True
-    ).strip()
-    mounted = False
+
+def validate_apex_archive(apex_path: Path) -> dict:
+    """Validate an APEX container without extracting arbitrary ZIP paths."""
     try:
-        run(["mount", "-o", "ro,noload", loop, str(mount_dir)])
-        mounted = True
-        out = dest_root / "apex" / name
-        # Android 11 APEX payloads contain both ABI directories. Titan targets
-        # ARM32 guest code, so lib64 and arm64 images are deliberately omitted.
-        for rel in ("bin", "lib", "javalib", "etc", "framework"):
-            source_dir = mount_dir / rel
-            if source_dir.exists():
-                copy_node(source_dir, out / rel)
-        info["status"] = "payload-extracted"
-        info["payload_bytes"] = payload.stat().st_size
-    finally:
-        if mounted:
-            subprocess.run(["umount", str(mount_dir)], check=False)
-        subprocess.run(["losetup", "-d", loop], check=False)
+        with zipfile.ZipFile(apex_path, "r") as archive:
+            names = set(archive.namelist())
+            if "original_apex" in names:
+                raise ValueError("compressed CAPEX wrapper is not a normalized APEX")
+            payload = archive.getinfo("apex_payload.img")
+            manifest = archive.getinfo("apex_manifest.pb")
+            if payload.file_size <= 0 or payload.file_size > MAX_APEX_PAYLOAD_BYTES:
+                raise ValueError("APEX payload size is outside the accepted bound")
+            if manifest.file_size <= 0 or manifest.file_size > 1024 * 1024:
+                raise ValueError("APEX manifest size is outside the accepted bound")
+            return {
+                "payload_bytes": payload.file_size,
+                "manifest_bytes": manifest.file_size,
+                "has_public_key": "apex_pubkey" in names,
+            }
+    except (OSError, zipfile.BadZipFile, KeyError) as exc:
+        raise ValueError(f"invalid APEX archive: {exc}") from exc
+
+
+def decompress_capex(capex_path: Path, work_root: Path) -> Path:
+    """Unwrap CAPEX's original_apex member to a temporary regular APEX file.
+
+    The member is streamed to a private temporary build directory; no archive
+    member path is used as a filesystem destination.
+    """
+    if capex_path.suffix.lower() != ".capex":
+        raise ValueError("CAPEX input must have a .capex suffix")
+    output = work_root / (capex_path.name[:-len(".capex")] + ".apex")
+    if output.exists() or output.is_symlink():
+        raise ValueError(f"refusing to overwrite existing APEX output: {output}")
+    try:
+        with zipfile.ZipFile(capex_path, "r") as wrapper:
+            try:
+                member = wrapper.getinfo("original_apex")
+            except KeyError as exc:
+                raise ValueError("CAPEX is missing original_apex") from exc
+            if member.is_dir() or member.file_size <= 0 or member.file_size > MAX_CAPEX_BYTES:
+                raise ValueError("CAPEX original_apex size is outside the accepted bound")
+            with wrapper.open(member, "r") as source, output.open("xb") as target:
+                copied = 0
+                while True:
+                    block = source.read(1024 * 1024)
+                    if not block:
+                        break
+                    copied += len(block)
+                    if copied > MAX_CAPEX_BYTES:
+                        raise ValueError("CAPEX expanded beyond its accepted bound")
+                    target.write(block)
+                target.flush()
+        if output.stat().st_size == 0:
+            raise ValueError("CAPEX decompressed to an empty APEX")
+        validate_apex_archive(output)
+        return output
+    except Exception:
+        output.unlink(missing_ok=True)
+        raise
+
+
+def detect_apex_payload_filesystem(payload: Path) -> str:
+    """Recognize raw ext4/EROFS APEX payloads without guessing."""
+    with payload.open("rb") as image:
+        image.seek(1024)
+        superblock = image.read(128)
+    if len(superblock) >= 58 and superblock[56:58] == b"\x53\xef":
+        return "ext4"
+    if len(superblock) >= 4 and superblock[:4] == b"\xe2\xe1\xf5\xe0":
+        return "erofs"
+    return "unknown"
+
+
+def mount_apex_payload(apex_path: Path, dest_root: Path, work_root: Path) -> dict:
+    source_format = "CAPEX" if apex_path.suffix.lower() == ".capex" else "APEX"
+    info = {
+        "package": apex_path.name,
+        "source_path": str(apex_path),
+        "source_format": source_format,
+        "status": "not-extracted",
+    }
+    try:
+        if source_format == "CAPEX":
+            normalized_apex = decompress_capex(apex_path, work_root)
+        elif apex_path.suffix.lower() == ".apex":
+            normalized_apex = apex_path
+        else:
+            info["status"] = "unsupported-container-format"
+            return info
+
+        apex_details = validate_apex_archive(normalized_apex)
+        name = normalized_apex.name[:-len(".apex")]
+        payload = work_root / (name + ".payload.img")
+        with zipfile.ZipFile(normalized_apex) as archive:
+            with archive.open("apex_payload.img", "r") as source, payload.open("xb") as target:
+                copied = 0
+                while True:
+                    block = source.read(1024 * 1024)
+                    if not block:
+                        break
+                    copied += len(block)
+                    if copied > MAX_APEX_PAYLOAD_BYTES:
+                        raise ValueError("APEX payload expanded beyond its accepted bound")
+                    target.write(block)
+            manifest = archive.read("apex_manifest.pb")
+            public_key = archive.read("apex_pubkey") if "apex_pubkey" in archive.namelist() else None
+
+        filesystem = detect_apex_payload_filesystem(payload)
+        if filesystem not in ("ext4", "erofs"):
+            info["status"] = "unsupported-payload-filesystem"
+            info["payload_filesystem"] = filesystem
+            info["payload_bytes"] = payload.stat().st_size
+            return info
+
+        mount_dir = work_root / (name + ".mount")
+        mount_dir.mkdir(parents=True, exist_ok=True)
+        loop = subprocess.check_output(
+            ["losetup", "--find", "--show", "--read-only", str(payload)],
+            text=True,
+        ).strip()
+        mounted = False
+        try:
+            if filesystem == "ext4":
+                run(["mount", "-t", "ext4", "-o", "ro,noload", loop, str(mount_dir)])
+            else:
+                run(["mount", "-t", "erofs", "-o", "ro", loop, str(mount_dir)])
+            mounted = True
+            out = dest_root / "apex" / name
+            for rel in ("bin", "lib", "javalib", "etc", "framework"):
+                source_dir = mount_dir / rel
+                if source_dir.exists():
+                    copy_node(source_dir, out / rel)
+
+            package_dir = dest_root / "apex" / "packages"
+            package_dir.mkdir(parents=True, exist_ok=True)
+            package_copy = package_dir / normalized_apex.name
+            if package_copy.exists():
+                raise ValueError(f"refusing to overwrite candidate APEX package: {package_copy}")
+            shutil.copy2(normalized_apex, package_copy)
+
+            metadata_dir = dest_root / "apex" / "metadata"
+            metadata_dir.mkdir(parents=True, exist_ok=True)
+            (metadata_dir / (name + ".apex_manifest.pb")).write_bytes(manifest)
+            if public_key is not None:
+                (metadata_dir / (name + ".apex_pubkey")).write_bytes(public_key)
+
+            info.update({
+                "status": "payload-extracted",
+                "payload_filesystem": filesystem,
+                "payload_bytes": payload.stat().st_size,
+                "manifest_bytes": len(manifest),
+                "has_public_key": apex_details["has_public_key"],
+                "candidate_content_path": str(out.relative_to(dest_root)),
+                "candidate_package_path": str(package_copy.relative_to(dest_root)),
+            })
+        finally:
+            if mounted:
+                subprocess.run(["umount", str(mount_dir)], check=False)
+            subprocess.run(["losetup", "-d", loop], check=False)
+    except (OSError, subprocess.CalledProcessError, zipfile.BadZipFile, ValueError) as exc:
+        info["status"] = "extraction-error"
+        info["error"] = str(exc)[:400]
     return info
 
 def elf_info(path: Path) -> dict | None:

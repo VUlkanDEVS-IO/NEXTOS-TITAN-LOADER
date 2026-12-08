@@ -4,7 +4,9 @@
     "device": "R36S",
     "soc": "RK3326",
     "linuxAbi": "armhf",
-    "androidAbi": "not-yet-verified"
+    "androidAbi": "armeabi-v7a",
+    "androidUserspace": "Android 11 / API 30 candidate from the R36S-matched andr36oid source image",
+    "kernelAbi": "not-yet-verified-on-the-user-device"
   },
   "officialApkRuntime": {
     "state": "missing",
@@ -26,7 +28,7 @@
   "titanRuntimePrototype": {
     "state": "partial-loader-only",
     "usableForOfficialGames": false,
-    "note": "Existing ELF/JNI prototype is not Android ART and does not provide a complete Android framework."
+    "note": "Partial native loader and JNI utilities are not ART. Android 11/API 30 is the candidate guest baseline; no Bionic/ART/Zygote/Framework boot is validated."
   },
   "imports": {
     "directory": "./imports/",
@@ -44,5 +46,20 @@
     "wifiInterfaceDetection": "read-only sysfs scan for wlan* or wl*",
     "adapterConfiguration": false,
     "connectivityValidation": false
+  },
+  "androidRuntimeCandidate": {
+    "source": "andr36oid R36S Android 11 image, release 2026-10-24",
+    "apiLevel": 30,
+    "appAbi": "armeabi-v7a",
+    "capexHandling": "unwrap original_apex, validate manifest and payload, extract required ARM32 runtime paths",
+    "candidateState": "not-yet-booted",
+    "redistribution": "candidate artifacts are temporary build outputs; no full firmware or vendor blobs are placed in the Dark Loader ZIP"
+  },
+  "kernelPrerequisites": {
+    "binder": "not-yet-verified",
+    "ashmemOrMemfd": "not-yet-verified",
+    "namespaces": "not-yet-verified",
+    "cgroups": "not-yet-verified",
+    "gpuEglGles": "not-yet-verified"
   }
 }

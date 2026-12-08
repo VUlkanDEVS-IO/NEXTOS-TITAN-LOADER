@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - build-719-dark-loader-library-manager
+      - build-723-apex-capex-runtime
     paths:
       - "scripts/extract-titan-core-candidate.py"
       - ".github/workflows/build-titan-runtime-candidate.yml"
@@ -15,6 +16,10 @@ jobs:
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
+      - name: Test APEX and CAPEX extraction logic
+        run: |
+          set -euo pipefail
+          python3 -m unittest scripts/test_extract_titan_core_candidate.py
       - name: Install image and archive tools
         run: |
           set -euo pipefail

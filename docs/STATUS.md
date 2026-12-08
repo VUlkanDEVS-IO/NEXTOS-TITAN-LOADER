@@ -1,5 +1,14 @@
 # Estado do projeto
 
+## Build 723 — Android 11 APEX/CAPEX extraction
+
+- CAPEX wrappers now unwrap the original_apex member into a temporary build-only APEX, validate the manifest/payload and extract selected runtime content read-only.
+- Ext4 and EROFS payload types are distinguished; only selected runtime directories are copied into the Titan candidate.
+- The normalized APEX package and required metadata are retained in the candidate artifact, not in the Dark Loader SD ZIP.
+- CI tests cover normal APEX, CAPEX, malformed input and overwrite protection.
+- This is still a component candidate, not an ART boot. Kernel Binder/memfd/namespaces/cgroup compatibility, Bionic API-30 TCB/TLS, init/servicemanager/ART/Zygote, Framework, Mali surfaces and physical game execution remain blocked.
+- Report: [Build 723 — APEX/CAPEX extraction](BUILD-723-APEX-CAPEX-EXTRACTION.md).
+
 Atualizado em 2026-12-02. Build 709 auditou as dependências das 14 bibliotecas oficiais. Build 710 criou a base de slots TLS guest; Build 711 adicionou DTV ARM32 e __tls_get_addr (host + ARMHF/QEMU aprovados nas runs 47014687746 e 47015126630). Build 712 adiciona layout inicial de TLS estático Variant-I e imagem por thread; host + ARMHF/QEMU CI aprovados na run 47017940916; pacote DarkLauncher validado. Ainda não há TCB privado Bionic compatível, TPIDR guest instalado, TLSDESC, ART, Zygote, system_server ou execução do Clash Royale. Launch permanece bloqueado.
 
 ## Build 714 — ARM EHABI exidx validation (in progress)
