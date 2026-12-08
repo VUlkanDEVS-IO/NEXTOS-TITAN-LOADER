@@ -54,6 +54,14 @@ OUT="${1:-nextos-r36s-diagnostic.txt}"
   echo "No ./android-root staged. ART image inventory skipped; no Android runtime was started."
  fi
  echo
+ echo "== BINDER UAPI HANDSHAKE =="
+ BINDER_PROBE="$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)/titan-binder-probe"
+ if [ -x "$BINDER_PROBE" ]; then
+  "$BINDER_PROBE" || echo "Binder UAPI handshake failed or no usable Binder device is present"
+ else
+  echo "titan-binder-probe: not found beside this script"
+ fi
+ echo
  echo "== ANDROID GUEST HOST PRIMITIVES =="
  PROBE="$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)/titan-android-host-probe"
  KCFG="/boot/config-$(uname -r 2>/dev/null)"

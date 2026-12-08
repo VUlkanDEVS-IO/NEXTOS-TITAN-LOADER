@@ -8,15 +8,15 @@ This checkpoint makes the previously CI-only probes runnable on the actual R36S 
 
 - Fix the Binder probe test's feature-test macro so glibc exposes `O_CLOEXEC` when the test is compiled as C11.
 - Fix the SD package staging command that mistakenly passed the ART probe destination as a second copy source.
-- Add a one-click EmulationStation port entry: `ports/NEXTOS TITAN - Diagnostico.sh`.
+- Add a one-click EmulationStation port entry: `roms/ports/NEXTOS TITAN - Diagnostico.sh`.
 - Package the read-only R36S host, EGL/GLES, Binder and ART-image probes beside that entry.
-- Save the device report as `ports/nextos-r36s-diagnostic.txt` on the SD card. The ART probe only inventories a separately supplied `ports/android-root/`; it never starts ART.
+- Save the device report as `roms/ports/nextos-r36s-diagnostic.txt` on the SD card. The ART probe only inventories a separately supplied `roms/ports/android-root/`; it never starts ART.
 
 ## How to run on the R36S
 
-1. Extract the Actions artifact ZIP at the SD-card root, keeping both `darklauncher/` and `ports/`.
+1. Extract the Actions artifact ZIP at the SD-card root, keeping both `darklauncher/` and `roms/ports/`.
 2. In EmulationStation, open **Ports** and launch **NEXTOS TITAN - Diagnostico**.
-3. Wait for the completion message, then retrieve `ports/nextos-r36s-diagnostic.txt` from the SD card.
+3. Wait for the completion message, then retrieve `roms/ports/nextos-r36s-diagnostic.txt` from the SD card.
 4. Upload that text report in the conversation.
 
 The diagnostic script is read-only: it does not change firmware, kernel settings, game files, APKs, saves or partitions.

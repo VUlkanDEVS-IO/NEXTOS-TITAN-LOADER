@@ -2,7 +2,7 @@
 # Validate the assembled R36S SD-card package without touching a real device.
 set -eu
 ROOT="${1:-dist/darklauncher}"
-PORTS_ROOT="$(dirname "$ROOT")/ports"
+PORTS_ROOT="$(dirname "$ROOT")/roms/ports"
 [ -d "$ROOT" ] || { echo "package directory missing: $ROOT" >&2; exit 1; }
 for f in darklauncher titan-android-host-probe DARKLAUNCHER.sh install-game.sh README.md LEIA-ME-ANTES.txt games.json runtime.json controls.json ARM32-LINKER-PLAN.md BUILD-709-RECURSIVE-ELF-DEPENDENCIES.md build709-clash-royale-160402017-dependencies.json inventory-arm32-elf.py resolve-elf-dependencies.py titan_elf32_linker.h titan_elf32_linker.c titan_elf32_linker_test.c; do
   [ -s "$ROOT/$f" ] || { echo "missing package file: $f" >&2; exit 1; }
@@ -84,7 +84,7 @@ if [ -n "$ARCHIVE" ]; then
   [ -s "$ARCHIVE" ] || { echo "package ZIP missing: $ARCHIVE" >&2; exit 1; }
   unzip -tq "$ARCHIVE" >/dev/null
   listing="$(unzip -Z1 "$ARCHIVE")"
-  for f in darklauncher/darklauncher darklauncher/DARKLAUNCHER.sh darklauncher/install-game.sh darklauncher/ARM32-LINKER-PLAN.md darklauncher/BUILD-709-RECURSIVE-ELF-DEPENDENCIES.md darklauncher/build709-clash-royale-160402017-dependencies.json darklauncher/resolve-elf-dependencies.py darklauncher/titan_elf32_linker.c darklauncher/titan_elf32_linker.h darklauncher/LEIA-ME-ANTES.txt "ports/NEXTOS TITAN - Diagnostico.sh" ports/diagnose-r36s.sh ports/titan-android-host-probe ports/titan-graphics-probe ports/titan-art-image-probe ports/titan-binder-probe; do
+  for f in darklauncher/darklauncher darklauncher/DARKLAUNCHER.sh darklauncher/install-game.sh darklauncher/ARM32-LINKER-PLAN.md darklauncher/BUILD-709-RECURSIVE-ELF-DEPENDENCIES.md darklauncher/build709-clash-royale-160402017-dependencies.json darklauncher/resolve-elf-dependencies.py darklauncher/titan_elf32_linker.c darklauncher/titan_elf32_linker.h darklauncher/LEIA-ME-ANTES.txt "roms/ports/NEXTOS TITAN - Diagnostico.sh" roms/ports/diagnose-r36s.sh roms/ports/titan-android-host-probe roms/ports/titan-graphics-probe roms/ports/titan-art-image-probe roms/ports/titan-binder-probe; do
     printf '%s\n' "$listing" | grep -Fxq "$f" || { echo "ZIP entry missing: $f" >&2; exit 1; }
   done
   mkdir -p "$tmp/archive"

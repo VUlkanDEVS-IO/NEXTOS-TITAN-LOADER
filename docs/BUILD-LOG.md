@@ -3,7 +3,7 @@
 - Corrigido o teste Binder para expor `O_CLOEXEC` com o feature-test macro `_GNU_SOURCE` antes dos headers.
 - Corrigido o comando de montagem do ZIP que tratava incorretamente o caminho de destino do probe ART como outro operando de cópia.
 - Adicionada entrada clicável em EmulationStation (`Ports/NEXTOS TITAN - Diagnostico.sh`) e cópias dos probes ARMHF para a pasta `ports/`.
-- O relatório físico é salvo como `ports/nextos-r36s-diagnostic.txt`; a etapa ainda não comprova boot do ART ou execução do Clash Royale.
+- O relatório físico é salvo como `roms/ports/nextos-r36s-diagnostic.txt`; a etapa ainda não comprova boot do ART ou execução do Clash Royale.
 - Aguardar CI e depois validar no R36S real com o relatório gerado pelo aparelho.
 
 ## Build 697 — provider zlib guest-PCS (CI aprovado)

@@ -237,7 +237,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p dist/darklauncher/imports dist/darklauncher/installed dist/darklauncher/android-root
-          mkdir -p dist/ports/android-root
+          mkdir -p dist/roms/ports/android-root
           cp builds/nextos-titan-loader dist/darklauncher/darklauncher
           cp builds/titan-android-host-probe dist/darklauncher/titan-android-host-probe
           cp builds/titan-graphics-probe dist/darklauncher/titan-graphics-probe
@@ -265,10 +265,10 @@ jobs:
           cp docs/BUILD-717-BINDER-UAPI-PREFLIGHT.md dist/darklauncher/
           cp source/TitanRuntime/clash-royale-arm32-modules.json dist/darklauncher/
           cp scripts/diagnose-r36s.sh dist/darklauncher/
-          cp scripts/NEXTOS-TITAN-DIAGNOSTIC.sh dist/ports/NEXTOS\ TITAN\ -\ Diagnostico.sh
-          cp scripts/diagnose-r36s.sh dist/ports/
-          cp builds/titan-android-host-probe builds/titan-graphics-probe builds/titan-art-image-probe builds/titan-binder-probe dist/ports/
-          touch dist/ports/android-root/.keep
+          cp scripts/NEXTOS-TITAN-DIAGNOSTIC.sh dist/roms/ports/NEXTOS\ TITAN\ -\ Diagnostico.sh
+          cp scripts/diagnose-r36s.sh dist/roms/ports/
+          cp builds/titan-android-host-probe builds/titan-graphics-probe builds/titan-art-image-probe builds/titan-binder-probe dist/roms/ports/
+          touch dist/roms/ports/android-root/.keep
           cp source/AndroidHost/titan_android_host_probe.h source/AndroidHost/titan_android_host_probe.c source/AndroidHost/titan_android_host_probe_main.c source/AndroidHost/titan_android_host_probe_test.c source/AndroidHost/titan_graphics_probe.h source/AndroidHost/titan_graphics_probe.c source/AndroidHost/titan_graphics_probe_main.c source/AndroidHost/titan_graphics_probe_test.c source/AndroidHost/titan_binder_probe.h source/AndroidHost/titan_binder_probe.c source/AndroidHost/titan_binder_probe_main.c source/AndroidHost/titan_binder_probe_test.c source/AndroidHost/titan_art_runtime_probe_main.c dist/darklauncher/
           cp source/TitanRuntime/include/titan_art_runtime.h source/TitanRuntime/src/titan_art_runtime.c source/TitanRuntime/src/titan_art_runtime_test.c dist/darklauncher/
           cat > dist/darklauncher/LEIA-ME-ANTES.txt <<'EOF'
@@ -279,9 +279,9 @@ jobs:
           1. Extraia a pasta darklauncher para o cartao SD.
           2. Coloque o arquivo clash-royale.apk (ou nome contendo clash/royale), brawl-stars.apk (ou nome contendo brawl/stars), XAPK ou APKM em darklauncher/imports/.
           3. Execute sh DARKLAUNCHER.sh a partir da pasta darklauncher.
-          4. Em EmulationStation > Ports, execute NEXTOS TITAN - Diagnostico para testar o R36S.
-          5. Envie o arquivo ports/nextos-r36s-diagnostic.txt para analisarmos o hardware real.
           4. Na tela Import, selecione o jogo e pressione A para preparar/extrair os arquivos.
+          5. Em EmulationStation > Ports, execute NEXTOS TITAN - Diagnostico para testar o R36S.
+          6. Envie o arquivo roms/ports/nextos-r36s-diagnostic.txt para analisarmos o hardware real.
 
           PREPARADO significa somente extraido no cartao SD; nao e instalacao Android.
 
@@ -296,11 +296,11 @@ jobs:
           Requer SDL2 e userspace ARMHF compativeis fornecidos pelo firmware. A compilacao no Actions nao substitui teste no R36S fisico.
           EOF
           chmod 755 dist/darklauncher/resolve-elf-dependencies.py
-          chmod 755 dist/ports/NEXTOS\ TITAN\ -\ Diagnostico.sh dist/ports/diagnose-r36s.sh dist/ports/titan-android-host-probe dist/ports/titan-graphics-probe dist/ports/titan-art-image-probe dist/ports/titan-binder-probe
+          chmod 755 dist/roms/ports/NEXTOS\ TITAN\ -\ Diagnostico.sh dist/roms/ports/diagnose-r36s.sh dist/roms/ports/titan-android-host-probe dist/roms/ports/titan-graphics-probe dist/roms/ports/titan-art-image-probe dist/roms/ports/titan-binder-probe
           chmod 755 dist/darklauncher/DARKLAUNCHER.sh dist/darklauncher/install-game.sh dist/darklauncher/diagnose-r36s.sh dist/darklauncher/darklauncher dist/darklauncher/titan-android-host-probe dist/darklauncher/titan-graphics-probe dist/darklauncher/titan-art-image-probe
           touch dist/darklauncher/imports/.keep dist/darklauncher/installed/.keep dist/darklauncher/android-root/.keep
           cd dist
-          zip -qr ../darklauncher-r36s-armhf.zip darklauncher ports
+          zip -qr ../darklauncher-r36s-armhf.zip darklauncher roms
       - name: Validate assembled R36S package and installer staging
         run: |
           set -euo pipefail
