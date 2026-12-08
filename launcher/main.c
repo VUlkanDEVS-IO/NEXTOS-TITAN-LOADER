@@ -151,7 +151,6 @@ static void footer(SDL_Renderer*r,const char*keys){
  fit(r,20,448,notice,1,p->muted,600);
 }
 
-static void badge(SDL_Renderer*r,const App*a,int x,int y){const Palette*p=P();if(a->extracted){box(r,x,y,84,16,p->good);txt(r,x+5,y+5,"EXTRAIDO",1,p->bg,-1);}else{box(r,x,y,102,16,p->warn);txt(r,x+4,y+5,"NAO EXTRAIDO",1,p->bg,-1);}}
 static void library(SDL_Renderer*r){
  const Palette*p=P();char total[32];
  header(r,"MINHA BIBLIOTECA");
