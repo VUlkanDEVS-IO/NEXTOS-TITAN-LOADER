@@ -2,17 +2,20 @@
 """Unit tests for Titan Android APEX/CAPEX container handling."""
 from __future__ import annotations
 
-import sys
+import importlib.util
 import tempfile
 import unittest
 import zipfile
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-from extract_titan_core_candidate import (  # noqa: E402
-    decompress_capex,
-    validate_apex_archive,
-)
+MODULE_PATH = Path(__file__).resolve().with_name("extract-titan-core-candidate.py")
+SPEC = importlib.util.spec_from_file_location("titan_core_candidate", MODULE_PATH)
+if SPEC is None or SPEC.loader is None:
+    raise RuntimeError(f"Cannot load extractor module: {MODULE_PATH}")
+MODULE = importlib.util.module_from_spec(SPEC)
+SPEC.loader.exec_module(MODULE)
+decompress_capex = MODULE.decompress_capex
+validate_apex_archive = MODULE.validate_apex_archive
 
 
 class ApexContainerTests(unittest.TestCase):
