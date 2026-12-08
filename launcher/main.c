@@ -34,7 +34,7 @@ static char notice[128]="COPIE APK / XAPK / APKM PARA A PASTA APK";
 static SDL_GameController *controller;
 static SDL_Joystick *joystick;
 static SDL_Renderer *global_renderer;
-static int raw_a=0,raw_b=1,raw_x=3,raw_y=2,raw_select=8,raw_start=9;
+static int raw_a=0,raw_b=1,raw_x=2,raw_y=3,raw_select=8,raw_start=9;
 static const uint8_t font[36][7]={
 {14,17,17,31,17,17,17},{30,17,17,30,17,17,30},{14,17,16,16,16,17,14},{30,17,17,17,17,17,30},
 {31,16,16,30,16,16,31},{31,16,16,30,16,16,16},{14,17,16,23,17,17,15},{17,17,17,31,17,17,17},

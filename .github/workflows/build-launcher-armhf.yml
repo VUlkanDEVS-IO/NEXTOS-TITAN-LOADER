@@ -222,7 +222,7 @@ jobs:
         run: |
           set -euo pipefail
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends libsdl2-dev
+          sudo apt-get install -y --no-install-recommends libsdl2-dev zlib1g-dev
           mkdir -p screenshots
           cc -std=c11 -O2 -Wall -Wextra -Werror $(pkg-config --cflags sdl2) launcher/main.c launcher/apk_metadata.c launcher/runtime_adapter.c -o /tmp/nextos-launcher-preview $(pkg-config --libs sdl2) -lz
           SDL_VIDEODRIVER=dummy SDL_RENDER_DRIVER=software DARKLOADER_CAPTURE=1 /tmp/nextos-launcher-preview
@@ -248,7 +248,7 @@ jobs:
           cp scripts/DARK-LOADER-PORT.sh "$PORT/Dark Loader.sh"
           cp docs/TITAN-MINIMAL-RUNTIME.md "$APP/TITAN-MINIMAL-RUNTIME.md"
           printf '0\n' > "$APP/theme.cfg"
-          printf 'A=0\nB=1\nX=3\nY=2\nSELECT=8\nSTART=9\n' > "$APP/controls.cfg"
+          printf 'A=0\nB=1\nX=2\nY=3\nSELECT=8\nSTART=9\n' > "$APP/controls.cfg"
           printf 'Cached APK labels and icons are stored here.\n' > "$APP/cache/README.txt"
           printf '%s\n' 'Place user-supplied APK/XAPK/APKM/APKS files here.' > "$APP/apk/README.txt"
           printf '%s\n' 'Extracted app payloads are stored here.' > "$APP/extracted/README.txt"
