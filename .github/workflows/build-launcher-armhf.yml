@@ -137,7 +137,7 @@ jobs:
             qemu-arm -L /usr/arm-linux-gnueabihf /tmp/titan-ehabi-armhf-test
             arm-linux-gnueabihf-gcc $CFLAGS -Isource/TitanRuntime/include source/TitanRuntime/src/titan_ehabi_unwinder.c source/TitanRuntime/src/titan_ehabi_unwind_test.c -o /tmp/titan-ehabi-unwind-armhf-test
             qemu-arm -L /usr/arm-linux-gnueabihf /tmp/titan-ehabi-unwind-armhf-test
-            arm-linux-gnueabihf-gcc $CFLAGS $(pkg-config --cflags sdl2) launcher/main.c launcher/runtime_adapter.c -o builds/nextos-titan-loader $(pkg-config --libs sdl2)
+            arm-linux-gnueabihf-gcc $CFLAGS $(pkg-config --cflags sdl2) launcher/main.c launcher/apk_metadata.c launcher/runtime_adapter.c -o builds/nextos-titan-loader $(pkg-config --libs sdl2) -Wl,-Bstatic -lz -Wl,-Bdynamic
             arm-linux-gnueabihf-gcc $CFLAGS -Isource/AndroidHost source/AndroidHost/titan_android_host_probe.c source/AndroidHost/titan_android_host_probe_main.c -o builds/titan-android-host-probe
             arm-linux-gnueabihf-gcc $CFLAGS -Isource/AndroidHost source/AndroidHost/titan_android_host_probe.c source/AndroidHost/titan_android_host_probe_test.c -o /tmp/titan-android-host-probe-armhf-test
             qemu-arm -L /usr/arm-linux-gnueabihf /tmp/titan-android-host-probe-armhf-test
@@ -224,7 +224,7 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends libsdl2-dev
           mkdir -p screenshots
-          cc -std=c11 -O2 -Wall -Wextra -Werror $(pkg-config --cflags sdl2) launcher/main.c launcher/runtime_adapter.c -o /tmp/nextos-launcher-preview $(pkg-config --libs sdl2)
+          cc -std=c11 -O2 -Wall -Wextra -Werror $(pkg-config --cflags sdl2) launcher/main.c launcher/apk_metadata.c launcher/runtime_adapter.c -o /tmp/nextos-launcher-preview $(pkg-config --libs sdl2) -lz
           SDL_VIDEODRIVER=dummy SDL_RENDER_DRIVER=software DARKLOADER_CAPTURE=1 /tmp/nextos-launcher-preview
       - uses: actions/upload-artifact@v4
         with:
@@ -238,15 +238,18 @@ jobs:
           set -euo pipefail
           PORT="dist/roms/ports"
           APP="$PORT/darkloader"
-          mkdir -p "$APP/apk" "$APP/extracted" "$APP/runtime" "$APP/logs"
+          mkdir -p "$APP/apk" "$APP/extracted" "$APP/runtime" "$APP/logs" "$APP/cache"
           cp builds/nextos-titan-loader "$APP/darkloader"
           cp launcher/runtime_adapter.c launcher/runtime_adapter.h "$APP/"
+          cp launcher/apk_metadata.c launcher/apk_metadata.h "$APP/"
           cp DARKLOADER.sh "$APP/DARKLOADER.sh"
           cp scripts/manage-apk.sh "$APP/manage-apk.sh"
           cp README.txt "$APP/README.txt"
           cp scripts/DARK-LOADER-PORT.sh "$PORT/Dark Loader.sh"
           cp docs/TITAN-MINIMAL-RUNTIME.md "$APP/TITAN-MINIMAL-RUNTIME.md"
           printf '0\n' > "$APP/theme.cfg"
+          printf 'A=0\nB=1\nX=3\nY=2\nSELECT=8\nSTART=9\n' > "$APP/controls.cfg"
+          printf 'Cached APK labels and icons are stored here.\n' > "$APP/cache/README.txt"
           printf '%s\n' 'Place user-supplied APK/XAPK/APKM/APKS files here.' > "$APP/apk/README.txt"
           printf '%s\n' 'Extracted app payloads are stored here.' > "$APP/extracted/README.txt"
           cp docs/TITAN-RUNTIME-AREA.txt "$APP/runtime/README.txt"

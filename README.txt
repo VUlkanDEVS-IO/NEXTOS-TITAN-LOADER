@@ -1,11 +1,9 @@
-# DARK LOADER — R36S / ArkOS4Clone
+# Dark Loader — Build 722
 
-Extraia este ZIP na raiz do cartão SD e abra EmulationStation > Ports > Dark Loader.
+Extract the ZIP at the SD card root and open EmulationStation → Ports → Dark Loader. Place APK, XAPK, APKM or APKS files in \`roms/ports/darkloader/apk/\`.
 
-Copie vários arquivos APK, XAPK, APKM ou APKS para \`roms/ports/darkloader/apk/\`. A biblioteca detecta os arquivos automaticamente. D-pad seleciona; A abre detalhes; Y extrai; X abre a confirmação para apagar; Start alterna os temas Magma e Oceano.
+The library reads the app label from AndroidManifest.xml/resources.arsc and extracts density-specific PNG launcher icons when available. PNG icons are decoded locally; APKs that only contain adaptive XML or WebP icon variants use the generated fallback tile, while their real app label is still displayed.
 
-O conteúdo extraído fica em \`roms/ports/darkloader/extracted/\`. A tela mostra se cada pacote está extraído ou não.
+Controls: A opens details. B is a safe secondary select/back control and does not exit from the library. Start and Select both open the theme screen. Generic SDL joystick button numbers can be changed in \`controls.cfg\`.
 
-**Importante:** extraído significa somente conteúdo preparado no cartão. Não significa instalação Android nem execução do jogo. O núcleo Titan ainda não está integrado: TITAN CORE NOT INTEGRATED. O launcher só encaminha o aplicativo quando \`runtime/titan-launch\` e \`runtime/TITAN_RUNTIME_READY\` existirem após testes reais.
-
-Não inclui firmware Android, SystemUI, Settings ou imagem completa do Android. Não altera os APKs oficiais.
+The library extracts packages but does not yet run official Android APKs; Titan execution remains fail-closed until its runtime is integrated and validated.

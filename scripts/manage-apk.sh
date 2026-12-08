@@ -54,6 +54,12 @@ case "$ACTION" in
             has_manifest "$inner" || { rm -rf "$TMP"; echo "NESTED_APK_MANIFEST_MISSING"; exit 16; }
         done < "$TMP/nested-apks.txt"
         [ "$FOUND" -eq 1 ] || { rm -rf "$TMP"; echo "NO_APK_SPLITS_FOUND"; exit 17; }
+        BASE_CANDIDATE="$(find "$TMP/contents" -type f -name 'base.apk' -print | sed -n '1p')"
+        if [ -z "$BASE_CANDIDATE" ]; then
+            BASE_CANDIDATE="$(find "$TMP/contents" -type f -name '*.apk' -print | sed -n '1p')"
+        fi
+        [ -n "$BASE_CANDIDATE" ] && [ -f "$BASE_CANDIDATE" ] || { rm -rf "$TMP"; echo "BASE_APK_NOT_FOUND"; exit 18; }
+        cp "$BASE_CANDIDATE" "$TMP/base.apk"
     fi
     printf '%s\n' "$NAME" > "$TMP/APP_SOURCE.txt"
     printf '%s\n' "Extracted for Titan only. This is not Android installation and does not prove that the app can launch." > "$TMP/STATUS.txt"

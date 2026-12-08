@@ -14,10 +14,11 @@
 #include <sys/wait.h>
 #include <unistd.h>
 #include "runtime_adapter.h"
+#include "apk_metadata.h"
 #define W 640
 #define H 480
 #define VISIBLE 4
-typedef struct { char name[256],slug[128],type[8]; unsigned long long bytes; int extracted; } App;
+typedef struct { char name[256],title[128],slug[128],type[8],icon_file[320]; unsigned long long bytes; int extracted; SDL_Texture *icon; } App;
 typedef struct { Uint8 bg[3],panel[3],panel2[3],accent[3],fg[3],muted[3],good[3],warn[3],bad[3]; } Palette;
 static const Palette palettes[3]={
  {{10,13,22},{19,25,39},{30,40,59},{255,126,44},{242,246,253},{137,155,180},{88,215,145},{255,190,82},{255,103,112}},
@@ -31,6 +32,9 @@ static size_t app_count,app_capacity;
 static int selected,offset,screen,delete_choice,theme_id,running=1;
 static char notice[128]="COPIE APK / XAPK / APKM PARA A PASTA APK";
 static SDL_GameController *controller;
+static SDL_Joystick *joystick;
+static SDL_Renderer *global_renderer;
+static int raw_a=0,raw_b=1,raw_x=3,raw_y=2,raw_select=8,raw_start=9;
 static const uint8_t font[36][7]={
 {14,17,17,31,17,17,17},{30,17,17,30,17,17,30},{14,17,16,16,16,17,14},{30,17,17,17,17,17,30},
 {31,16,16,30,16,16,31},{31,16,16,30,16,16,16},{14,17,16,23,17,17,15},{17,17,17,31,17,17,17},
@@ -61,8 +65,55 @@ static int safe_name(const char*s){return s&&*s&&strlen(s)<255&&s[0]!='.'&&!strc
 static void slugify(const char*name,char out[128]){size_t j=0;int dash=0;for(size_t i=0;name[i]&&j<126;i++){unsigned char c=(unsigned char)name[i];if(isalnum(c)){out[j++]=(char)tolower(c);dash=0;}else if(!dash&&j){out[j++]='-';dash=1;}}while(j&&out[j-1]=='-')j--;if(!j){strcpy(out,"android-app");return;}out[j]='\0';}
 static int marked(const char*slug){char p[320];struct stat st;if(snprintf(p,sizeof(p),"./extracted/%s/.darkloader-extracted",slug)>=(int)sizeof(p))return 0;return stat(p,&st)==0&&S_ISREG(st.st_mode);}
 static int cmp_app(const void*a,const void*b){return strcasecmp(((const App*)a)->name,((const App*)b)->name);}
+static void fallback_title(const char *filename,char output[128]){
+ size_t length=strlen(filename),limit=length,out=0;
+ for(size_t i=length;i>0;i--){if(filename[i-1]=='.'){limit=i-1;break;}}
+ for(size_t i=0;i<limit&&out<126;i++){char c=filename[i];output[out++]=(c=='_'||c=='-')?' ':c;}
+ while(out>0&&output[out-1]==' ')out--;output[out]='\0';
+ if(out==0)strcpy(output,"ANDROID APP");
+}
+static void load_app_metadata(App *app){
+ char apk_path[384],cache_dir[256],icon_path[384],label[128];struct stat st;
+ app->icon=NULL;app->icon_file[0]='\0';fallback_title(app->name,app->title);apk_path[0]='\0';
+ if(app->extracted){
+  int n=snprintf(apk_path,sizeof(apk_path),"./extracted/%s/base.apk",app->slug);
+  if(n<0||(size_t)n>=sizeof(apk_path)||stat(apk_path,&st)!=0||!S_ISREG(st.st_mode))apk_path[0]='\0';
+ }
+ if(apk_path[0]=='\0'&&strcmp(app->type,"APK")==0){
+  int n=snprintf(apk_path,sizeof(apk_path),"./apk/%s",app->name);
+  if(n<0||(size_t)n>=sizeof(apk_path)||stat(apk_path,&st)!=0||!S_ISREG(st.st_mode)||st.st_size<8)apk_path[0]='\0';
+ }
+ if(apk_path[0]=='\0')return;
+ if(snprintf(cache_dir,sizeof(cache_dir),"./cache/%s",app->slug)>=(int)sizeof(cache_dir))return;
+ if((mkdir("./cache",0755)!=0&&errno!=EEXIST)||(mkdir(cache_dir,0755)!=0&&errno!=EEXIST))return;
+ if(snprintf(icon_path,sizeof(icon_path),"%s/icon.png",cache_dir)>=(int)sizeof(icon_path))return;
+ unlink(icon_path);label[0]='\0';
+ (void)apk_metadata_extract(apk_path,label,sizeof(label),icon_path);
+ if(label[0]!='\0')snprintf(app->title,sizeof(app->title),"%s",label);
+ if(global_renderer&&stat(icon_path,&st)==0&&S_ISREG(st.st_mode)&&st.st_size>8){
+  SDL_Surface *surface=apk_png_load(icon_path);
+  if(surface){app->icon=SDL_CreateTextureFromSurface(global_renderer,surface);SDL_FreeSurface(surface);}
+ }
+ if(app->icon)snprintf(app->icon_file,sizeof(app->icon_file),"%s",icon_path);
+}
+static void load_controls(void){
+ FILE *f=fopen("./controls.cfg","r");char line[96],key[32];int value;
+ if(!f)return;
+ while(fgets(line,sizeof(line),f)){
+  if(sscanf(line,"%31[^=]=%d",key,&value)!=2||value<0||value>63)continue;
+  if(!strcmp(key,"A"))raw_a=value;else if(!strcmp(key,"B"))raw_b=value;
+  else if(!strcmp(key,"X"))raw_x=value;else if(!strcmp(key,"Y"))raw_y=value;
+  else if(!strcmp(key,"SELECT"))raw_select=value;else if(!strcmp(key,"START"))raw_start=value;
+ }
+ fclose(f);
+}
+static void destroy_app_icons(void){
+ if(!global_renderer)return;
+ for(size_t i=0;i<app_count;i++){if(apps[i].icon){SDL_DestroyTexture(apps[i].icon);apps[i].icon=NULL;}}
+}
 static App*current(void){return selected>=0&&(size_t)selected<app_count?&apps[selected]:NULL;}
 static void refresh(void){
+ destroy_app_icons();
  DIR*d=opendir("./apk");struct dirent*e;app_count=0;
  if(!d){mkdir("./apk",0755);d=opendir("./apk");}
  if(!d){strcpy(notice,"NAO FOI POSSIVEL ABRIR APK/");return;}
@@ -70,7 +121,7 @@ static void refresh(void){
   if(snprintf(p,sizeof(p),"./apk/%s",e->d_name)>=(int)sizeof(p)||lstat(p,&st)!=0||!S_ISREG(st.st_mode))continue;
   if(app_count==app_capacity){size_t n=app_capacity?app_capacity*2:16;App*q=(App*)realloc(apps,n*sizeof(*apps));if(!q){strcpy(notice,"MEMORIA INSUFICIENTE");break;}apps=q;app_capacity=n;}
   App*a=&apps[app_count++];memset(a,0,sizeof(*a));snprintf(a->name,sizeof(a->name),"%s",e->d_name);slugify(e->d_name,a->slug);
-  a->bytes=(unsigned long long)st.st_size;strcpy(a->type,suffix(e->d_name,".xapk")?"XAPK":suffix(e->d_name,".apkm")?"APKM":suffix(e->d_name,".apks")?"APKS":"APK");a->extracted=marked(a->slug);
+  a->bytes=(unsigned long long)st.st_size;strcpy(a->type,suffix(e->d_name,".xapk")?"XAPK":suffix(e->d_name,".apkm")?"APKM":suffix(e->d_name,".apks")?"APKS":"APK");a->extracted=marked(a->slug);load_app_metadata(a);
  }
  closedir(d);qsort(apps,app_count,sizeof(*apps),cmp_app);if(!app_count)selected=offset=0;else if((size_t)selected>=app_count)selected=(int)app_count-1;
  if(selected<offset) offset=selected;
@@ -106,18 +157,12 @@ static void draw_chip(SDL_Renderer*r,int x,int y,const char*label,const Uint8*bg
  box(r,x,y,w,17,bg);
  txt(r,x+6,y+5,label,1,fg,-1);
 }
-static void draw_app_title(SDL_Renderer*r,int x,int y,const char*filename,int scale,const Uint8*c,int width){
- char title[128];size_t n=strlen(filename),limit=n,out=0;
- for(size_t i=n;i>0;i--){if(filename[i-1]=='.'){limit=i-1;break;}}
- for(size_t i=0;i<limit&&out<sizeof(title)-1;i++){
-  char ch=filename[i];title[out++]=(ch=='_'||ch=='-')?' ':ch;
- }
- while(out>0&&title[out-1]==' ')out--;
- title[out]='\0';
- fit(r,x,y,out?title:"ANDROID APP",scale,c,width);
+static void draw_app_title(SDL_Renderer*r,int x,int y,const char*title,int scale,const Uint8*c,int width){
+ fit(r,x,y,title,scale,c,width);
 }
 static void draw_app_icon(SDL_Renderer*r,const App*a,int x,int y,int size){
- const Palette*p=P();unsigned int hash=2166136261u;
+ const Palette*p=P();if(a->icon){SDL_Rect dst={x,y,size,size};SDL_RenderCopy(r,a->icon,NULL,&dst);outline(r,x,y,size,size,p->muted);return;}
+ unsigned int hash=2166136261u;
  for(size_t i=0;a->slug[i];i++){hash^=(unsigned char)a->slug[i];hash*=16777619u;}
  Uint8 icon[3]={(Uint8)(65+(hash&127u)),(Uint8)(55+((hash>>8)&127u)),(Uint8)(70+((hash>>16)&127u))};
  box(r,x,y,size,size,p->panel2);outline(r,x,y,size,size,p->muted);
@@ -176,7 +221,7 @@ static void library(SDL_Renderer*r){
    outline(r,x,y,207,130,(int)index==selected?p->accent:p->panel2);
    if((int)index==selected)box(r,x+1,y+1,3,128,p->accent);
    draw_app_icon(r,a,x+12,y+19,58);
-   draw_app_title(r,x+82,y+20,a->name,1,p->fg,114);
+   draw_app_title(r,x+82,y+20,a->title,1,p->fg,114);
    draw_chip(r,x+82,y+43,a->type,p->panel2,p->muted);
    if(a->extracted)draw_chip(r,x+82,y+68,"EXTRAIDO",p->good,p->bg);
    else draw_chip(r,x+82,y+68,"PENDENTE",p->warn,p->bg);
@@ -194,7 +239,7 @@ static void library(SDL_Renderer*r){
  App*a=current();
  if(a){
   draw_app_icon(r,a,508,151,62);
-  draw_app_title(r,467,224,a->name,1,p->fg,142);
+  draw_app_title(r,467,224,a->title,1,p->fg,142);
   txt(r,467,246,a->type,1,p->muted,-1);
   if(a->extracted)draw_chip(r,467,266,"EXTRAIDO",p->good,p->bg);
   else draw_chip(r,467,266,"NAO EXTRAIDO",p->warn,p->bg);
@@ -207,7 +252,7 @@ static void library(SDL_Renderer*r){
   txt(r,471,218,"ADICIONE SEUS",1,p->muted,-1);
   txt(r,471,237,"ARQUIVOS APK",1,p->muted,-1);
  }
- footer(r,"A DETALHES   Y EXTRAIR   X APAGAR   START TEMAS   B SAIR");
+ footer(r,"A DETALHES   Y EXTRAIR   X APAGAR   START/SELECT TEMAS");
 }
 
 static void details(SDL_Renderer*r){
@@ -216,7 +261,7 @@ static void details(SDL_Renderer*r){
  header(r,"DETALHES DO APLICATIVO");
  box(r,18,111,604,275,p->panel);outline(r,18,111,604,275,p->panel2);
  draw_app_icon(r,a,43,137,92);
- draw_app_title(r,156,145,a->name,2,p->fg,435);
+ draw_app_title(r,156,145,a->title,2,p->fg,435);
  txt(r,156,177,a->type,1,p->muted,-1);
  if(a->extracted)draw_chip(r,156,198,"EXTRAIDO NO CARTAO",p->good,p->bg);
  else draw_chip(r,156,198,"AINDA NAO EXTRAIDO",p->warn,p->bg);
@@ -237,7 +282,7 @@ static void delete_screen(SDL_Renderer*r){
  header(r,"CONFIRMAR EXCLUSAO");
  box(r,40,111,560,275,p->panel);outline(r,40,111,560,275,p->bad);
  txt(r,64,139,"APAGAR ARQUIVOS DE:",1,p->muted,-1);
- draw_app_title(r,64,165,a->name,2,p->fg,500);
+ draw_app_title(r,64,165,a->title,2,p->fg,500);
  for(int i=0;i<3;i++){
   int y=221+i*43;
   if(i==delete_choice){box(r,60,y-8,520,34,p->panel2);outline(r,60,y-8,520,34,p->bad);draw_circle(r,78,y+8,4,p->bad);}
@@ -300,7 +345,8 @@ static void activate(void){
 
 static void extract_action(void){if(screen==LIBRARY||screen==DETAILS)extract_app();else if(screen==SETTINGS){refresh();strcpy(notice,"BIBLIOTECA ATUALIZADA");}}
 static void delete_action(void){if((screen==LIBRARY||screen==DETAILS)&&current()){delete_choice=DELETE_ORIGINAL;screen=DELETE_SCREEN;}}
-static void back_action(void){if(screen==LIBRARY)running=0;else if(screen==DELETE_SCREEN)screen=DETAILS;else screen=LIBRARY;}
+static void back_action(void){if(screen==LIBRARY){strcpy(notice,"START OU SELECT ABRE OS TEMAS");return;}else if(screen==DELETE_SCREEN)screen=DETAILS;else screen=LIBRARY;}
+static void open_settings(void){screen=screen==SETTINGS?LIBRARY:SETTINGS;}
 static void render(SDL_Renderer*r){if(screen==LIBRARY)library(r);else if(screen==DETAILS)details(r);else if(screen==DELETE_SCREEN)delete_screen(r);else settings(r);}
 int main(void){
  int capture=getenv("DARKLOADER_CAPTURE")!=NULL;
@@ -310,8 +356,8 @@ int main(void){
  SDL_Renderer*r=SDL_CreateRenderer(w,-1,capture?SDL_RENDERER_SOFTWARE:(SDL_RENDERER_ACCELERATED|SDL_RENDERER_PRESENTVSYNC));
  if(!r)r=SDL_CreateRenderer(w,-1,SDL_RENDERER_SOFTWARE);
  if(!r){SDL_DestroyWindow(w);SDL_Quit();return 1;}
- SDL_RenderSetLogicalSize(r,W,H);mkdir("./apk",0755);mkdir("./extracted",0755);mkdir("./runtime",0755);mkdir("./logs",0755);load_theme();refresh();
- if(SDL_NumJoysticks()>0&&SDL_IsGameController(0))controller=SDL_GameControllerOpen(0);
+ SDL_RenderSetLogicalSize(r,W,H);mkdir("./apk",0755);mkdir("./extracted",0755);mkdir("./runtime",0755);mkdir("./logs",0755);mkdir("./cache",0755);load_theme();global_renderer=r;load_controls();refresh();
+ if(SDL_NumJoysticks()>0){if(SDL_IsGameController(0))controller=SDL_GameControllerOpen(0);if(controller==NULL)joystick=SDL_JoystickOpen(0);}
  if(capture){
   mkdir("./screenshots",0755);
   if(app_count==0){
@@ -335,10 +381,20 @@ int main(void){
  }
  while(running){SDL_Event e;while(SDL_PollEvent(&e)){if(e.type==SDL_QUIT)running=0;
   if(e.type==SDL_KEYDOWN)switch(e.key.keysym.sym){case SDLK_UP:up();break;case SDLK_DOWN:down();break;case SDLK_LEFT:left();break;case SDLK_RIGHT:right();break;case SDLK_RETURN:case SDLK_SPACE:activate();break;case SDLK_y:extract_action();break;case SDLK_x:delete_action();break;case SDLK_TAB:screen=SETTINGS;break;case SDLK_r:refresh();strcpy(notice,"BIBLIOTECA ATUALIZADA");break;case SDLK_ESCAPE:case SDLK_BACKSPACE:back_action();break;default:break;}
-  if(e.type==SDL_CONTROLLERBUTTONDOWN)switch(e.cbutton.button){case SDL_CONTROLLER_BUTTON_DPAD_UP:up();break;case SDL_CONTROLLER_BUTTON_DPAD_DOWN:down();break;case SDL_CONTROLLER_BUTTON_DPAD_LEFT:left();break;case SDL_CONTROLLER_BUTTON_DPAD_RIGHT:right();break;case SDL_CONTROLLER_BUTTON_A:activate();break;case SDL_CONTROLLER_BUTTON_B:back_action();break;case SDL_CONTROLLER_BUTTON_Y:extract_action();break;case SDL_CONTROLLER_BUTTON_X:delete_action();break;case SDL_CONTROLLER_BUTTON_START:screen=screen==SETTINGS?LIBRARY:SETTINGS;break;case SDL_CONTROLLER_BUTTON_BACK:refresh();strcpy(notice,"BIBLIOTECA ATUALIZADA");break;default:break;}
+  if(e.type==SDL_CONTROLLERBUTTONDOWN)switch(e.cbutton.button){case SDL_CONTROLLER_BUTTON_DPAD_UP:up();break;case SDL_CONTROLLER_BUTTON_DPAD_DOWN:down();break;case SDL_CONTROLLER_BUTTON_DPAD_LEFT:left();break;case SDL_CONTROLLER_BUTTON_DPAD_RIGHT:right();break;case SDL_CONTROLLER_BUTTON_A:activate();break;case SDL_CONTROLLER_BUTTON_B:if(screen==LIBRARY)activate();else back_action();break;case SDL_CONTROLLER_BUTTON_Y:extract_action();break;case SDL_CONTROLLER_BUTTON_X:delete_action();break;case SDL_CONTROLLER_BUTTON_START:case SDL_CONTROLLER_BUTTON_BACK:open_settings();break;default:break;}
+  if(e.type==SDL_JOYBUTTONDOWN&&controller==NULL){
+   int b=(int)e.jbutton.button;
+   if(b==raw_start||b==raw_select)open_settings();
+   else if(b==raw_a)activate();
+   else if(b==raw_b){if(screen==LIBRARY)activate();else back_action();}
+   else if(b==raw_x)delete_action();
+   else if(b==raw_y)extract_action();
+  }
  }
  render(r);SDL_RenderPresent(r);SDL_Delay(8);}
  if(controller) SDL_GameControllerClose(controller);
+ if(joystick)SDL_JoystickClose(joystick);
+ destroy_app_icons();
  free(apps);
  SDL_DestroyRenderer(r);
  SDL_DestroyWindow(w);
