@@ -290,25 +290,46 @@ static int parse_manifest(const uint8_t *data, size_t size, ManifestInfo *info) 
     return found;
 }
 
+static int icon_png_score(const char *path) {
+    size_t n = strlen(path);
+    if (n < 4 || strcasecmp(path + n - 4, ".png") != 0) return -1;
+    if (strstr(path, "xxxhdpi")) return 6;
+    if (strstr(path, "xxhdpi")) return 5;
+    if (strstr(path, "xhdpi")) return 4;
+    if (strstr(path, "hdpi")) return 3;
+    if (strstr(path, "mdpi")) return 2;
+    if (strstr(path, "ldpi")) return 1;
+    if (strstr(path, "anydpi") || strstr(path, "nodpi")) return 0;
+    return 2;
+}
+
 static int resource_value(const uint8_t *data, size_t size, uint32_t wanted,
                           StringPool *global, uint8_t *value_type,
-                          uint32_t *value_data, char *string, size_t string_cap) {
+                          uint32_t *value_data, char *string, size_t string_cap,
+                          int prefer_png) {
     if (size < 12 || le16(data) != 0x0002u) return 0;
     uint32_t root_size = le32(data + 4);
     if (root_size > size || root_size < 12) return 0;
-    int found = 0;
+
+    int best_score = -1;
+    uint32_t best_string_index = 0;
+    int have_reference = 0;
+    uint32_t reference_value = 0;
+
     for (size_t offset = le16(data + 2); range_ok(root_size, offset, 8); ) {
         uint16_t type = le16(data + offset);
         uint16_t header_size = le16(data + offset + 2);
         uint32_t chunk_size = le32(data + offset + 4);
         if (chunk_size < header_size || chunk_size < 8 ||
             !range_ok(root_size, offset, chunk_size)) break;
+
         if (type == 0x0001u && offset == le16(data + 2)) {
             (void)pool_parse(data, root_size, offset, global);
         } else if (type == 0x0200u && header_size >= 284) {
             uint32_t package_id = le32(data + offset + 8);
             uint32_t type_id_offset = header_size >= 288 ?
                                       le32(data + offset + 284) : 0;
+
             for (size_t sub = offset + header_size;
                  range_ok(offset + chunk_size, sub, 8); ) {
                 uint16_t sub_type = le16(data + sub);
@@ -316,13 +337,14 @@ static int resource_value(const uint8_t *data, size_t size, uint32_t wanted,
                 uint32_t sub_size = le32(data + sub + 4);
                 if (sub_size < sub_header || sub_size < 8 ||
                     !range_ok(offset + chunk_size, sub, sub_size)) break;
+
                 if (sub_type == 0x0201u && sub_header >= 24) {
                     uint8_t type_id = data[sub + 8];
                     uint32_t entry_count = le32(data + sub + 12);
                     uint32_t entries_start = le32(data + sub + 16);
                     uint32_t full_type = (uint32_t)type_id + type_id_offset;
                     if (full_type <= 255 &&
-                        (package_id << 24 | (full_type << 16)) ==
+                        ((package_id << 24) | (full_type << 16)) ==
                         (wanted & 0xffff0000u) &&
                         entry_count <= 100000 &&
                         range_ok(sub_size, sub_header, (size_t)entry_count * 4)) {
@@ -339,19 +361,29 @@ static int resource_value(const uint8_t *data, size_t size, uint32_t wanted,
                                         range_ok(sub + sub_size, ent, (size_t)ent_size + 8)) {
                                         size_t val = ent + ent_size;
                                         if (le16(data + val) >= 8) {
-                                            *value_type = data[val + 3];
-                                            *value_data = le32(data + val + 4);
-                                            if (*value_type == 0x03u && string != NULL &&
-                                                string_cap > 0) {
-                                                const char *s = pool_get(global, *value_data);
-                                                if (s != NULL) {
-                                                    snprintf(string, string_cap, "%s", s);
-                                                } else {
-                                                    string[0] = '\0';
+                                            uint8_t candidate_type = data[val + 3];
+                                            uint32_t candidate_data = le32(data + val + 4);
+                                            if (candidate_type == 0x03u) {
+                                                const char *candidate = pool_get(global, candidate_data);
+                                                if (candidate != NULL) {
+                                                    if (!prefer_png) {
+                                                        *value_type = candidate_type;
+                                                        *value_data = candidate_data;
+                                                        if (string != NULL && string_cap > 0)
+                                                            snprintf(string, string_cap, "%s", candidate);
+                                                        return 1;
+                                                    }
+                                                    int score = icon_png_score(candidate);
+                                                    if (score > best_score) {
+                                                        best_score = score;
+                                                        best_string_index = candidate_data;
+                                                    }
                                                 }
+                                            } else if (candidate_type == 0x01u &&
+                                                       !have_reference) {
+                                                have_reference = 1;
+                                                reference_value = candidate_data;
                                             }
-                                            found = 1;
-                                            return 1;
                                         }
                                     }
                                 }
@@ -364,7 +396,22 @@ static int resource_value(const uint8_t *data, size_t size, uint32_t wanted,
         }
         offset += chunk_size;
     }
-    return found;
+
+    if (best_score >= 0) {
+        *value_type = 0x03u;
+        *value_data = best_string_index;
+        const char *best = pool_get(global, best_string_index);
+        if (string != NULL && string_cap > 0 && best != NULL)
+            snprintf(string, string_cap, "%s", best);
+        return 1;
+    }
+    if (have_reference) {
+        *value_type = 0x01u;
+        *value_data = reference_value;
+        if (string != NULL && string_cap > 0) string[0] = '\0';
+        return 1;
+    }
+    return 0;
 }
 
 static int resolve_resource_string(const uint8_t *table, size_t table_size,
@@ -378,7 +425,7 @@ static int resolve_resource_string(const uint8_t *table, size_t table_size,
         uint32_t value = 0;
         char candidate[1024] = {0};
         if (!resource_value(table, table_size, current, &global,
-                            &type, &value, candidate, sizeof(candidate))) break;
+                            &type, &value, candidate, sizeof(candidate), require_png)) break;
         if (type == 0x03u) {
             size_t n = strlen(candidate);
             int png = n >= 4 && strcasecmp(candidate + n - 4, ".png") == 0;
