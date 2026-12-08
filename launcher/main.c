@@ -17,7 +17,7 @@
 #include "apk_metadata.h"
 #define W 640
 #define H 480
-#define VISIBLE 4
+#define VISIBLE 4 /* R36S app-library page size */
 typedef struct { char name[256],title[128],slug[128],type[8]; unsigned long long bytes; int extracted; SDL_Texture *icon; } App;
 typedef struct { Uint8 bg[3],panel[3],panel2[3],accent[3],fg[3],muted[3],good[3],warn[3],bad[3]; } Palette;
 static const Palette palettes[3]={

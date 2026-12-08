@@ -6,4 +6,4 @@ The library reads the app label from AndroidManifest.xml/resources.arsc and extr
 
 Controls: A opens details. B is a safe secondary select/back control and does not exit from the library. Start and Select both open the theme screen. Generic SDL joystick button numbers can be changed in \`controls.cfg\`.
 
-The library extracts packages but does not yet run official Android APKs; Titan execution remains fail-closed until its runtime is integrated and validated.
+TITAN CORE NOT INTEGRATED: the library extracts packages but does not yet run official Android APKs. Launch remains fail-closed until the Android runtime is completed and validated.
