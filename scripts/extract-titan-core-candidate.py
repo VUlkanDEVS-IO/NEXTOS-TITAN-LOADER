@@ -73,8 +73,15 @@ def copy_node(src: Path, dst: Path) -> bool:
     return True
 
 def mount_apex_payload(apex_path: Path, dest_root: Path, work_root: Path) -> dict:
-    name = apex_path.name[:-5]
-    info = {"package": apex_path.name, "status": "not-extracted"}
+    if apex_path.name.endswith(".capex"):
+        suffix = ".capex"
+    else:
+        suffix = ".apex"
+    name = apex_path.name[:-len(suffix)]
+    info = {"package": apex_path.name, "source_path": str(apex_path), "status": "not-extracted"}
+    if suffix == ".capex":
+        info["status"] = "compressed-capex-needs-deapexer"
+        return info
     payload = work_root / (name + ".payload.img")
     with zipfile.ZipFile(apex_path) as archive:
         members = set(archive.namelist())
@@ -208,18 +215,46 @@ def main() -> int:
         if copy_node(system / rel, out / "system" / rel):
             copied.append(rel + "/")
 
+    # Some device builds place runtime/framework portions under product or
+    # system_ext. Copy only library/framework/config roots, never priv-app,
+    # system-app, SystemUI, Settings, or home-screen packages.
+    for partition_name in ("product", "system_ext"):
+        partition_root = system / partition_name
+        for rel in ("lib", "framework", "etc/permissions", "etc/vintf"):
+            if copy_node(partition_root / rel, out / partition_name / rel):
+                copied.append(partition_name + "/" + rel + "/")
+        for pattern in ("ld.config*", "public.libraries*.txt"):
+            for candidate in sorted((partition_root / "etc").glob(pattern)):
+                if copy_node(candidate, out / partition_name / "etc" / candidate.name):
+                    copied.append(partition_name + "/etc/" + candidate.name)
+
     for pattern in ("ld.config*", "public.libraries*.txt"):
         for candidate in sorted((system / "etc").glob(pattern)):
             if copy_node(candidate, out / "system" / "etc" / candidate.name):
                 copied.append("etc/" + candidate.name)
 
     apex_reports = []
+    apex_roots = (system, vendor)
     with tempfile.TemporaryDirectory(prefix="titan-apex-") as temp:
         work = Path(temp)
         for prefix in APEX_MODULES:
-            candidates = sorted((system / "apex").glob(prefix + "*.apex"))
+            candidates = []
+            for root in apex_roots:
+                if root.exists():
+                    candidates.extend(p for p in root.rglob(prefix + "*.apex") if p.is_file())
+                    candidates.extend(p for p in root.rglob(prefix + "*.capex") if p.is_file())
+            candidates = sorted(set(candidates), key=lambda p: (
+                p.suffix == ".capex",
+                ".debug." in p.name,
+                ".test." in p.name,
+                str(p),
+            ))
             if not candidates:
-                apex_reports.append({"package": prefix, "status": "missing"})
+                apex_reports.append({
+                    "package": prefix,
+                    "status": "missing",
+                    "searched_roots": [str(x) for x in apex_roots],
+                })
                 continue
             chosen = next(
                 (p for p in candidates if ".debug." not in p.name and ".test." not in p.name),
@@ -229,7 +264,12 @@ def main() -> int:
 
     # JARs can live in system/framework or inside the matching ART/runtime APEX.
     def jar_present(name: str) -> bool:
-        if (out / "system" / "framework" / name).exists():
+        direct_roots = (
+            out / "system" / "framework",
+            out / "product" / "framework",
+            out / "system_ext" / "framework",
+        )
+        if any((root / name).exists() for root in direct_roots):
             return True
         return any((out / "apex").glob("*/javalib/" + name))
 

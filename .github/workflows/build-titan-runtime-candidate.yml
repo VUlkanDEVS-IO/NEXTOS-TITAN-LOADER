@@ -43,6 +43,17 @@ jobs:
           VENDOR_LOOP="$(sudo losetup --find --show --read-only --offset "$VENDOR_OFFSET" --sizelimit "$VENDOR_SIZE" /tmp/andr36oid-r36s.img)"
           sudo mount -t erofs -o ro "$SYS_LOOP" /mnt/r36s-system
           sudo mount -t ext4 -o ro,noload "$VENDOR_LOOP" /mnt/r36s-vendor
+          echo "APEX directories in mounted system/vendor:"
+          sudo find /mnt/r36s-system /mnt/r36s-vendor -type d -name apex -print
+          echo "ART/runtime APEX files:"
+          sudo find /mnt/r36s-system /mnt/r36s-vendor -type f \\
+            \( -name 'com.android.runtime*.apex' -o -name 'com.android.runtime*.capex' \\
+               -o -name 'com.android.art*.apex' -o -name 'com.android.art*.capex' \\
+               -o -name 'com.android.i18n*.apex' -o -name 'com.android.conscrypt*.apex' \\
+               -o -name 'com.android.tzdata*.apex' \) -print
+          echo "Core Java boot JARs:"
+          sudo find /mnt/r36s-system /mnt/r36s-vendor -type f \\
+            \( -name core-oj.jar -o -name core-libart.jar \) -print
       - name: Extract the Titan-only component candidate
         run: |
           set -euo pipefail
