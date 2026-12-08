@@ -185,7 +185,7 @@ static void library(SDL_Renderer*r){
    if((int)index==selected)draw_circle(r,x+194,y+13,4,p->accent);
   }
   if(app_count>VISIBLE){
-   char page[32];snprintf(page,sizeof(page),"PAG %d / %lu",selected/VISIBLE+1,(unsigned long)((app_count+VISIBLE-1)/VISIBLE));
+   char page[24];unsigned int page_now=(unsigned int)(selected/VISIBLE+1);unsigned int page_max=(unsigned int)((app_count+VISIBLE-1)/VISIBLE);if(page_now>9999U)page_now=9999U;if(page_max>9999U)page_max=9999U;snprintf(page,sizeof(page),"PAG %u / %u",page_now,page_max);
    txt(r,350,390,page,1,p->muted,-1);
   }
  }
