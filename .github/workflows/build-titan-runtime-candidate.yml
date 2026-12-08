@@ -7,6 +7,8 @@ on:
       - build-723-apex-capex-runtime
     paths:
       - "scripts/extract-titan-core-candidate.py"
+      - "scripts/test_extract_titan_core_candidate.py"
+      - "profiles/runtime.json"
       - ".github/workflows/build-titan-runtime-candidate.yml"
 permissions:
   contents: read
