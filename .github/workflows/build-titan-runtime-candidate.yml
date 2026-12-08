@@ -34,16 +34,14 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          mkdir -p /mnt/r36s-system /mnt/r36s-vendor
+          sudo mkdir -p /mnt/r36s-system /mnt/r36s-vendor
           SYS_OFFSET=$((1081344 * 512))
           SYS_SIZE=$(((5701008 - 1081344 + 1) * 512))
           VENDOR_OFFSET=$((557056 * 512))
           VENDOR_SIZE=$(((884735 - 557056 + 1) * 512))
           SYS_LOOP="$(sudo losetup --find --show --read-only --offset "$SYS_OFFSET" --sizelimit "$SYS_SIZE" /tmp/andr36oid-r36s.img)"
-          sudo losetup --find --show --read-only --offset "$VENDOR_OFFSET" --sizelimit "$VENDOR_SIZE" /tmp/andr36oid-r36s.img
+          VENDOR_LOOP="$(sudo losetup --find --show --read-only --offset "$VENDOR_OFFSET" --sizelimit "$VENDOR_SIZE" /tmp/andr36oid-r36s.img)"
           sudo mount -t erofs -o ro "$SYS_LOOP" /mnt/r36s-system
-          VENDOR_LOOP="$(sudo losetup --list --noheadings --output NAME,BACK-FILE | awk '$2=="/tmp/andr36oid-r36s.img"{print $1}' | tail -n1)"
-          test -n "$VENDOR_LOOP"
           sudo mount -t ext4 -o ro,noload "$VENDOR_LOOP" /mnt/r36s-vendor
       - name: Extract the Titan-only component candidate
         run: |
