@@ -6,7 +6,7 @@ cd "$ROOT"
 ACTION="$1"
 NAME="$2"
 case "$NAME" in ""|.|..|*/*|*\\*) echo "INVALID_APK_NAME" >&2; exit 2 ;; esac
-case "$NAME" in *[!A-Za-z0-9._ -]*) echo "INVALID_APK_NAME" >&2; exit 2 ;; esac
+case "$NAME" in *[!A-Za-z0-9._\ -]*) echo "INVALID_APK_NAME" >&2; exit 2 ;; esac
 APK_DIR="$ROOT/apk"
 OUT_DIR="$ROOT/extracted"
 mkdir -p "$APK_DIR" "$OUT_DIR" "$ROOT/logs"

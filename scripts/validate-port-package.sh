@@ -28,6 +28,9 @@ printf 'fixture manifest placeholder\n' > "$TMP/payload/AndroidManifest.xml"
 [ -f "$TMP/extracted/sample-game-apk/base.apk" ]
 (cd "$TMP" && sh ./manage-apk.sh delete-extracted sample-game.apk >/dev/null)
 [ ! -e "$TMP/extracted/sample-game-apk" ]
+(cd "$TMP/payload" && zip -q "$TMP/apk/Clash Royale.apk" AndroidManifest.xml)
+(cd "$TMP" && sh ./manage-apk.sh extract "Clash Royale.apk" >/dev/null)
+[ -f "$TMP/extracted/clash-royale-apk/.darkloader-extracted" ]
 mkdir -p "$TMP/nested"
 (cd "$TMP/payload" && zip -q "$TMP/nested/base.apk" AndroidManifest.xml)
 (cd "$TMP/nested" && zip -q "$TMP/apk/sample-pack.xapk" base.apk)
