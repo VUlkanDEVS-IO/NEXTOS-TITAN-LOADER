@@ -34,7 +34,7 @@ def manifest_binary():
     attr_ext = struct.pack("<IIHHHHHH", 0xFFFFFFFF, 1, 20, 20, 2, 0, 0, 0)
     element_body = struct.pack("<II", 1, 0xFFFFFFFF) + attr_ext + attrs
     element = chunk(0x0102, element_body)
-    element = struct.pack("<HHI", 0x0102, 16, len(element_body) + 16) + element_body
+    element = struct.pack("<HHI", 0x0102, 16, len(element_body) + 8) + element_body
     total = 8 + len(pool) + len(element)
     return struct.pack("<HHI", 0x0003, 8, total) + pool + element
 
