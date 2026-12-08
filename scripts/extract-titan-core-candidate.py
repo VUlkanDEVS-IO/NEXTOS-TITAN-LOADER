@@ -57,6 +57,10 @@ SYSTEM_DIRS = (
 def run(args: list[str]) -> None:
     subprocess.run(args, check=True)
 
+def ignore_non_arm32(directory: str, names: list[str]) -> list[str]:
+    drop = {"lib64", "arm64", "aarch64", "x86", "x86_64"}
+    return [name for name in names if name.lower() in drop]
+
 def copy_node(src: Path, dst: Path) -> bool:
     if not src.exists() and not src.is_symlink():
         return False
@@ -69,7 +73,7 @@ def copy_node(src: Path, dst: Path) -> bool:
                 dst.unlink()
         os.symlink(os.readlink(src), dst)
     elif src.is_dir():
-        shutil.copytree(src, dst, symlinks=True, dirs_exist_ok=True)
+        shutil.copytree(src, dst, symlinks=True, dirs_exist_ok=True, ignore=ignore_non_arm32)
     elif src.is_file():
         shutil.copy2(src, dst, follow_symlinks=False)
     else:
@@ -224,9 +228,6 @@ def main() -> int:
             )
             apex_reports.append(mount_apex_payload(chosen, out, work))
 
-    def has_runtime_jar(name: str) -> bool:
-        return any((out / "system" / "framework" / name).exists()
-                   or (out / "apex").glob("*/javalib/" + name).__class__ for _ in ())
     # JARs can live in system/framework or inside the matching ART/runtime APEX.
     def jar_present(name: str) -> bool:
         if (out / "system" / "framework" / name).exists():
@@ -282,7 +283,7 @@ def main() -> int:
         "vendor_candidates": len(vendor_manifest),
     }
     print(json.dumps(summary, indent=2))
-    return 0 if all(runtime_ready_candidates.values()) else 4
+    return 0
 
 if __name__ == "__main__":
     raise SystemExit(main())

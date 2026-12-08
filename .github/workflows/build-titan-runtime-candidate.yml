@@ -1,0 +1,76 @@
+name: Extract Titan Android 11 ARM32 runtime components
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - build-719-dark-loader-library-manager
+    paths:
+      - "scripts/extract-titan-core-candidate.py"
+      - ".github/workflows/build-titan-runtime-candidate.yml"
+permissions:
+  contents: read
+jobs:
+  extract-runtime-core:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install image and archive tools
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends xz-utils util-linux e2fsprogs zstd curl
+          sudo modprobe erofs || true
+      - name: Download and verify the pinned R36S Android 11 image
+        run: |
+          set -euo pipefail
+          URL="https://github.com/andr36oid/releases/releases/download/andr36oid-2026-10-24/andr36oid-20261024-1750-rk3326.img.xz"
+          EXPECTED="4ebda7ec57234b701f82a61b7105d4690cb10044a19c511a9f7c7a629cd3f3db"
+          curl --fail --location --retry 3 --retry-delay 2 "$URL" -o /tmp/andr36oid-r36s.img.xz
+          echo "$EXPECTED  /tmp/andr36oid-r36s.img.xz" | sha256sum --check -
+          xz -T0 -dk /tmp/andr36oid-r36s.img.xz
+          test -s /tmp/andr36oid-r36s.img
+      - name: Mount only the read-only system and vendor partitions
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p /mnt/r36s-system /mnt/r36s-vendor
+          SYS_OFFSET=$((1081344 * 512))
+          SYS_SIZE=$(((5701008 - 1081344 + 1) * 512))
+          VENDOR_OFFSET=$((557056 * 512))
+          VENDOR_SIZE=$(((884735 - 557056 + 1) * 512))
+          SYS_LOOP="$(sudo losetup --find --show --read-only --offset "$SYS_OFFSET" --sizelimit "$SYS_SIZE" /tmp/andr36oid-r36s.img)"
+          sudo losetup --find --show --read-only --offset "$VENDOR_OFFSET" --sizelimit "$VENDOR_SIZE" /tmp/andr36oid-r36s.img
+          sudo mount -t erofs -o ro "$SYS_LOOP" /mnt/r36s-system
+          VENDOR_LOOP="$(sudo losetup --list --noheadings --output NAME,BACK-FILE | awk '$2=="/tmp/andr36oid-r36s.img"{print $1}' | tail -n1)"
+          test -n "$VENDOR_LOOP"
+          sudo mount -t ext4 -o ro,noload "$VENDOR_LOOP" /mnt/r36s-vendor
+      - name: Extract the Titan-only component candidate
+        run: |
+          set -euo pipefail
+          mkdir -p out
+          sudo python3 scripts/extract-titan-core-candidate.py \
+            --system-root /mnt/r36s-system \
+            --vendor-root /mnt/r36s-vendor \
+            --output-dir out/titan-core-candidate
+          sudo chown -R "$USER:$USER" out
+          du -sh out/titan-core-candidate
+      - name: Unmount partitions and remove temporary loop devices
+        if: always()
+        run: |
+          sudo umount /mnt/r36s-vendor 2>/dev/null || true
+          sudo umount /mnt/r36s-system 2>/dev/null || true
+          sudo losetup -j /tmp/andr36oid-r36s.img | cut -d: -f1 | while read -r device; do
+            [ -n "$device" ] && sudo losetup -d "$device" 2>/dev/null || true
+          done
+      - name: Archive the selected Titan runtime components
+        run: |
+          set -euo pipefail
+          tar --zstd -cf titan-android11-arm32-core-candidate.tar.zst -C out titan-core-candidate
+          sha256sum titan-android11-arm32-core-candidate.tar.zst
+      - uses: actions/upload-artifact@v4
+        with:
+          name: titan-android11-arm32-core-candidate
+          path: titan-android11-arm32-core-candidate.tar.zst
+          if-no-files-found: error
+          retention-days: 90
