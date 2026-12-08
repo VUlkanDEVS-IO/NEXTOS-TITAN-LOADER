@@ -16,12 +16,13 @@
 #include "runtime_adapter.h"
 #define W 640
 #define H 480
-#define VISIBLE 5
+#define VISIBLE 4
 typedef struct { char name[256],slug[128],type[8]; unsigned long long bytes; int extracted; } App;
 typedef struct { Uint8 bg[3],panel[3],panel2[3],accent[3],fg[3],muted[3],good[3],warn[3],bad[3]; } Palette;
-static const Palette palettes[2]={
+static const Palette palettes[3]={
  {{10,13,22},{19,25,39},{30,40,59},{255,126,44},{242,246,253},{137,155,180},{88,215,145},{255,190,82},{255,103,112}},
- {{8,18,28},{14,32,47},{20,45,64},{52,190,220},{237,248,252},{130,166,184},{88,215,160},{255,196,92},{255,110,120}}
+ {{8,18,28},{14,32,47},{20,45,64},{52,190,220},{237,248,252},{130,166,184},{88,215,160},{255,196,92},{255,110,120}},
+ {{10,17,18},{17,29,29},{23,43,40},{109,210,135},{239,250,241},{139,174,149},{116,225,151},{255,198,92},{255,105,111}}
 };
 enum { LIBRARY,DETAILS,DELETE_SCREEN,SETTINGS };
 enum { DELETE_ORIGINAL,DELETE_EXTRACTED,DELETE_BOTH };
@@ -41,7 +42,7 @@ static const uint8_t font[36][7]={
 {14,17,1,2,4,8,31},{30,1,1,14,1,1,30},{2,6,10,18,31,2,2},{31,16,16,30,1,1,30},
 {14,16,16,30,17,17,14},{31,1,2,4,8,8,8},{14,17,17,14,17,17,14},{14,17,17,15,1,1,14}
 };
-static const Palette *P(void){return &palettes[theme_id?1:0];}
+static const Palette *P(void){return &palettes[theme_id%3];}
 static void box(SDL_Renderer*r,int x,int y,int w,int h,const Uint8*c){SDL_Rect q={x,y,w,h};SDL_SetRenderDrawColor(r,c[0],c[1],c[2],255);SDL_RenderFillRect(r,&q);}
 static void outline(SDL_Renderer*r,int x,int y,int w,int h,const Uint8*c){SDL_Rect q={x,y,w,h};SDL_SetRenderDrawColor(r,c[0],c[1],c[2],255);SDL_RenderDrawRect(r,&q);}
 static void txt(SDL_Renderer*r,int x,int y,const char*s,int scale,const Uint8*c,int limit){
@@ -76,7 +77,7 @@ static void refresh(void){
  if(selected>=offset+VISIBLE) offset=selected-VISIBLE+1;
  if(offset<0) offset=0;
 }
-static void load_theme(void){FILE*f=fopen("./theme.cfg","r");int v=0;if(f){if(fscanf(f,"%d",&v)==1&&(v==0||v==1))theme_id=v;fclose(f);}}
+static void load_theme(void){FILE*f=fopen("./theme.cfg","r");int v=0;if(f){if(fscanf(f,"%d",&v)==1&&(v>=0&&v<3))theme_id=v;fclose(f);}}
 static void save_theme(void){FILE*f=fopen("./theme.cfg","w");if(f){fprintf(f,"%d\n",theme_id);fclose(f);}}
 static int manage(const char*action,const char*name){
  pid_t pid=fork();int st=0;if(pid<0){strcpy(notice,"FALHA AO INICIAR GERENCIADOR");return -1;}
@@ -87,25 +88,217 @@ static int manage(const char*action,const char*name){
 static void extract_app(void){App*a=current();if(a)manage("extract",a->name);}
 static void delete_app(void){App*a=current();if(!a)return;manage(delete_choice==DELETE_ORIGINAL?"delete-apk":delete_choice==DELETE_EXTRACTED?"delete-extracted":"delete-both",a->name);screen=LIBRARY;}
 static void launch_app(void){App*a=current();char p[320],reason[160];if(!a)return;if(!a->extracted){strcpy(notice,"EXTRAIA O APP PRIMEIRO");return;}snprintf(p,sizeof(p),"./extracted/%s",a->slug);if(nextos_runtime_launch(p,reason,sizeof(reason))) snprintf(notice,sizeof(notice),"%.127s",reason); else strcpy(notice,"APLICATIVO ENCERRADO");}
-static void header(SDL_Renderer*r,const char*sub){const Palette*p=P();box(r,0,0,W,H,p->bg);box(r,0,0,W,62,p->panel);txt(r,22,14,"DARK",3,p->fg,-1);txt(r,100,14,"LOADER",3,p->accent,-1);txt(r,23,47,sub,1,p->muted,-1);box(r,22,68,596,2,p->panel2);}
-static void footer(SDL_Renderer*r,const char*keys){const Palette*p=P();box(r,16,414,608,49,p->panel);outline(r,16,414,608,49,p->panel2);fit(r,26,422,keys,1,p->fg,588);fit(r,26,441,notice,1,p->muted,588);}
+static void draw_line(SDL_Renderer*r,int x1,int y1,int x2,int y2,const Uint8*c){
+ SDL_SetRenderDrawColor(r,c[0],c[1],c[2],255);
+ SDL_RenderDrawLine(r,x1,y1,x2,y2);
+}
+static void draw_circle(SDL_Renderer*r,int cx,int cy,int radius,const Uint8*c){
+ SDL_SetRenderDrawColor(r,c[0],c[1],c[2],255);
+ for(int y=-radius;y<=radius;y++){
+  int remain=radius*radius-y*y;
+  int x=0;
+  while((x+1)*(x+1)<=remain)x++;
+  SDL_RenderDrawLine(r,cx-x,cy+y,cx+x,cy+y);
+ }
+}
+static void draw_chip(SDL_Renderer*r,int x,int y,const char*label,const Uint8*bg,const Uint8*fg){
+ int w=(int)strlen(label)*6+12;
+ box(r,x,y,w,17,bg);
+ txt(r,x+6,y+5,label,1,fg,-1);
+}
+static void draw_app_title(SDL_Renderer*r,int x,int y,const char*filename,int scale,const Uint8*c,int width){
+ char title[128];size_t n=strlen(filename),limit=n,out=0;
+ for(size_t i=n;i>0;i--){if(filename[i-1]=='.'){limit=i-1;break;}}
+ for(size_t i=0;i<limit&&out<sizeof(title)-1;i++){
+  char ch=filename[i];title[out++]=(ch=='_'||ch=='-')?' ':ch;
+ }
+ while(out>0&&title[out-1]==' ')out--;
+ title[out]='\0';
+ fit(r,x,y,out?title:"ANDROID APP",scale,c,width);
+}
+static void draw_app_icon(SDL_Renderer*r,const App*a,int x,int y,int size){
+ const Palette*p=P();unsigned int hash=2166136261u;
+ for(size_t i=0;a->slug[i];i++){hash^=(unsigned char)a->slug[i];hash*=16777619u;}
+ Uint8 icon[3]={(Uint8)(65+(hash&127u)),(Uint8)(55+((hash>>8)&127u)),(Uint8)(70+((hash>>16)&127u))};
+ box(r,x,y,size,size,p->panel2);outline(r,x,y,size,size,p->muted);
+ draw_circle(r,x+size/2,y+size/2,size/2-7,icon);
+ draw_circle(r,x+size/2,y+size/2,size/2-12,p->panel);
+ char initials[3]={'A','P','\0'};
+ if(a->name[0])initials[0]=(char)toupper((unsigned char)a->name[0]);
+ for(size_t i=1;a->name[i];i++){if(isalnum((unsigned char)a->name[i])){initials[1]=(char)toupper((unsigned char)a->name[i]);break;}}
+ int scale=size>=70?3:2;
+ txt(r,x+(size-12*scale)/2,y+(size-7*scale)/2,initials,scale,p->fg,2);
+}
+
+static void header(SDL_Renderer*r,const char*sub){
+ const Palette*p=P();box(r,0,0,W,H,p->bg);
+ for(int x=0;x<W;x+=32)draw_line(r,x,72,x,405,p->panel);
+ for(int y=80;y<405;y+=32)draw_line(r,0,y,W,y,p->panel);
+ box(r,0,0,W,62,p->panel);
+ box(r,18,11,34,34,p->accent);outline(r,18,11,34,34,p->accent);
+ draw_circle(r,35,28,9,p->fg);draw_circle(r,35,30,4,p->panel);
+ draw_line(r,35,18,35,9,p->accent);draw_line(r,28,22,23,16,p->accent);draw_line(r,42,22,47,16,p->accent);
+ txt(r,63,13,"DARK",3,p->fg,-1);txt(r,143,13,"LOADER",3,p->accent,-1);
+ txt(r,64,40,"APP CENTER / TITAN ENGINE",1,p->muted,-1);
+ txt(r,520,18,"R36S",2,p->fg,-1);txt(r,520,42,"640 X 480",1,p->muted,-1);
+ draw_line(r,18,69,622,69,p->panel2);
+ txt(r,20,82,sub,2,p->fg,-1);
+}
+static void footer(SDL_Renderer*r,const char*keys){
+ const Palette*p=P();box(r,0,414,W,66,p->panel);
+ draw_line(r,18,414,622,414,p->panel2);
+ fit(r,20,426,keys,1,p->fg,600);
+ fit(r,20,448,notice,1,p->muted,600);
+}
+
 static void badge(SDL_Renderer*r,const App*a,int x,int y){const Palette*p=P();if(a->extracted){box(r,x,y,84,16,p->good);txt(r,x+5,y+5,"EXTRAIDO",1,p->bg,-1);}else{box(r,x,y,102,16,p->warn);txt(r,x+4,y+5,"NAO EXTRAIDO",1,p->bg,-1);}}
 static void library(SDL_Renderer*r){
- const Palette*p=P();char total[32];header(r,"BIBLIOTECA DE APLICATIVOS");snprintf(total,sizeof(total),"%lu APPS",(unsigned long)app_count);txt(r,546,29,total,1,p->muted,-1);
- box(r,16,82,394,320,p->panel);outline(r,16,82,394,320,p->panel2);box(r,422,82,202,320,p->panel);outline(r,422,82,202,320,p->panel2);txt(r,30,96,"SEUS APLICATIVOS",1,p->accent,-1);
- if(!app_count){txt(r,42,170,"NENHUM APK ENCONTRADO",1,p->fg,-1);txt(r,42,193,"COLOQUE ARQUIVOS EM",1,p->muted,-1);txt(r,42,211,"DARKLOADER/APK/",1,p->accent,-1);txt(r,42,254,"APK XAPK APKM APKS",1,p->muted,-1);txt(r,42,290,"Y ATUALIZA A BIBLIOTECA",1,p->fg,-1);}
- else for(int row=0;row<VISIBLE;row++){size_t i=(size_t)(offset+row);int y=119+row*54;if(i>=app_count)break;App*a=&apps[i];if((int)i==selected){box(r,24,y-8,378,47,p->panel2);outline(r,24,y-8,378,47,p->accent);}box(r,34,y,30,30,(int)i==selected?p->accent:p->bg);txt(r,38,y+11,a->type,1,(int)i==selected?p->bg:p->muted,5);fit(r,74,y+1,a->name,1,p->fg,245);badge(r,a,74,y+20);char sz[24];snprintf(sz,sizeof(sz),"%.1f MB",(double)a->bytes/1048576.0);txt(r,310,y+24,sz,1,p->muted,14);}
- if(app_count>VISIBLE){char page[32];unsigned long shown_page=(unsigned long)(selected+1);unsigned long shown_total=(unsigned long)app_count;if(shown_page>9999999UL)shown_page=9999999UL;if(shown_total>9999999UL)shown_total=9999999UL;snprintf(page,sizeof(page),"%lu / %lu",shown_page,shown_total);txt(r,350,390,page,1,p->muted,-1);}
- App*a=current();if(a){txt(r,437,98,"SELECIONADO",1,p->accent,-1);fit(r,437,125,a->name,1,p->fg,170);txt(r,437,149,a->type,1,p->muted,-1);badge(r,a,437,174);txt(r,437,218,"A DETALHES",1,p->fg,-1);txt(r,437,242,"Y EXTRAIR",1,p->accent,-1);txt(r,437,266,"X APAGAR",1,p->bad,-1);txt(r,437,312,nextos_runtime_is_ready()?"TITAN PRONTO":"TITAN AUSENTE",1,nextos_runtime_is_ready()?p->good:p->warn,-1);}
- else{txt(r,437,124,"COPIE SEUS APKs",1,p->fg,-1);txt(r,437,148,"PARA DARKLOADER",1,p->muted,-1);txt(r,437,172,"NA PASTA APK",1,p->accent,-1);txt(r,437,230,"VARIOS APPS",1,p->fg,-1);txt(r,437,250,"NA MESMA PASTA",1,p->muted,-1);}
+ const Palette*p=P();char total[32];
+ header(r,"MINHA BIBLIOTECA");
+ snprintf(total,sizeof(total),"%lu APPS",(unsigned long)app_count);
+ draw_chip(r,346,82,total,p->panel2,p->fg);
+ draw_chip(r,445,82,"Y ATUALIZAR",p->accent,p->bg);
+ if(!app_count){
+  box(r,18,111,426,275,p->panel);outline(r,18,111,426,275,p->panel2);
+  draw_circle(r,230,190,43,p->panel2);
+  App sample={0};strcpy(sample.name,"APK");strcpy(sample.slug,"empty");
+  draw_app_icon(r,&sample,202,162,56);
+  txt(r,104,252,"SUA BIBLIOTECA ESTA VAZIA",1,p->fg,-1);
+  txt(r,105,276,"COLOQUE APKs NA PASTA",1,p->muted,-1);
+  txt(r,157,299,"DARKLOADER/APK",1,p->accent,-1);
+  txt(r,105,337,"APK / XAPK / APKM / APKS",1,p->muted,-1);
+ }else{
+  int first=(selected/VISIBLE)*VISIBLE;
+  for(int slot=0;slot<VISIBLE;slot++){
+   size_t index=(size_t)(first+slot);if(index>=app_count)break;
+   int col=slot%2,row=slot/2,x=18+col*215,y=111+row*140;
+   App*a=&apps[index];
+   box(r,x,y,207,130,(int)index==selected?p->panel2:p->panel);
+   outline(r,x,y,207,130,(int)index==selected?p->accent:p->panel2);
+   if((int)index==selected)box(r,x+1,y+1,3,128,p->accent);
+   draw_app_icon(r,a,x+12,y+19,58);
+   draw_app_title(r,x+82,y+20,a->name,1,p->fg,114);
+   draw_chip(r,x+82,y+43,a->type,p->panel2,p->muted);
+   if(a->extracted)draw_chip(r,x+82,y+68,"EXTRAIDO",p->good,p->bg);
+   else draw_chip(r,x+82,y+68,"PENDENTE",p->warn,p->bg);
+   char size[24];snprintf(size,sizeof(size),"%.1f MB",(double)a->bytes/1048576.0);
+   txt(r,x+82,y+102,size,1,p->muted,-1);
+   if((int)index==selected)draw_circle(r,x+194,y+13,4,p->accent);
+  }
+  if(app_count>VISIBLE){
+   char page[32];snprintf(page,sizeof(page),"PAG %d / %lu",selected/VISIBLE+1,(unsigned long)((app_count+VISIBLE-1)/VISIBLE));
+   txt(r,350,390,page,1,p->muted,-1);
+  }
+ }
+ box(r,455,111,167,275,p->panel);outline(r,455,111,167,275,p->panel2);
+ txt(r,469,126,"PAINEL RAPIDO",1,p->accent,-1);
+ App*a=current();
+ if(a){
+  draw_app_icon(r,a,508,151,62);
+  draw_app_title(r,467,224,a->name,1,p->fg,142);
+  txt(r,467,246,a->type,1,p->muted,-1);
+  if(a->extracted)draw_chip(r,467,266,"EXTRAIDO",p->good,p->bg);
+  else draw_chip(r,467,266,"NAO EXTRAIDO",p->warn,p->bg);
+  draw_line(r,467,294,609,294,p->panel2);
+  txt(r,467,307,"A DETALHES",1,p->fg,-1);
+  txt(r,467,326,"Y EXTRAIR",1,p->fg,-1);
+  txt(r,467,345,"X APAGAR",1,p->bad,-1);
+ }else{
+  txt(r,471,177,"SEM APPS",2,p->fg,-1);
+  txt(r,471,218,"ADICIONE SEUS",1,p->muted,-1);
+  txt(r,471,237,"ARQUIVOS APK",1,p->muted,-1);
+ }
  footer(r,"A DETALHES   Y EXTRAIR   X APAGAR   START TEMAS   B SAIR");
 }
-static void details(SDL_Renderer*r){const Palette*p=P();App*a=current();char size[48];if(!a){screen=LIBRARY;return;}header(r,"DETALHES DO APLICATIVO");box(r,24,91,592,306,p->panel);outline(r,24,91,592,306,p->panel2);box(r,45,117,72,72,p->accent);txt(r,58,144,a->type,2,p->bg,5);fit(r,139,123,a->name,2,p->fg,455);badge(r,a,140,158);snprintf(size,sizeof(size),"TAMANHO %.1f MB",(double)a->bytes/1048576.0);txt(r,140,188,size,1,p->muted,-1);txt(r,46,232,"ARQUIVO ORIGINAL",1,p->muted,-1);fit(r,46,250,a->name,1,p->fg,540);txt(r,46,286,a->extracted?"CONTEUDO EXTRAIDO":"AINDA NAO EXTRAIDO",1,a->extracted?p->good:p->warn,-1);txt(r,46,319,nextos_runtime_is_ready()?"TITAN DISPONIVEL":"TITAN AINDA NAO INTEGRADO",1,nextos_runtime_is_ready()?p->good:p->warn,-1);footer(r,"A JOGAR   Y EXTRAIR   X APAGAR   B VOLTAR");}
-static void delete_screen(SDL_Renderer*r){const Palette*p=P();App*a=current();const char*opts[]={"APK ORIGINAL","ARQUIVOS EXTRAIDOS","TUDO DESTE APP"};if(!a){screen=LIBRARY;return;}header(r,"CONFIRMAR EXCLUSAO");box(r,35,95,570,300,p->panel);outline(r,35,95,570,300,p->bad);fit(r,55,120,a->name,2,p->fg,520);txt(r,55,158,"O QUE DESEJA APAGAR?",1,p->warn,-1);for(int i=0;i<3;i++){int y=201+i*43;if(i==delete_choice){box(r,51,y-8,538,34,p->panel2);outline(r,51,y-8,538,34,p->bad);}txt(r,69,y,opts[i],1,i==delete_choice?p->fg:p->muted,-1);}footer(r,"A CONFIRMAR   B CANCELAR   CIMA / BAIXO ESCOLHE");}
-static void settings(SDL_Renderer*r){const Palette*p=P();char total[24];header(r,"PERSONALIZAR DARK LOADER");box(r,25,92,590,300,p->panel);outline(r,25,92,590,300,p->panel2);txt(r,48,122,"TEMA VISUAL",1,p->muted,-1);box(r,48,148,250,64,p->panel2);outline(r,48,148,250,64,p->accent);txt(r,66,173,theme_id?"OCEANO":"MAGMA",2,p->accent,-1);txt(r,48,246,"A TROCAR TEMA",1,p->fg,-1);txt(r,48,285,"APLICATIVOS",1,p->muted,-1);snprintf(total,sizeof(total),"%lu",(unsigned long)app_count);txt(r,48,306,total,2,p->fg,-1);txt(r,350,122,"MOTOR",1,p->muted,-1);fit(r,350,151,nextos_runtime_status(),1,nextos_runtime_is_ready()?p->good:p->warn,235);txt(r,350,205,"PASTA DOS APKs",1,p->muted,-1);txt(r,350,228,"./APK/",2,p->fg,-1);txt(r,350,272,"PASTA EXTRAIDA",1,p->muted,-1);txt(r,350,295,"./EXTRACTED/",2,p->fg,-1);footer(r,"A TROCAR TEMA   Y ATUALIZAR LISTA   B VOLTAR");}
-static void up(void){if(screen==DELETE_SCREEN){if(delete_choice>0)delete_choice--;return;}if(screen!=LIBRARY||selected<=0)return;selected--;if(selected<offset)offset=selected;}
-static void down(void){if(screen==DELETE_SCREEN){if(delete_choice<DELETE_BOTH)delete_choice++;return;}if(screen!=LIBRARY||(size_t)(selected+1)>=app_count)return;selected++;if(selected>=offset+VISIBLE)offset=selected-VISIBLE+1;}
-static void activate(void){if(screen==LIBRARY){if(current())screen=DETAILS;}else if(screen==DETAILS)launch_app();else if(screen==DELETE_SCREEN)delete_app();else{theme_id=!theme_id;save_theme();strcpy(notice,"TEMA ATUALIZADO");}}
+
+static void details(SDL_Renderer*r){
+ const Palette*p=P();App*a=current();char size[48];
+ if(!a){screen=LIBRARY;return;}
+ header(r,"DETALHES DO APLICATIVO");
+ box(r,18,111,604,275,p->panel);outline(r,18,111,604,275,p->panel2);
+ draw_app_icon(r,a,43,137,92);
+ draw_app_title(r,156,145,a->name,2,p->fg,435);
+ txt(r,156,177,a->type,1,p->muted,-1);
+ if(a->extracted)draw_chip(r,156,198,"EXTRAIDO NO CARTAO",p->good,p->bg);
+ else draw_chip(r,156,198,"AINDA NAO EXTRAIDO",p->warn,p->bg);
+ snprintf(size,sizeof(size),"TAMANHO %.1f MB",(double)a->bytes/1048576.0);
+ txt(r,43,252,size,1,p->muted,-1);
+ txt(r,43,278,"ARQUIVO ORIGINAL",1,p->muted,-1);
+ fit(r,43,297,a->name,1,p->fg,540);
+ draw_line(r,43,322,596,322,p->panel2);
+ txt(r,43,341,nextos_runtime_is_ready()?"TITAN ENGINE DISPONIVEL":"TITAN ENGINE AINDA NAO INTEGRADO",1,
+     nextos_runtime_is_ready()?p->good:p->warn,-1);
+ footer(r,"A ABRIR   Y EXTRAIR   X APAGAR   B VOLTAR");
+}
+
+static void delete_screen(SDL_Renderer*r){
+ const Palette*p=P();App*a=current();
+ const char*opts[]={"APK ORIGINAL","ARQUIVOS EXTRAIDOS","APK E EXTRAIDOS"};
+ if(!a){screen=LIBRARY;return;}
+ header(r,"CONFIRMAR EXCLUSAO");
+ box(r,40,111,560,275,p->panel);outline(r,40,111,560,275,p->bad);
+ txt(r,64,139,"APAGAR ARQUIVOS DE:",1,p->muted,-1);
+ draw_app_title(r,64,165,a->name,2,p->fg,500);
+ for(int i=0;i<3;i++){
+  int y=221+i*43;
+  if(i==delete_choice){box(r,60,y-8,520,34,p->panel2);outline(r,60,y-8,520,34,p->bad);draw_circle(r,78,y+8,4,p->bad);}
+  txt(r,96,y,opts[i],1,i==delete_choice?p->fg:p->muted,-1);
+ }
+ footer(r,"A CONFIRMAR EXCLUSAO   B CANCELAR");
+}
+
+static void settings(SDL_Renderer*r){
+ const Palette*p=P();char total[32];
+ const char*names[]={"MAGMA","OCEANO","FLORESTA"};
+ header(r,"PERSONALIZAR DARK LOADER");
+ box(r,18,111,604,275,p->panel);outline(r,18,111,604,275,p->panel2);
+ txt(r,42,136,"TEMA VISUAL",1,p->muted,-1);
+ box(r,42,162,256,78,p->panel2);outline(r,42,162,256,78,p->accent);
+ draw_circle(r,76,201,19,p->accent);txt(r,109,192,names[theme_id],2,p->fg,-1);
+ txt(r,42,265,"A TROCAR TEMA",1,p->fg,-1);
+ txt(r,42,299,"Y ATUALIZAR BIBLIOTECA",1,p->fg,-1);
+ snprintf(total,sizeof(total),"%lu APLICATIVOS",(unsigned long)app_count);
+ txt(r,42,346,total,1,p->muted,-1);
+ txt(r,350,136,"TITAN ENGINE",1,p->muted,-1);
+ fit(r,350,166,nextos_runtime_status(),1,nextos_runtime_is_ready()?p->good:p->warn,245);
+ txt(r,350,210,"PASTA DOS APKs",1,p->muted,-1);
+ txt(r,350,232,"ROMs/PORTS/DARKLOADER/APK",1,p->fg,44);
+ txt(r,350,277,"PASTA EXTRAIDA",1,p->muted,-1);
+ txt(r,350,299,"DARKLOADER/EXTRACTED",1,p->fg,44);
+ footer(r,"A / ESQUERDA / DIREITA TROCA TEMA   Y ATUALIZAR   B VOLTAR");
+}
+
+static void up(void){
+ if(screen==DELETE_SCREEN){if(delete_choice>0)delete_choice--;return;}
+ if(screen==SETTINGS){theme_id=(theme_id+2)%3;save_theme();return;}
+ if(screen!=LIBRARY||selected<2)return;
+ selected-=2;
+}
+
+static void down(void){
+ if(screen==DELETE_SCREEN){if(delete_choice<DELETE_BOTH)delete_choice++;return;}
+ if(screen==SETTINGS){theme_id=(theme_id+1)%3;save_theme();return;}
+ if(screen!=LIBRARY||(size_t)(selected+2)>=app_count)return;
+ selected+=2;
+}
+
+static void left(void){
+ if(screen==DELETE_SCREEN){if(delete_choice>0)delete_choice--;}
+ else if(screen==SETTINGS){theme_id=(theme_id+2)%3;save_theme();}
+ else if(screen==LIBRARY&&selected>0)selected--;
+}
+static void right(void){
+ if(screen==DELETE_SCREEN){if(delete_choice<DELETE_BOTH)delete_choice++;}
+ else if(screen==SETTINGS){theme_id=(theme_id+1)%3;save_theme();}
+ else if(screen==LIBRARY&&(size_t)(selected+1)<app_count)selected++;
+}
+static void activate(void){
+ if(screen==LIBRARY){if(current())screen=DETAILS;}
+ else if(screen==DETAILS)launch_app();
+ else if(screen==DELETE_SCREEN)delete_app();
+ else{theme_id=(theme_id+1)%3;save_theme();strcpy(notice,"TEMA ATUALIZADO");}
+}
+
 static void extract_action(void){if(screen==LIBRARY||screen==DETAILS)extract_app();else if(screen==SETTINGS){refresh();strcpy(notice,"BIBLIOTECA ATUALIZADA");}}
 static void delete_action(void){if((screen==LIBRARY||screen==DETAILS)&&current()){delete_choice=DELETE_ORIGINAL;screen=DELETE_SCREEN;}}
 static void back_action(void){if(screen==LIBRARY)running=0;else if(screen==DELETE_SCREEN)screen=DETAILS;else screen=LIBRARY;}
@@ -120,10 +313,30 @@ int main(void){
  if(!r){SDL_DestroyWindow(w);SDL_Quit();return 1;}
  SDL_RenderSetLogicalSize(r,W,H);mkdir("./apk",0755);mkdir("./extracted",0755);mkdir("./runtime",0755);mkdir("./logs",0755);load_theme();refresh();
  if(SDL_NumJoysticks()>0&&SDL_IsGameController(0))controller=SDL_GameControllerOpen(0);
- if(capture){mkdir("./screenshots",0755);SDL_Surface*s=SDL_CreateRGBSurfaceWithFormat(0,W,H,32,SDL_PIXELFORMAT_ARGB8888);if(!s)return 2;render(r);SDL_RenderPresent(r);int ok=SDL_RenderReadPixels(r,NULL,SDL_PIXELFORMAT_ARGB8888,s->pixels,s->pitch)==0&&SDL_SaveBMP(s,"./screenshots/01-library.bmp")==0;screen=SETTINGS;render(r);SDL_RenderPresent(r);ok=ok&&SDL_RenderReadPixels(r,NULL,SDL_PIXELFORMAT_ARGB8888,s->pixels,s->pitch)==0&&SDL_SaveBMP(s,"./screenshots/02-settings.bmp")==0;SDL_FreeSurface(s);if(controller)SDL_GameControllerClose(controller);SDL_DestroyRenderer(r);SDL_DestroyWindow(w);SDL_Quit();return ok?0:1;}
+ if(capture){
+  mkdir("./screenshots",0755);
+  if(app_count==0){
+   FILE*sample=fopen("./apk/Clash Royale.apk","ab");if(sample)fclose(sample);
+   sample=fopen("./apk/Brawl Stars.xapk","ab");if(sample)fclose(sample);
+   sample=fopen("./apk/Minecraft.apk","ab");if(sample)fclose(sample);
+   refresh();
+  }
+  SDL_Surface*s=SDL_CreateRGBSurfaceWithFormat(0,W,H,32,SDL_PIXELFORMAT_ARGB8888);
+  if(!s)return 2;
+  render(r);SDL_RenderPresent(r);
+  int ok=SDL_RenderReadPixels(r,NULL,SDL_PIXELFORMAT_ARGB8888,s->pixels,s->pitch)==0&&SDL_SaveBMP(s,"./screenshots/01-library.bmp")==0;
+  screen=DETAILS;render(r);SDL_RenderPresent(r);
+  ok=ok&&SDL_RenderReadPixels(r,NULL,SDL_PIXELFORMAT_ARGB8888,s->pixels,s->pitch)==0&&SDL_SaveBMP(s,"./screenshots/02-details.bmp")==0;
+  screen=DELETE_SCREEN;render(r);SDL_RenderPresent(r);
+  ok=ok&&SDL_RenderReadPixels(r,NULL,SDL_PIXELFORMAT_ARGB8888,s->pixels,s->pitch)==0&&SDL_SaveBMP(s,"./screenshots/03-delete-confirm.bmp")==0;
+  screen=SETTINGS;render(r);SDL_RenderPresent(r);
+  ok=ok&&SDL_RenderReadPixels(r,NULL,SDL_PIXELFORMAT_ARGB8888,s->pixels,s->pitch)==0&&SDL_SaveBMP(s,"./screenshots/04-settings.bmp")==0;
+  SDL_FreeSurface(s);if(controller)SDL_GameControllerClose(controller);
+  free(apps);SDL_DestroyRenderer(r);SDL_DestroyWindow(w);SDL_Quit();return ok?0:1;
+ }
  while(running){SDL_Event e;while(SDL_PollEvent(&e)){if(e.type==SDL_QUIT)running=0;
-  if(e.type==SDL_KEYDOWN)switch(e.key.keysym.sym){case SDLK_UP:case SDLK_LEFT:up();break;case SDLK_DOWN:case SDLK_RIGHT:down();break;case SDLK_RETURN:case SDLK_SPACE:activate();break;case SDLK_y:extract_action();break;case SDLK_x:delete_action();break;case SDLK_TAB:screen=SETTINGS;break;case SDLK_r:refresh();strcpy(notice,"BIBLIOTECA ATUALIZADA");break;case SDLK_ESCAPE:case SDLK_BACKSPACE:back_action();break;default:break;}
-  if(e.type==SDL_CONTROLLERBUTTONDOWN)switch(e.cbutton.button){case SDL_CONTROLLER_BUTTON_DPAD_UP:case SDL_CONTROLLER_BUTTON_DPAD_LEFT:up();break;case SDL_CONTROLLER_BUTTON_DPAD_DOWN:case SDL_CONTROLLER_BUTTON_DPAD_RIGHT:down();break;case SDL_CONTROLLER_BUTTON_A:activate();break;case SDL_CONTROLLER_BUTTON_B:back_action();break;case SDL_CONTROLLER_BUTTON_Y:extract_action();break;case SDL_CONTROLLER_BUTTON_X:delete_action();break;case SDL_CONTROLLER_BUTTON_START:screen=screen==SETTINGS?LIBRARY:SETTINGS;break;case SDL_CONTROLLER_BUTTON_BACK:refresh();strcpy(notice,"BIBLIOTECA ATUALIZADA");break;default:break;}
+  if(e.type==SDL_KEYDOWN)switch(e.key.keysym.sym){case SDLK_UP:up();break;case SDLK_DOWN:down();break;case SDLK_LEFT:left();break;case SDLK_RIGHT:right();break;case SDLK_RETURN:case SDLK_SPACE:activate();break;case SDLK_y:extract_action();break;case SDLK_x:delete_action();break;case SDLK_TAB:screen=SETTINGS;break;case SDLK_r:refresh();strcpy(notice,"BIBLIOTECA ATUALIZADA");break;case SDLK_ESCAPE:case SDLK_BACKSPACE:back_action();break;default:break;}
+  if(e.type==SDL_CONTROLLERBUTTONDOWN)switch(e.cbutton.button){case SDL_CONTROLLER_BUTTON_DPAD_UP:up();break;case SDL_CONTROLLER_BUTTON_DPAD_DOWN:down();break;case SDL_CONTROLLER_BUTTON_DPAD_LEFT:left();break;case SDL_CONTROLLER_BUTTON_DPAD_RIGHT:right();break;case SDL_CONTROLLER_BUTTON_A:activate();break;case SDL_CONTROLLER_BUTTON_B:back_action();break;case SDL_CONTROLLER_BUTTON_Y:extract_action();break;case SDL_CONTROLLER_BUTTON_X:delete_action();break;case SDL_CONTROLLER_BUTTON_START:screen=screen==SETTINGS?LIBRARY:SETTINGS;break;case SDL_CONTROLLER_BUTTON_BACK:refresh();strcpy(notice,"BIBLIOTECA ATUALIZADA");break;default:break;}
  }
  render(r);SDL_RenderPresent(r);SDL_Delay(8);}
  if(controller) SDL_GameControllerClose(controller);
