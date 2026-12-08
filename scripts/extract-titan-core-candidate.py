@@ -191,8 +191,15 @@ def main() -> int:
     system = args.system_root.resolve()
     vendor = args.vendor_root.resolve()
     out = args.output_dir.resolve()
+    # R36S image is system-as-root: the mounted system partition can hold
+    # a nested /system directory. Normalize both layouts before selecting files.
+    if (system / "system" / "apex").is_dir() and (system / "system" / "framework").is_dir():
+        system = system / "system"
+    if (vendor / "vendor" / "lib").is_dir():
+        vendor = vendor / "vendor"
     if not (system / "apex").is_dir() or not (system / "framework").is_dir():
-        raise SystemExit("Not an Android system partition: apex/framework directories are missing")
+        entries = sorted(p.name for p in system.iterdir())[:40] if system.is_dir() else []
+        raise SystemExit(f"Not an Android system partition: apex/framework missing; root entries={entries}")
     if out.exists():
         shutil.rmtree(out)
     out.mkdir(parents=True)
