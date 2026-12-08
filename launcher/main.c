@@ -18,7 +18,7 @@
 #define W 640
 #define H 480
 #define VISIBLE 4
-typedef struct { char name[256],title[128],slug[128],type[8],icon_file[320]; unsigned long long bytes; int extracted; SDL_Texture *icon; } App;
+typedef struct { char name[256],title[128],slug[128],type[8]; unsigned long long bytes; int extracted; SDL_Texture *icon; } App;
 typedef struct { Uint8 bg[3],panel[3],panel2[3],accent[3],fg[3],muted[3],good[3],warn[3],bad[3]; } Palette;
 static const Palette palettes[3]={
  {{10,13,22},{19,25,39},{30,40,59},{255,126,44},{242,246,253},{137,155,180},{88,215,145},{255,190,82},{255,103,112}},
@@ -69,12 +69,13 @@ static void fallback_title(const char *filename,char output[128]){
  size_t length=strlen(filename),limit=length,out=0;
  for(size_t i=length;i>0;i--){if(filename[i-1]=='.'){limit=i-1;break;}}
  for(size_t i=0;i<limit&&out<126;i++){char c=filename[i];output[out++]=(c=='_'||c=='-')?' ':c;}
- while(out>0&&output[out-1]==' ')out--;output[out]='\0';
+ while(out>0&&output[out-1]==' ')out--;
+ output[out]='\0';
  if(out==0)strcpy(output,"ANDROID APP");
 }
 static void load_app_metadata(App *app){
  char apk_path[384],cache_dir[256],icon_path[384],label[128];struct stat st;
- app->icon=NULL;app->icon_file[0]='\0';fallback_title(app->name,app->title);apk_path[0]='\0';
+ app->icon=NULL;fallback_title(app->name,app->title);apk_path[0]='\0';
  if(app->extracted){
   int n=snprintf(apk_path,sizeof(apk_path),"./extracted/%s/base.apk",app->slug);
   if(n<0||(size_t)n>=sizeof(apk_path)||stat(apk_path,&st)!=0||!S_ISREG(st.st_mode))apk_path[0]='\0';
@@ -94,7 +95,6 @@ static void load_app_metadata(App *app){
   SDL_Surface *surface=apk_png_load(icon_path);
   if(surface){app->icon=SDL_CreateTextureFromSurface(global_renderer,surface);SDL_FreeSurface(surface);}
  }
- if(app->icon)snprintf(app->icon_file,sizeof(app->icon_file),"%s",icon_path);
 }
 static void load_controls(void){
  FILE *f=fopen("./controls.cfg","r");char line[96],key[32];int value;
